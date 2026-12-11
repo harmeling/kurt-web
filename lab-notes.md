@@ -320,3 +320,4 @@ Operational log for agent-session setup and activity on the `agent` branch.
 
 
 - 2026-12-11: the sync to Kurt v0.14.0 failed in two browser tests: the hover of 0.14 links line 3 twice (the file name and "line 3"; the test clicks the one named "line 3"), and checking natural.kurt the first time took over 60 s on the runner (that test waits 240 s now). Run "Sync with Kurt" again.
+- 2026-12-11: the second sync failed in the same test, at its second check (60 s): the first check of natural.kurt was still running. The second check waits 240 s too. Sync again.

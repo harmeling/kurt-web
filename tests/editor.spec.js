@@ -104,7 +104,7 @@ test('shows the file and line being checked, and checks a loaded theory only onc
   await expect(page.locator('#progress')).not.toHaveClass(/active/);
   // a change: the theory isn't checked again
   await page.evaluate(() => { window.seen = []; });
-  await typeProof(page, 'load natural\nnat n\nn = n\nn = n\n');
+  await typeProof(page, 'load natural\nnat n\nn = n\nn = n\n', 240000);   // (it may wait for the first check)
   seen = await page.evaluate(() => window.seen);
   expect(seen.some(([text]) => text.includes('natural.kurt'))).toBe(false);
 });
