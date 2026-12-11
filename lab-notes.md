@@ -318,3 +318,5 @@ Operational log for agent-session setup and activity on the `agent` branch.
   isolated after a reload by the service worker, Cancel kept the worker. Not tried: Safari/Firefox, the
   deployed site.
 
+
+- 2026-12-11: the sync to Kurt v0.14.0 failed in two browser tests: the hover of 0.14 links line 3 twice (the file name and "line 3"; the test clicks the one named "line 3"), and checking natural.kurt the first time took over 60 s on the runner (that test waits 240 s now). Run "Sync with Kurt" again.

@@ -7,9 +7,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#version')).toHaveText(/^Kurt \d/, { timeout: 60000 });
 });
 
-async function typeProof(page, text) {
+async function typeProof(page, text, timeout = 60000) {
   await page.locator('#editor').fill(text);
-  await expect(page.locator('body')).not.toHaveClass(/stale/, { timeout: 60000 });
+  await expect(page.locator('body')).not.toHaveClass(/stale/, { timeout });
   await expect(page.locator('#status')).not.toHaveText(/Checking/);
 }
 
@@ -50,7 +50,7 @@ test('shows the details of a line on hover, and marks the lines its step uses', 
   await expect(page.locator('#tooltip')).toContainText('premise');
   await expect(page.locator('#lineNumbers .ref-num')).toHaveText(['3', '4']);
   await expect(page.locator('#lineNumbers .self-num')).toHaveText('5');
-  await page.locator('#tooltip a[data-line="3"]').click();
+  await page.locator('#tooltip a[data-line="3"]', { hasText: 'line 3' }).click();   // (the file name links line 3 too, Kurt 0.14)
   await expect(page.locator('#lineInfo')).toContainText('3: use A implies B');
 });
 
@@ -90,13 +90,14 @@ test('links the repository of Kurt, and the old addresses of the playground stil
 });
 
 test('shows the file and line being checked, and checks a loaded theory only once (Kurt 0.8.2)', async ({ page }) => {
+  test.setTimeout(300000);   // checking natural.kurt and the theories it loads the first time: over 60 s on a CI runner (Kurt 0.14)
   await page.evaluate(() => {
     window.seen = [];
     new MutationObserver(() => window.seen.push([document.querySelector('#status').textContent,
       document.querySelector('#progress').classList.contains('active')]))
       .observe(document.querySelector('#status'), { childList: true, characterData: true, subtree: true });
   });
-  await typeProof(page, 'load natural\nnat n\nn = n\n');
+  await typeProof(page, 'load natural\nnat n\nn = n\n', 240000);
   let seen = await page.evaluate(() => window.seen);
   const progress = seen.filter(([text, active]) => active && /^Checking \S+\.kurt · line \d+ of \d+ · file \d+ of \d+$/.test(text));
   expect(progress.some(([text]) => text.startsWith('Checking natural.kurt'))).toBe(true);
