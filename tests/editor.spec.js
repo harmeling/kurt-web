@@ -172,6 +172,7 @@ test('continues in the shell where the check stopped', async ({ page }) => {
 });
 
 test('continues at a breakpoint, and completes with Tab in the shell', async ({ page }) => {
+  test.setTimeout(300000);   // checking number.kurt and the theories it loads the first time: over 60 s on a CI runner (Kurt 0.14)
   await typeProof(page, 'load number\ncalc on\nbreakpoint\n1 + 1 = 2\n', 240000);   // (`load number` with Kurt 0.14.0: over 60 s on a CI runner)
   await page.locator('#shellBtn').click();
   await expect(page.locator('#shellHint')).toContainText('at the breakpoint', { timeout: 60000 });
