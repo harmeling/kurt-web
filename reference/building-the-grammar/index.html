@@ -27,7 +27,7 @@
     
     
       
-        <title>4. Building the grammar - Kurt 0.14.0 Reference</title>
+        <title>4. Building the grammar - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -955,10 +955,14 @@ core (minimal.kurt). The declarations fall into four groups:</p>
 <li><strong>A shape is written without spaces</strong>, with a <code>_</code> for each argument and a binding power for each hole at an end
   of it: <code>_+_</code> takes two, <code>-_</code> one, <code>{_}</code> none. A function symbol is declared by its arguments, <code>f__</code> (<code>f a b</code>) or
   <code>g(_,_)</code> (<code>g(a, b)</code>, one argument, a pair); its last argument may get a power, which only a binder reads.</li>
-<li><strong>The short forms take the token only</strong>: <code>infix + 60 60</code> is <code>notation _+_ 60 60</code>, <code>arity f 2</code> is <code>notation f__</code>.</li>
+<li><strong>The short forms take the token only</strong>: <code>infix + 60 60</code> is <code>notation _+_ 60 60</code>, <code>arity f 2</code> is <code>notation f__</code>.
+  The theories write <code>notation</code> for every symbol, function symbols too (<code>notation Icc__</code>, <code>notation iota_</code>); the short forms
+  stay for a file of one's own.</li>
 <li><strong>A declaration about a symbol names it by its shape</strong>, as declared (<code>prop _&lt;_ 0</code>, <code>builtin -_ negate</code>,
-  <code>tex g(_,_) ...</code>), since a token alone may be two operators (<code>_-_</code> and <code>-_</code>). <code>flat</code>, <code>sym</code>, <code>chain</code> and <code>binder</code>
-  take the token too (<code>flat +</code>, <code>binder sum</code>), where it can only mean one symbol.</li>
+  <code>tex g(_,_) ...</code>), since a token alone may be two operators (<code>_-_</code> and <code>-_</code>). <code>flat</code>, <code>sym</code>, <code>chain</code>, <code>binder</code>,
+  <code>var</code> and <code>const</code> take the token too (<code>flat +</code>, <code>binder sum</code>, <code>var ⋆</code>, <code>const f</code>), where it can only mean one
+  symbol. For <code>var</code> and <code>const</code> a token of two shapes is an error that names them: <code>var -_</code>, <code>var _-_</code> or both. Kurt prints <code>var</code>
+  and <code>const</code> lines by the shape: <code>var ⋆</code> after <code>notation _⋆_ 70 70</code> is shown as <code>var _⋆_</code>, <code>const f</code> after <code>arity f 2</code> as <code>const f__</code>.</li>
 </ul>
 <p><code>notation</code> says how a symbol is written, the other keywords what it means: so the power of a binder's body is a part
 of its notation (<code>notation forall__ 17</code>), and <code>binder forall</code> adds only the binding.</p>
@@ -1010,8 +1014,12 @@ mean the infix one.</p>
 around its arguments: <code>notation _:_→_ 25 25</code> (set.kurt), <code>notation if_then_else_ 5</code>. Its term is the shape applied to
 the arguments, <code>f : A → B</code> is the term <code>_:_→_</code> of <code>f</code>, <code>A</code> and <code>B</code>. The first fixed token starts it: after a hole it
 is read like an infix operator, with the left power <code>L</code>, else like a prefix one. A hole between two fixed tokens is
-read up to the next one, as inside brackets, and a hole at the end with the right power <code>R</code>. The later fixed tokens
-are new symbols and no symbols of their own: <code>A → B</code> alone is an error that says the shape. set.kurt reads
+read up to the next one, as inside brackets, and a hole at the end with the right power <code>R</code>. The next fixed token
+ends a hole at its own depth only (a stack of expected tokens): inside round brackets it is read as what else it is, an
+operator by an <code>alias</code> (<code>alias | divides</code> beside set.kurt's <code>{_|_}</code>). The later fixed tokens
+are new symbols and no symbols of their own: <code>A → B</code> alone is an error that says the shape. A shape may start with a
+left bracket and end with its right one, <code>notation {_}, {_|_}</code>: it is read with the brackets, part by part (after
+<code>{</code>, a <code>}</code> ends <code>{}</code>, else a hole starts, which <code>}</code> or <code>|</code> ends). set.kurt reads
 <code>f : A → B</code> as <code>f ∈ map A B</code> with an <code>inline</code> (<a href="../the-theory/#sec-6-2">§6.2</a>), and <code>to</code> is the ASCII name of its <code>→</code> (<code>f : A to B</code>). In an
 editor (<code>kurt --lsp</code>), the hover on a fixed token says the shape, where it is declared and, with an <code>inline</code>, how it
 is read (<code>f ∈ (map A B)</code>).</p>
@@ -1057,7 +1065,7 @@ cannot set an <code>arity</code> on a symbol that's already an operator (infix, 
 or a bracket (their arities — 2, 1, 1 — are implicit and fixed), and you
 cannot re-set an arity once declared.</p>
 <p><strong>A convention of the theories</strong> (not a rule of the language): a function of numbers takes its arguments one after the other,
-<code>Icc a b</code>, <code>lim v a T</code> (<code>arity Icc 2</code>); a structure or a relation between objects takes a tuple,
+<code>Icc a b</code>, <code>lim v a T</code> (<code>notation Icc__</code>); a structure or a relation between objects takes a tuple,
 <code>coprime(a, b)</code>, <code>group(G, _⋆_, e, ι_)</code>, <code>hassize(A, n)</code>, <code>injective(f, A)</code> (<code>notation coprime(_,_)</code>). A theory's arity is fixed by that theory --
 a file that loads it can not declare another -- so a use in the other form is an error that says the right form
 (<code>write coprime(a, b)</code>, <code>write Icc a b</code>).</p>
@@ -1076,11 +1084,14 @@ conservative (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt
 <p><strong>An operator with its holes:</strong> <code>_+_</code> (infix), <code>-_</code> (prefix, also <code>not_</code>) and <code>_!</code> (postfix) write the operator with
 a <code>_</code> for each argument, also <code>_∧_</code> and <code>_implies_</code>. Alone it is the operator itself, as the argument of an operator
 parameter, <code>group(G, _⋆_, e, ι_)</code>, <code>group(R, _+_, 0, -_)</code>, and it says its shape: the <code>-</code> of <code>-_</code> is the prefix one,
-that of <code>_-_</code> the infix one. A function symbol with one argument (<code>inv</code>, <code>arity inv 1</code>) is passed by its name or
-with its hole, <code>inv_</code>, the same (its arity must be declared before); with more arguments it is passed by its name,
-and <code>g_</code> is an error that says so. An operator is not an object (<a href="../statements-terms-and-sorts/#sec-5-3">§5.3</a>): elsewhere, <code>_+_</code> or a bare <code>f</code> is a type error. Applied to its arguments it is the same term as the operator between them: <code>_+_(a, b)</code> and <code>_+_ a b</code> are
-<code>a + b</code>, <code>-_(a)</code> and <code>-_ a</code> are <code>- a</code> (the printed line shows <code>a + b</code>). The shape must be declared: <code>_not_</code> is an error
-(<code>not</code> is prefix: write <code>not_</code>), <code>_+_(a)</code> lacks an argument, and an operator that no loaded theory declares is no operator (<code>_&lt;+&gt;_</code>: a ParseError that says to <code>load</code> its theory or declare it). Only the written form is new, the stored term is
+that of <code>_-_</code> the infix one. A function symbol is passed with its holes too, as <code>const</code> prints it: <code>inv_</code> for
+<code>arity inv 1</code>, <code>g__</code> for <code>arity g 2</code> (its arity must be declared before); its bare name there, <code>group(R, _+_, 0, inv)</code>,
+is a type error that says to write <code>inv_</code>, and <code>g_</code> for <code>g</code> of two arguments a parse error that says <code>g__</code>. It is also
+the one argument of a function symbol: <code>zeroprop P_</code> and <code>zeroprop(P_)</code> pass <code>P</code> (<code>def zeroprop P_ iff P 0</code>). A
+function symbol as an argument is printed with its holes, <code>zeroprop ev_</code>. An operator is not an object (<a href="../statements-terms-and-sorts/#sec-5-3">§5.3</a>): elsewhere, <code>_+_</code> or a bare <code>f</code> is a type error. A shape names an operator, in a
+declaration or as the argument of a parameter; it is not applied: <code>_+_(a, b)</code>, <code>_+_ a b</code>, <code>-_(a)</code>, <code>not_(P)</code> and <code>g_(a)</code>
+are a type error that says to write the arguments in the holes, <code>a + b</code>, <code>- a</code>, <code>not P</code>, <code>g(a)</code>. The shape must be declared: <code>_not_</code> is an error
+(<code>not</code> is prefix: write <code>not_</code>), and an operator that no loaded theory declares is no operator (<code>_&lt;+&gt;_</code>: a ParseError that says to <code>load</code> its theory or declare it). Only the written form is new, the stored term is
 the same, and the symbol keeps its name <code>+</code>; an <code>_</code> in other places (<code>notation g(_,_)</code>) is what it was. An operator can also be a variable -- <code>var ⋆</code> and
 <code>notation _⋆_ 70 70</code> -- then <code>$a ⋆ $b</code> in a rule matches <code>x + y</code> as well as <code>a ⋆ b</code>
 (by the rules of the operator it stands for, e.g. <code>flat</code>, <code>sym</code>). See
@@ -1115,13 +1126,14 @@ expression. <code>forall</code>/<code>exists</code> are declared exactly this wa
 with their roles (<code>builtin forall universal, ...</code>, <a href="../building-the-theory/#sec-8-1">§8.1</a>) and their axioms
 (<code>forall-elim</code>, <code>exists-intro</code>).
 For a plain space-applied binder, the symbol must already be a function symbol of at least 2
-arguments (<code>notation all__ 17</code>: the bound variable plus at least one more argument). An infix operator may instead be a binder, as
-set-builder <code>|</code> is: its left operand contains the condition and its right operand is the body.
+arguments (<code>notation all__ 17</code>: the bound variable plus at least one more argument). An infix operator may instead be a binder:
+its left operand contains the condition and its right operand is the body; and so may a mixfix shape of at least two holes, as
+set.kurt's set-builder <code>{_|_}</code> is: its first hole contains the condition, its last one is the body.
 A binder cannot also be prefix, <code>flat</code>, <code>sym</code>, chained, calculator-bound, variable, or already
 used in a formula. <code>binder</code> gives a fixed scope rule, so it makes the symbol a constant and
 reports <code>const SYMBOL ; added constant</code> when that role was not already explicit.
-The symbol may also be named by its shape, as declared: <code>binder sum_(_,_)_</code>, <code>binder all__</code>, <code>binder _|_</code> are
-<code>binder sum</code>, <code>binder all</code>, <code>binder |</code> (another shape is an error that says the declared one); it declares nothing new.</p>
+The symbol may also be named by its shape, as declared: <code>binder sum_(_,_)_</code>, <code>binder all__</code> are
+<code>binder sum</code>, <code>binder all</code> (another shape is an error that says the declared one); it declares nothing new.</p>
 <p>Examples. A quantifier of two arguments, the variable and the body, whose body reaches over <code>∧</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">notation</span> all__ <span class="m">17</span>
 <span class="kd">binder</span> all
@@ -1133,8 +1145,8 @@ between the variable and the body, and the body takes <code>*</code> but not <co
 <span class="kd">binder</span> avg
 <span class="k">use</span> <span class="p">(</span>avg i <span class="p">(</span><span class="m">1</span><span class="p">,</span> n<span class="p">)</span> i <span class="o">*</span> <span class="m">2</span> <span class="o">+</span> <span class="m">1</span><span class="p">)</span> <span class="o">=</span> <span class="m">0</span>   <span class="c1">; read as ((avg i (1, n) (i * 2)) + 1) = 0</span>
 </code></pre></div>
-<p>An infix binder, set.kurt's set builder: <code>notation _|_ 10 10</code> and <code>binder |</code> make
-<code>{ z ∈ Real | z &gt; 0 }</code> bind <code>z</code> in both of its sides, as <code>∀ z ∈ Real ...</code> does.</p>
+<p>A mixfix binder, set.kurt's set builder: <code>notation {_}, {_|_}</code> and <code>binder {_|_}</code> make
+<code>{ z ∈ Real | z &gt; 0 }</code> bind <code>z</code> in both of its holes, as <code>∀ z ∈ Real ...</code> does.</p>
 <p><strong>The body of a binder, and its power.</strong> The notation of a binder with a space says how far its body reaches, with one power
 for its last argument, the hole at its end: <code>notation sum_(_,_)_ 65</code>, as <code>notation -_ 72</code> says the power of its argument
 (<code>binder sum 65</code> is an error that says so). Without a power the body is one tight argument, as <code>f x</code>. A power on a function
@@ -1242,6 +1254,20 @@ general proof would need <code>sub</code> in its lines; <a href="https://github.
 existsunique.kurt derives each of them from the definition alone, for a
 predicate <code>P</code>. To use the witness, get <code>∃ x P(x)</code> and <code>pick</code> from it, or
 unfold the definition.</p>
+<p><strong>The description operator.</strong> <code>logic.kurt</code> also declares the binder <code>the</code>: <code>the x P(x)</code> is the x
+with P(x), a term made from a statement (<code>the n ∈ Nat P(n)</code> with a condition). Its one rule, "the",
+is conditional on unique existence: <code>(∃! x P(x)) ⇒ ((a = the x P(x)) ⇔ P(a))</code> -- from <code>P(a)</code> and
+<code>∀ y (P(y) ⇒ y = a)</code> follows <code>a = the x P(x)</code>, and from <code>∃! x P(x)</code> follows <code>P(the x P(x))</code>. Without
+unique existence nothing follows about <code>the x P(x)</code> (the unconditional form would prove <code>false</code>:
+nothing has <code>x ≠ x</code>, so <code>the x (x ≠ x) ≠ the x (x ≠ x)</code>). A choice operator (Hilbert's ε, "some x
+with P(x)") is not there: on sets it brings the axiom of choice in unnoticed. <code>kurt --lean</code> reads
+<code>the</code> as <code>Classical.epsilon</code>; the rule is a theorem there. The term has the sort of its variable
+(<code>builtin the description</code>, <a href="../building-the-theory/#sec-8-1">§8.1</a>): <code>the n P(n)</code> with <code>real n</code> is a number, <code>the X P(X)</code> with <code>set X</code> a
+set, and with a variable without a sort, a term without one -- never a sort of the symbol <code>the</code>. A
+condition gives no sort, as no fact does (<code>the n ∈ Nat P(n)</code> is a number only if <code>n</code> is). This is sound
+since every sort has an object: the x with P(x) is chosen within the sort of x. finite.kurt's <code>size(A)</code>
+is such a term, "the n with hassize(A, n)" ("size-of"). <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/natural-deduction/the.kurt">proofs/natural-deduction/the.kurt</a>,
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/the-has-the-sort-of-its-variable.kurt">proofs/debug/the-has-the-sort-of-its-variable.kurt</a>.</p>
 <h2 id="sec-4-5">4.5 <code>flat</code> and <code>sym</code><a class="headerlink" href="#sec-4-5" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kd">flat</span> OP     <span class="c1">; e.g. flat "+"</span>
 <span class="kd">sym</span> OP      <span class="c1">; e.g. sym "+"</span>
@@ -1325,11 +1351,21 @@ from <code>a &lt;= b</code> and <code>b &lt; c</code> "by chain-trans-&gt;/&gt;=
 states the same as one of <code>chain = &lt;= &lt;</code>, read from right to left, and the search finds it first. So given <code>x = y</code> and <code>y &lt; z</code> as
 two separately-proven facts (not written as one continuation-line chain),
 <code>x &lt; z</code> is a single derivation step, citing the
-auto-generated fact (the line's reason lists the facts in the order the search used them, not in the order of the chain) — you don't need to hand-write these per theory. This only combines <em>two</em>
-facts in one hop, the same as every other inference rule — three or more
-links in a chain of relations still need an explicit intermediate step,
-same as any other multi-hop reasoning (<a href="../the-theory/#sec-6-1">§6.1</a>'s single-hop limitation still
-applies beyond one combination).</p>
+auto-generated fact (the line's reason lists the facts in the order the search used them, not in the order of the chain) — you don't need to hand-write these per theory. A rule combines <em>two</em>
+facts in one hop, the same as every other inference rule. Separate facts of three or more links still
+need explicit intermediate steps (<a href="../the-theory/#sec-6-1">§6.1</a>'s single-hop limitation). A <em>fact</em> that is a chain of three or
+more relations is different (todo 109): from <code>a = b &lt;= c &lt; d</code> (one fact, the conjunction of its links),
+the line <code>a &lt; d</code> follows, and so does any part of it that leads from the left side to the right side
+(<code>b &lt; d</code>, <code>a &lt;= c</code>), when the relations combine to the line's relation. Its steps become facts of the
+line, lettered like the parts of an assumption: each link by "and-elim", each combination by a rule
+"chain-trans-R/S", each with its own certificate:</p>
+<div class="highlight"><pre><span></span><code>   a <span class="o">=</span> b                 <span class="c1">; 8a by and-elim(ch)</span>
+   b <span class="o">&lt;=</span> c                <span class="c1">; 8b by and-elim(ch)</span>
+   c <span class="o">&lt;</span> d                 <span class="c1">; 8c by and-elim(ch)</span>
+   a <span class="o">&lt;=</span> c                <span class="c1">; 8d by chain-trans-&gt;=/=(8b, 8a)</span>
+<span class="m">8</span>  a <span class="o">&lt;</span> d                 <span class="c1">; by chain-trans-&gt;/&gt;=(8c, 8d)</span>
+</code></pre></div>
+<p>(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/chain-of-three.kurt">proofs/debug/chain-of-three.kurt</a>).</p>
 <p>Relations can also be chained on a single line: <code>a = b &lt;= c &lt; d</code> means <code>a =
 b and b &lt;= c and c &lt; d</code>, reusing each middle term. This applies to any infix
 operator with a statement as its result and no statements as arguments (<code>prop OP 0</code>, e.g.

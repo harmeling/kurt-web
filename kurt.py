@@ -64,7 +64,7 @@ except ImportError:      # exotic/stripped-down Python builds lack the C extensi
     hashlib = None
 
 # config: general information
-version        = '0.14.0'     # the only place of the version (pyproject.toml reads it from here)
+version        = '0.14.1'     # the only place of the version (pyproject.toml reads it from here)
 made_by        = 'made by Stefan Harmeling, 2016-2026'
 
 def file_fingerprint() -> str:
@@ -201,6 +201,9 @@ ENGINE_ROLES: dict[str, list[int]] = {            # the role, and the `prop` sig
     # `{x ∈ A | P}` is the `|` term itself, so no rule about `{$y}` reads a set-builder as one
     # element; `{}` is the empty set
     'setbrackets': [], 'setbuilder': [], 'emptyset': [],
+    # the description operator (logic.kurt's `the`): `the x P(x)` has the sort of its variable `x` (todo 95) --
+    # sound as every sort is inhabited: the x with P(x) is chosen within the sort of x
+    'description': [2],
 }
 SET_ROLES = ('setbrackets', 'setbuilder', 'emptyset')
 ENUMERATION_SOURCE = '<set enumeration'     # the rules of `generate_enumeration_rules`, read like a theory of Kurt
@@ -281,7 +284,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   '\n'
                   ';; absolute value\n'
                   'const abs\n'
-                  'arity abs 1\n'
+                  'notation abs_\n'
                   'tex abs_ \\left|$1\\right|\n'
                   'lean abs_ |$1|\n'
                   'use $a >= 0  ⇒  abs($a) = $a                "abs-nonneg"\n'
@@ -437,7 +440,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; Mathlib\'s limits (`lean "label" ...` at the end of this '
                   'file).\n'
                   'const tends\n'
-                  'arity tends 4\n'
+                  'notation tends____\n'
                   'binder tends                    ; the variable, the point '
                   'and the limit (outside), then the body\n'
                   'prop tends 0\n'
@@ -831,8 +834,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  ';; real part, imaginary part: a real-valued function of a '
                  'complex number\n'
                  'const re, im\n'
-                 'arity re 1\n'
-                 'arity im 1\n'
+                 'notation re_\n'
+                 'notation im_\n'
                  'real re_ 0\n'
                  'complex re_ 1\n'
                  'real im_ 0\n'
@@ -856,7 +859,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '\n'
                  ';; the conjugate\n'
                  'const conj\n'
-                 'arity conj 1\n'
+                 'notation conj_\n'
                  'complex conj_ 0 1\n'
                  'tex conj_ \\overline{$1}\n'
                  'use conj(conj($a)) = $a                      "conj-conj"\n'
@@ -868,7 +871,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '\n'
                  ';; the modulus: a non-negative real, `|z|² = Re² + Im²`\n'
                  'const cabs\n'
-                 'arity cabs 1\n'
+                 'notation cabs_\n'
                  'real cabs_ 0\n'
                  'complex cabs_ 1\n'
                  'tex cabs_ \\left|$1\\right|\n'
@@ -978,7 +981,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                     '\n'
                     ';; syntax\n'
                     'const cont, diff, deriv\n'
-                    'arity cont 3, diff 3, deriv 3\n'
+                    'notation cont___, diff___, deriv___\n'
                     'binder cont, diff, deriv          ; the variable, then '
                     'the point (outside of the scope), then the body\n'
                     'prop cont 0, diff 0\n'
@@ -1299,7 +1302,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '\n'
                       ';; even and odd numbers\n'
                       'prop even, odd\n'
-                      'arity even 1, odd 1\n'
+                      'notation even_, odd_\n'
                       'def even $m  iff  ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)       '
                       '"even-def"\n'
                       'def odd $m   iff  ∃ $k ($k ∈ Nat ∧ $m = 2 * $k + 1)   '
@@ -1494,8 +1497,10 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '; or-elim\n'
                       'qed\n'
                       '\n'
-                      ';; divisibility\n'
+                      ';; divisibility, `a divides b` or `a | b` (inside `{x ∈ '
+                      'A | ...}`, after the `|` of the set-builder, todo 104)\n'
                       'notation _divides_ 20 20\n'
+                      'alias | divides\n'
                       'prop _divides_ 0\n'
                       'tex _divides_ $1 \\mid $2\n'
                       'def $a divides $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * '
@@ -2607,18 +2612,14 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 "; proofs/classics/lagrange.kurt for Lagrange's theorem, |G| = "
                 '[G : H] · |H|, built on them.\n'
                 ';\n'
-                '; Why `hassize(A, n)` is a relation and there is no '
-                '`card(A)`, "the number of elements of A": a\n'
-                '; `def` is conservative because it names a term or a formula '
-                'that already exists (doc/kurt-ref.md\n'
-                '; §6.2), and Kurt has no term for "the n with hassize(A, n)" '
-                '-- no description operator (ι, or\n'
-                "; Hilbert's ε) -- and for an infinite A there is no such n at "
-                'all. `card` would have to be a `use`,\n'
-                '; `finite(A) ⇒ hassize(A, card(A))`, an axiom (conservative, '
-                'by "hassize-unique", but not checked\n'
-                '; as a `def` is). The relation says the same without one: "A '
-                'has n elements" instead of "|A| = n".\n'
+                '; `hassize(A, n)` is a relation, and `size(A)` is "the n with '
+                'hassize(A, n)", a `def` with logic.kurt\'s\n'
+                '; description operator `the` (a number, as its variable is): '
+                '"size-of" says that it is that n where A has n\n'
+                '; elements. For an infinite A there is no such n, and nothing '
+                'is said about `size(A)` -- so a statement\n'
+                '; about `size(A)` needs `hassize(A, n)` first, and the '
+                'relation stays the way to say "A has n elements".\n'
                 ';\n'
                 '; One axiom: "nat-number", a natural number is a number. A '
                 'fact gives no sort (doc/kurt-ref.md §5.2):\n'
@@ -2651,7 +2652,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '; of a tuple (`arity`: in Lean a function of its components)\n'
                 'notation injective(_,_), surjective(_,_,_), bijection(_,_,_), '
                 'hassize(_,_)\n'
-                'arity below 1, finite 1\n'
+                'notation below_, finite_\n'
                 'def injective($m, $A)  ⇔  ∀ x ∈ $A ∀ y ∈ $A ($m x = $m y  ⇒  '
                 'x = y)                 "injective"\n'
                 'def surjective($m, $A, $B)  ⇔  ∀ y ∈ $B ∃ x ∈ $A ($m x = '
@@ -3807,6 +3808,39 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        $k = $n\n'
                 'qed\n'
                 '\n'
+                '; the number of elements of a set: `size(X)`, the n with '
+                "hassize(X, n) (logic.kurt's description operator `the`;\n"
+                '; a number, as its variable `$k` is). For an infinite X '
+                'nothing is said about it: "size-of" needs hassize(X, n)\n'
+                'notation size_\n'
+                'real size_ 0\n'
+                'def size($X) = the $k hassize($X, '
+                '$k)                                  "size"\n'
+                'show hassize($X, $n)  ⇒  size($X) = '
+                '$n                                 "size-of"\n'
+                'proof\n'
+                '    let X, n\n'
+                '        set X\n'
+                '        real n, k\n'
+                '        assume hassize(X, n)\n'
+                '            let k\n'
+                '                assume hassize(X, k)\n'
+                '                    hassize(X, k) ∧ hassize(X, n)\n'
+                '                    k = '
+                'n                                      ; hassize-unique\n'
+                '            ∀ k (hassize(X, k) ⇒ k = n)\n'
+                '            hassize(X, n) ∧ ∀ k (hassize(X, k) ⇒ k = n)\n'
+                '            ∃! k hassize(X, '
+                'k)                                 ; existsunique-intro\n'
+                '            (n = the k hassize(X, k)) ⇔ hassize(X, '
+                'n)          ; the\n'
+                '            n = the k hassize(X, k)\n'
+                '            size(X) = the $k hassize(X, '
+                '$k)                    ; size\n'
+                '            size(X) = the k hassize(X, k)\n'
+                '            size(X) = n\n'
+                'qed\n'
+                '\n'
                 'show ($X ∪ $Y) ∪ $Z = $X ∪ ($Y ∪ '
                 '$Z)                                  "union-assoc"\n'
                 'proof\n'
@@ -4455,7 +4489,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '`alias`)\n'
                'var star                ; (after the alias: an alias names a '
                'symbol, not a variable)\n'
-               'arity iota 1            ; the inverse has one argument: `ι a`\n'
+               'notation iota_          ; the inverse has one argument: `ι a`\n'
                "alias ι iota            ; (the word as for `λ`, lambda.kurt's "
                '`lambda`)\n'
                'var iota                ; the inverse, an operator variable '
@@ -4993,7 +5027,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   '\n'
                   ';; the intervals\n'
                   'const Icc, Ico, Ioc, Ioo\n'
-                  'arity Icc 2, Ico 2, Ioc 2, Ioo 2\n'
+                  'notation Icc__, Ico__, Ioc__, Ioo__\n'
                   'set Icc__ 0, Ico__ 0, Ioc__ 0, Ioo__ 0           ; a set of '
                   'numbers, of the two numbers at its places 1 and 2\n'
                   'real Icc__ 1 2, Ico__ 1 2, Ioc__ 1 2, Ioo__ 1 2\n'
@@ -5130,16 +5164,24 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '; The theory additionally offers readable named terms `λ x '
                 'M`. `λ` is a real Kurt binder, so\n'
                 "; alpha-equivalent terms match, and beta uses Kurt's "
-                'capture-avoiding `sub`. The current pure-Kurt\n'
-                '; rule language does not express the full hypothetical '
-                'premise of named abstraction conveniently;\n'
-                '; the named typing conveniences below are therefore '
-                'deliberately limited to sound cases.\n'
+                'capture-avoiding `sub`. The full typing rule\n'
+                '; of named abstraction has a hypothetical premise, `(∀ y (Γ ⊢ '
+                'y : A ⇒ Γ ⊢ (sub x y M) : B)) ⇒ Γ ⊢\n'
+                '; (λ x M) : (fun A B)`, one line in Kurt '
+                '(proofs/logic-encodings/hol-lambda.kurt states it without\n'
+                '; contexts). It is not a rule here: each relation of this '
+                'theory is a Lean inductive predicate whose\n'
+                '; constructors are its rules (below), and that premise has '
+                '`⊢` left of an implication, which Lean\n'
+                '; refuses (not strictly positive); a named variable also has '
+                'no place in the de Bruijn contexts.\n'
+                '; The named typing conveniences below are therefore limited '
+                'to the cases without it.\n'
                 '\n'
                 'sort type, term, index, ctx, typing\n'
                 '\n'
-                'arity fun 2, app 2, has 3, value 1, lambda 2, succ 1, at 1, '
-                'abs 2, extend 2\n'
+                'notation fun__, app__, has___, value_, lambda__, succ_, at_, '
+                'abs__, extend__\n'
                 'notation _reduces_ 15 15\n'
                 'notation _steps_ 15 15\n'
                 'notation _:_ 25 24\n'
@@ -5317,7 +5359,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                "; here -- they're the effect of closing a `let`/`pick` block "
                "(see kurt.py's `eval_done`).\n"
                '; Also unique existence, `∃! x P(x)` (`existsunique`), defined '
-               'from `∃`, `∀` and `=`.\n'
+               'from `∃`, `∀` and `=`, and the\n'
+               '; description `the x P(x)`, the x with P(x) where there is '
+               'exactly one.\n'
                '\n'
                ';; syntax\n'
                'load propositional      ; syntax and rules for propositional '
@@ -5426,6 +5470,27 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '%A)  implies  $a = $b                    '
                '"existsunique-unique"\n'
                '\n'
+               ';; the description operator\n'
+               '; `the x P(x)` is the x with P(x) -- a term made from a '
+               'statement, like the set-builder. Its rule is\n'
+               '; conditional on unique existence: where exactly one x has '
+               'P(x), `a` is that x iff P(a). Nothing is\n'
+               '; said about `the x P(x)` without it (the unconditional form '
+               'proves `false`: nothing has `x ≠ x`,\n'
+               '; so `the x (x ≠ x) ≠ the x (x ≠ x)` would follow). A choice '
+               'operator (Hilbert\'s ε, "some x with\n'
+               '; P(x)") is not here: on sets it brings the axiom of choice in '
+               'unnoticed (dev/todo.md, decided against).\n'
+               'notation the__ 17          ; `the x P(x)`, also with a '
+               'condition: `the n ∈ Nat P(n)`\n'
+               'binder the                 ; binds its variable; the body is a '
+               'statement, the whole a term\n'
+               'prop   the 2\n'
+               'builtin the description     ; `the x P(x)` has the sort of '
+               '`x`: `the n P(n)` with `real n` is a number\n'
+               'use (existsunique $$x %P)  implies  (($a = the $$x %P) iff sub '
+               '$$x $a %P)                              "the"\n'
+               '\n'
                '\n'
                ';; better looking\n'
                '; use %A                     ⇒  ∀ $x %A       "forall-intro"\n'
@@ -5468,6 +5533,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'lean existsunique (∃ x_, $1 x_ ∧ ∀ y_, $1 y_ → y_ = x_)\n'
                'lean existsunique (∃ x_, ($1 x_ ∧ $2 x_) ∧ ∀ y_, ($1 y_ ∧ $2 '
                'y_) → y_ = x_)\n'
+               "; `the x P(x)` as Lean's choice of an x with P(x), "
+               '`Classical.epsilon` (a default where there is none:\n'
+               "; the objects are a type with an element, as Kurt's sorts are "
+               'inhabited, doc/kurt-spec.md §2.2)\n'
+               'lean the (Classical.epsilon (fun x_ => $1 x_))\n'
+               'lean the (Classical.epsilon (fun x_ => $1 x_ ∧ $2 x_))\n'
                '\n'
                ";; the rules as theorems of Lean's logic (`kurt --lean`, see "
                "propositional.kurt): `∀`, `∃` are Lean's,\n"
@@ -5487,7 +5558,15 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'lean "existsunique-cond-def" grind\n'
                'lean "existsunique-intro" grind\n'
                'lean "existsunique-exists" grind\n'
-               'lean "existsunique-unique" grind\n',
+               'lean "existsunique-unique" grind\n'
+               '; (`intros`, `rename_i`: also the `{α}` and `[Nonempty α]` of '
+               'the generic form, todo 95)\n'
+               'lean "the" intros; rename_i P a h; simp only at h ⊢\n'
+               'lean "the" obtain ⟨x, hx, hu⟩ := h\n'
+               'lean "the" have he := Classical.epsilon_spec (p := fun x_ => P '
+               'x_) ⟨x, hx⟩\n'
+               'lean "the" exact ⟨fun ha => ha ▸ he, fun hp => (hu a hp).trans '
+               '(hu _ he).symm⟩\n',
  'matrix.kurt': '; matrix -- vectors and matrices as literals, computed '
                 'exactly with `calc on`\n'
                 ';\n'
@@ -5518,7 +5597,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'notation _times_ 70 70\n'
                 'alias · times\n'
                 'notation _/_ 70 70\n'
-                'arity transpose 1, det 1\n'
+                'notation transpose_, det_\n'
                 'flat +, times\n'
                 'sym +\n'
                 '\n'
@@ -5643,7 +5722,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'quantifiers, and no `let`/`pick`.\n'
                  '\n'
                  ';; substitution operator\n'
-                 'arity  sub 3                                 ; operator for '
+                 'notation sub___                              ; operator for '
                  'substitutions\n'
                  'binder sub                                   ; first arg '
                  'must be a variable that is bound\n'
@@ -5679,8 +5758,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'notation proves_ 90\n'
                'notation _proves_ 10 10\n'
                '\n'
-               'const imp, equiv, wedge, vee, neg, box, diamond, proves, bot, '
-               'empty\n'
+               'const imp, equiv, wedge, vee, neg, box, diamond, proves_, '
+               '_proves_, bot, empty\n'
                'prop _proves_ 0, proves_ 0\n'
                '; the words are the standard names, the symbols their aliases '
                '(doc/kurt-ref.md, `alias`) -- not\n'
@@ -7058,6 +7137,16 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'lean Real member $1 = $1\n'
                 'use $x ∈ Real  "real-all"\n'
                 '\n'
+                '; an object in `Real` is equal to a number (todo 103): the '
+                'value `f(1)` of a mapping `f : Real → Real` has no sort\n'
+                '; (doc/kurt-ref.md §5.2), but from `f(1) ∈ Real` ("apply-in") '
+                'this gives a number equal to it: `pick y with y = f(1)`,\n'
+                '; then `y + 1`. (`$obj` is any object, not a number; the '
+                'counterpart of finite.kurt\'s "nat-number")\n'
+                'any $obj\n'
+                'use $obj ∈ Real  ⇒  ∃ $k ($k = '
+                '$obj)                                     "real-number"\n'
+                '\n'
                 'use (∀ $n ($n ∈ $A ⇔ $n ∈ $B)) ∧ $A ⊂ Real ∧ $B ⊂ Real  ⇒  $A '
                 '= $B   "ext-real"\n'
                 '\n'
@@ -7132,6 +7221,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'lean "rat-sub-real" simp only [subset]; intro z hz; obtain '
                 '⟨x, rfl, _⟩ := k_numset_elem _ z hz; exact (k_mem_Real _).mpr '
                 'rfl\n'
+                'lean "real-number" intro x h; first | exact ⟨x, rfl⟩ | '
+                '(obtain ⟨r, rfl, _⟩ := k_numset_elem _ x h; exact ⟨r, rfl⟩)\n'
                 'lean "rat-add" intro a b h; obtain ⟨⟨p, rfl⟩, ⟨q, rfl⟩⟩ := '
                 'And.intro ((k_mem_Rat _).mp h.1) ((k_mem_Rat _).mp h.2); '
                 'exact (k_mem_Rat _).mpr ⟨_, Rat.cast_add _ _⟩\n'
@@ -7551,7 +7642,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    'number, except where said otherwise\n'
                    '\n'
                    'const converges, series\n'
-                   'arity converges 3, series 3\n'
+                   'notation converges___, series___\n'
                    'binder converges, series       ; the variable, then '
                    '(outside) the limit or the start, then the body\n'
                    'prop converges 0\n'
@@ -7942,9 +8033,10 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              '\n'
              '; syntax\n'
              'notation _in_ 25 25      ; element\n'
-             'notation _|_ 10 10       ; separator for set comprehension\n'
-             'binder   |               ; `{ $z ∈ $A | P $z }` binds `$z`, like '
-             '`∀ $z ∈ $A ...`\n'
+             '; the set-builder `{ $z ∈ $A | P $z }` is a shape of its own, '
+             '`{_|_}`, read with the curly brackets\n'
+             '; (below): a binder, its first hole binds `$z`, like `∀ $z ∈ $A '
+             '...`; `|` is no symbol of its own\n'
              'notation _subset_ 18 18      ; subset\n'
              'notation _superset_ 18 18    ; superset: `A ⊃ B` is read as `B ⊂ '
              'A` (the `inline` below)\n'
@@ -7967,28 +8059,30 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'alias    ∉ notin\n'
              'alias    ∪ union\n'
              'alias    ∩ intersect\n'
-             'notation {_}             ; curly brackets\n'
-             '; sets written with braces: `{a, b, c}` by its elements, `{x ∈ A '
-             '| P}` by a property (the\n'
+             'notation {_}, {_|_}      ; curly brackets, and the set-builder\n'
+             'binder   {_|_}           ; sets written with braces: `{a, b, c}` '
+             'by its elements, `{x ∈ A | P}` by a property (the\n'
              '; set-builder), `{}` the empty set -- three different kinds of '
              'terms, so that the rule for `{$y}`\n'
              '; ("singleton") reads neither a set-builder nor a list as one '
              'element\n'
-             'builtin { } setbrackets, _|_ setbuilder\n'
+             'builtin { } setbrackets, {_|_} setbuilder\n'
              '; `map A B` is the *set* of all mappings from A to B (in LaTeX '
              '`B^A`), and `f : A → B` says that `f` is\n'
              '; one of them: it is read as `f ∈ map A B` (the `inline` below). '
              '`:` and `→` are parts of this one\n'
              '; shape, no symbols of their own: `x : A` and `A → B` alone are '
              "errors (lambda.kurt's `M : A` is another shape, `_:_`)\n"
-             'arity    map 2\n'
+             'notation map__\n'
              'alias    → to            ; (the ASCII name: `f : A to B`)\n'
              'notation _:_→_ 25 25     ; as tightly as `∈`: `f : A → B ∧ g : B '
              '→ C`, `g ∘ f : A → C`\n'
              '; `calc on` decides `3 ∈ Nat` for a set that is bound to the '
              "calculator (natural.kurt's `calc Nat naturals`)\n"
              'builtin _in_ element\n'
-             'notation _cross_ 45 45   ; Cartesian product\n'
+             'notation _cross_ 45 44   ; Cartesian product, right associative '
+             '(since 45>44): `A × B × C` is `A × (B × C)`, as a triple is '
+             '("triple")\n'
              'alias    × cross\n'
              '\n'
              '; the sorts: the places that are sets -- the right of `∈`, both '
@@ -8009,7 +8103,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'set      Pow 0 1         ; the power set\n'
              'set      { 0             ; `{a, b}`, `{x ∈ A | P}`: a set, its '
              'elements anything\n'
-             'set _|_ 0                ; the set-builder `{x ∈ A | P}`: a set, '
+             'set {_|_} 0              ; the set-builder `{x ∈ A | P}`: a set, '
              'its variable anything\n'
              'set      ( 0             ; the pair `(a, b)`: a set '
              '(Kuratowski), its components anything\n'
@@ -8216,9 +8310,15 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              '$d                      "pair-eq"\n'
              'use ($a, $b, $c) = ($d, $e, $f)  ≡  $a = $d ∧ $b = $e ∧ $c = '
              '$f    "triple-eq"\n'
+             '; a triple is the pair of its first component and the pair of '
+             'the other two (todo 106 a): so\n'
+             '; `(a, b, c) ∈ A × B × C` by "product" twice, and a mapping on '
+             '`A × B × C` takes `f(a, b, c)`\n'
+             'use ($a, $b, $c) = ($a, ($b, '
+             '$c))                                  "triple"\n'
              'const fst, snd\n'
-             'arity fst 1\n'
-             'arity snd 1\n'
+             'notation fst_\n'
+             'notation snd_\n'
              '; (`fst`, `snd` without a sort: of anything -- `fst c` of a `let '
              'c` in a proof about all objects\n'
              "; mustn't make `c` a set; for an object that is no pair, they "
@@ -8481,6 +8581,21 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'def AC  ⇔  ∀ $F ((∀ $A ∈ $F ∃ $x ($x ∈ $A))  ⇒  ∃ $B ∃ $h ($h : '
              '$F → $B ∧ ∀ $A ∈ $F ($h($A) ∈ $A)))   "axiom-of-choice"\n'
              '\n'
+             '; replacement, defined but not assumed (as `AC`, todo 116): a '
+             'file that wants it says `use replacement(%F)`,\n'
+             '; for every formula F at once (a schema: `%F` is free), and '
+             '`kurt --foundation` names that line. Where F\n'
+             "; relates each x ∈ A to exactly one y, the y's form a set B -- "
+             'the image of A, `{g(x) | x ∈ A}` for\n'
+             '; `g(x) = y`. F speaks of the pair (x, y) (`sub $p (x, y) %F`, '
+             'an instance reads `snd (x, y) = g(fst (x, y))`);\n'
+             '; with nested `sub` (todo 122) it will speak of x and y '
+             'themselves\n'
+             'prop replacement 0 1\n'
+             'def replacement(%F)  ⇔  ∀ A ((∀ x ∈ A ∃! y (sub $p (x, y) %F))  '
+             '⇒  ∃ B ∀ y (y ∈ B ⇔ ∃ x ∈ A (sub $p (x, y) %F)))   '
+             '"replacement"\n'
+             '\n'
              ';; the rules as theorems of Mathlib (see the `lean` declarations '
              'above): the sets are those of\n'
              ";; Mathlib's model of ZFC, so every rule is a theorem there -- "
@@ -8500,6 +8615,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'ZFSet.subset_def, subset]\n'
              'lean "pair-eq" intros; exact ZFSet.pair_inj\n'
              'lean "triple-eq" intros; simp only [ZFSet.pair_inj]\n'
+             'lean "triple" intros; rfl\n'
              'lean "fst" have key : ∀ a b : Obj, Classical.epsilon (fun a_ => '
              '∃ b_, ZFSet.pair a b = ZFSet.pair a_ b_) = a := fun a b =>\n'
              'lean "fst"   (ZFSet.pair_inj.mp (Classical.epsilon_spec (p := '
@@ -8677,7 +8793,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                      '; vector-distributive-scalars (V8). proofs/mafi1/ uses '
                      'this theory.\n'
                      'load propositional, equality, logic, set, field\n'
-                     'arity vectorspace 1\n'
+                     'notation vectorspace_\n'
                      '\n'
                      '; the definition (mafi1 04, 05: (V1)-(V8), and the '
                      'closure under `+`, `·`, `-` with the zero\n'
@@ -8689,9 +8805,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                      'four, not one conjunction of twelve: with `+`\n'
                      '; and `·` flat and symmetric, unfolding twelve at once '
                      'is slow.)\n'
-                     'arity vectorclosed 1\n'
-                     'arity vectoradditive 1\n'
-                     'arity vectorscalar 1\n'
+                     'notation vectorclosed_\n'
+                     'notation vectoradditive_\n'
+                     'notation vectorscalar_\n'
                      'def vectorclosed($V)  ⇔\n'
                      '     0 ∈ $V ∧\n'
                      '     (∀ $u ∈ $V (∀ $w ∈ $V ($u + $w ∈ $V))) ∧\n'
@@ -9150,27 +9266,27 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
 # ... and their certificates (the `.kurtc` of each theory, compressed: zlib, then base64): the
 # bundle can't write them next to its theories, and checking natural.kurt etc. from scratch takes
 # seconds every time
-_EMBEDDED_CERTIFICATES: dict[str, str] = {'analysis.kurt': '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',
- 'complex.kurt': 'eNpt0kGKWzEMBuC7vHVoZUmW5TD0IqULy5ZoaCZ5TV6gJeTu9cyyCd4YYfTZv3Vfft0uW1/2vPvcLfslopUcxlSbLrvler5dus96P7+vR//z5fPYrP9smGXWoWkayAOydGUQgUAp2LqkPizEiI0K1mGuVJORsknywp0Z1Gz2Gr76aVyX/ff7Eofjh/b2wXz7ul7O6/l62A7nUzs+0aqQUB0SBxdrgREUiiU7Dyq1pNI1R9RWCcXEciIiozT50RXa8tj9D/rvWzsetr9PlkBJhoIpp1J4DAcLVJteGnl2djfDHNQQnUskSkiJMRelAhL6wrr69sSU2pUEqZP1udgr9iZqvebcwfIYTeZjZ47myCWBYHVhiWxmle0Fc7q9m1+eJCIFE05F0SyVedFBPXUKiCgC2K3NKBuwqaYSJpCGIcFQz5z5VXintt0uL/6JKwv4jL43qKQ+Grpn1TGkjpYrZuAJdxiUGluW3OZgiBWE3jRoefyY3TZf54jcH49/fqXJ7Q==',
- 'continuity.kurt': 'eNptkktumzEMhO/yr4NWpMSHgqAXKboQRbI16tquH4sgyN2rZFkb2giiMB85nLft9+18ndtze/q8bc9b5hBKa7UP3Z62y/F2nrHe5/Fw3R1uu+vrl8+fq/RrIPEqcYtk684NM82DCneqMpHH1N6qDYgGYF40a9RuKinBXaNH9JpLy+MUB79sz9/fttztP4AvH5hvX0/n4+l42V13x8PY36FVC6BGgZZNbORqoKaiUDSv0gVkKmX20SuysRHUWq0CQ/jUMrb3p/+B8fc29g/HLAKGjEAg0tyjWKLa4oHTUo4wQ8o6EKNJQgWs0JBEqxROfcDaH3/u5h0oOAW7TxsSSjqr0sgJ4pMmO0mUkPkBjyx9BiVMY569i9RsPR6ALnG9w0ifWhnrrDbXadFxDlabnWjJk/vg5WoHs8AmUBh7cOMkM+vNHmAOtz8W5ztSrVqMG4iiGchyxOuEWbNkChdck66djdJMFSSNC7hhLa5BjdqjLR3G9XZ+EIjWG5dYO56j9KrhAyNI1Z27D+pIpS3wLF5hNCOmobaCIVjmWPF8gBoreK+X3eWOZd5KlIbck8sSdPIw0GQib5AekxIHQsKK+zI1RRDFVRnWUGMZ+GOpXeO0cv/2/v4PI54Lrg==',
- 'derivative.kurt': 'eNptk8tulDEMhd/lX1cQx5c4FeJFEIs4tuEXZabMpVJV9d1JWTKjbKLYOp+OffK2/bqeLnN7pId/t+1xyxyN0wj70O1hOx+vpxnr3eO0v4zL/hKf/nWu0s9RWVbJrBKWdJoyodfJUty4COaoGF00V0ep4VwBkLV4CSJyy5FKPJaWx3Mc/Lw9fnvbcn/6AH75wHz9/Hw6Ph/P+2U/HsbTDVq1QNUoQEnNRtZMTK2Ngxxbb9CmcmYfHauYGAMiGoJA+NQytveH/4Hx5zqe9svrDUtKA6tSgaE1co9iWdUWD5yXcsSyyYmj1qCWgFARqHJTbEVS77Cejj/2eQMKyVa7TxstlHWi8sgJzSdPcW5Ros0PeGTpMzhhmsjsvTVM6nEHdI7LDab1qSgVJ9pch2Ktboja7MxLnt2HrKl2MItKDYrUHkKSbGad7A7mcP1tcbohIWoxIWhazaCtiThOmJgls0mpy+na2ShkqtDSpIBbxeIaTEz3tnQYl+vpTiCok5RYO56jdNTwUSNY1V26D+6VCy3wLI4wyFh4qK1gtFrm0MQ7qLGC93rez7e5dypRqEpPKUvQ2cNAU5idID0mZx0VErLFGmq2VmtzVYFlatwb4DweLvvhejd+FCnWXWiF3DzWB+uMbVYZUzuhDQgCMC/LRmA3bQsrXaNHdMzt/ftSu8Tz+mVv7+9/AQzZLCg=',
- 'divisibility.kurt': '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',
- 'equality.kurt': 'eNplzk1OxDAMBeC7ZD2C2E7idIS4CGIRN7aoqKalPwtU9e6ks2Vn+T358+G+92Xr3T3cnpO7O7PC0SRQV7K7uXXal17bXn/2Mg7b78uz14KvgjG1IHkGwYQQgTnUql4Ms5BlqFEiqIpgNCqIGtiAAAkCRs7EPtmFVJ31UVd3/zicDePFvV3M++u8TPO0DtswPcr4j87ZA2b1ECywFEOzxiJHDZW4Y+A+R7OudIRJUnuGiIQggdY+++LOz3Zt07nRx3n+AUPCT3o=',
- 'field.kurt': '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',
- 'finite.kurt': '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',
- 'group.kurt': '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',
- 'integral.kurt': 'eNptk8uO5DYMRf/F60YiUnxIjSA/EmQhiuTESKeqU+UaYNDof496linDG8MS7gF5jz+2vx+3Y26v9PLzbXvdModyGtU+2vay3a+P24z1fb8c8e023n75eW8d/DWQZR1YoyA0rLOPiVNL05HDE6ROncKAOFwkqylNlp6ddIhJHSMR01aWx3tc/L69/vGx5f72hfvtC/P7r++36/v1vh/79XKCbq0AtihASWorLrNmQ+Ugr9oVdDbO7KNXXERjqLVaBYHw2crYPl/+D4x/H+NtP348saQoGAoCgyq5R7HEZosHzis5wgw560AM0oQKWIGQtVUtku2E9Xb9ts8nUEgqdp82NBq3WRuPnKA+eYqzRgmdX/DI0mdwwjSR2btqTepxArrH8YTRPluV1Vq1uR6KjnNIs9mZVzy7D1lb7WAWSApFsIeQJJtZJzvBXB7/WNyeSLW2YkKgDc1A10a8Tpg1S6ZKwTXp6mwUstZA06SAL52Kt2BiOmvpMo7HmYvUSUqsjucovbbwgRHcmrt0H9yRCy3wLF5hkLHwaLbEUCxztKwnqLHE+3Hf78/eO5UohMtoKSvQ2cOgpTA7QXpMThwICamxlpqqiOqtCayhxtkC5/Vy7JfHqX4UKdZdaEluHlykc9WJMmbrVG1AEIB5WWNE7dZ0YaW36BG95gnN47Z/H8f+PZ5nM6Ra0mnKhCUGS3FbyJoDa3RpuW4UDGcEqNyKlyAitxzZiFdlf660I97XP/3x+fkfLqhMQA==',
- 'interval.kurt': 'eNptks2O0zEMxN/lf15B7MSxs0K8COJgOzZUlLb0Awmt+u5kOdIqlySO5qfMzNv243a++vbaXv7tttctU5nSWh0q28t2Od7OHut+d7jG+bfuP/x7twbfFamvQZ2iA0eF1qf79KDgBgYUSkFqDAlqBRLV3cWBSco6zNk8etDSmnGKw7xsr1/ettzt33Gf3jGfP57Ox9PxsrvujocnaJECKFGgZWPTxMyagkzRZuXBwC6UOXRU7NaNoNZqFTrEdCm63V/+B8avm+531z8PrF4YDDsCAXObM4olii0eTFrKEWZIWRUxGidUwGUJEkvl0lOesPbHbzt/AEVPxjHdlENIvAppLtemk/dJHCXY3+GRZSy3E9x69zGYa7YRT0CXuD5geLjUjtWr+VotBrp2MR9ES57m1L5cHWAW2BhKxxG99SQzG82eYA63nxbnx4JUKdYbsKDZSp9lVgevWTK5F1w/XZlpaSYCnNYLTMNapgQ1as9SOuj1dn5SiDZaL7Eydi2jSkzFCBKZs4+pNJBKW2Avs4I2o04qtorBWFwl63b/utSucVpdfLvf/wLfHuuP',
- 'lambda.kurt': 'eNodjEkKwzAMAP+icyixLVt2vlJ6kGWZQreQ5RTy94rchmGYA177sglMOFwEE/TOFHvFUDjDAOtvX0TNv/lTG9+uyvSTfUymVRxmJE6FGwm7GGITahGTjFZI6NTV+9pTzk6TywUx+Jg9kx9Ji72azvptK0z3h403nQ2P8/wDIVMtqw==',
- 'logic.kurt': 'eNplj0FOAzEMRe+SdQVxHMdJhbgIYpE4NowYMUM7XaBq7k7aJd1ZT9Z7+lf3dTlt4o7xcL/c0ZlVJmsRS83u4M7L5SQ6+Lx8TPJ0fxr0swZKg2oyDqVLq6yZsmCmagLchSR1YvXK4psFNV9EyUBaSlIKM1osOlxdV/3uZ3d8uzqb5lvr5ZZ5fV5Py7qcp21avuv8kM7ZQ8jqIVrkVi2YoeXApLEjFwaWTGalFgyppUaAiA0hgXbJvrr98D+oP5c6T9vvQyt5hhZSAALm2LveJuU2etBpmFVbC2RYQ9DIBggBIQbijOyTZbe/D9um65h53fc/2ghvBQ==',
- 'matrix.kurt': 'eNplzsFOwzAQBNB/8bmCeLxruxHiRyoOu7ZXRBQoaSIVRfl33F65rUajebu5j3Veihvp8Ljc6MwksSmFo2R3cNfvdS6t55+yzNPt6dHq8buAY4/BzCWQShYDhIBBQHQEgavGgigFJWcNrAWCGqr5CkpDjIFL7Fu1XdpXvbrxtDmbznfs5c68PrefVc7T8vtPjUPyigjPPiWqtQ1q6IZlX1nZt6YKtiBAo2Q+eATfP0o5dNiy29/62tIuXd32/Q/YjUx7',
- 'modal.kurt': 'eNrtWM2OmzAQfhdrj2yLsU0gqnrota162FMVRZFj7C6qAwjCqlKUaw899hH6aH2S2pBV2cXsYhVIqFY5YGbsYf6++QIH8LXM9wwssVOtwBIIQRdEbDEKaQAcUKRlzriS79KIylfVJiW9pR7xlRQhuEBbKHAYEEIxC3hIuI+IF3lh4KEFJNQPQtcjKBRiyyLhRy71XIEwxMGCLJStiGc8iQqwXK2V4T3P1PIACFSCA/iSUqlvlQerFbj5/PHdpw/qTJand7zYqNXvH7/A2mlt2MS7rFJ//6nUDcXVFXOfP2BtryVZH00y/XNAXkqugxKxvoI3OqlvXz9IsIwTrcKuXtMtV0kAygUZM7qP0+T6vU5cnHOm78AyKaV0AP+W5UMnC9oe8Ewm6shV6CLNd7rJKNNR6sup8FnOd3HBNyLnxW0tYmnCZFmoAJtSfaZ5f0dlyYvKv+pZhrQ7q9qxQcq61p5RyfTTj2pNvHM2aj+XX7runF3XVj1uITRgC81nFE4dSU+sDAY5S9DBDtDdjAe6qTGJRig8ND3Xtoqwy9X/h7Zqa6jPOMIXPI6mBrEVhEkDwmpDWVxnacKTwgLBmwr6dYJPS2NSaBLpLepiUj8ukoEaneEZ2wBDcy2edu908C/sdB4asOtTCtKcplP9a0EDwwGZp1LXpNKJ7pEZNElmrALFI9hrSVqJwyOwER7IVdsJ1mmmaozhiOp5Npr5wHfu+XhGnxSeoPZahfuwPhn1PdZctBdynSW5epdJrr3Y04Ip8SyZcmp+mZRdbN51RhjidizyrxPZv+yJTMgZxgDs+tB3rrf0B0U7Hv8AAXuCxg==',
- 'natural.kurt': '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',
- 'number.kurt': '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',
- 'propositional.kurt': 'eNrtW1uPqzYQ/i+WzltoMea6Oqp0kpO3Vn3oU7WKVoSYHnRIiIBUlVb577XDrpYFk4AZLpv1UwiQ8fibmW/G9uQZ/TyleYAezMXlCj2gMPQdK9yaxPNdtEBZckoDyu4f0+SYZFEeJQc//uXyMnv6wzcsmz11XR0bLtWxGZrO1g+NMCShazgWNXfE8RzsBK4Vhp7vEcPe2lsLE0K2BNuY7gJX95msHT3Swy5DD48bJjinR3b5jDzCbjyjfxI/5l+ZJo+P6K+//1j++Tv7zVO0P8YRzZ7Y9csl2ixKL3z5Vvn+HW025wVKTzHl8sKIf6KvfD6//SqcYxwd+CuOza/9LWV6IP+w02gc7bnaUUoD/gv0cDjF8QLR/45pa1XrrzHR/BX2UdH8S6DX7uDLbGpvbc5simGS7pmqfCz2IPSDPLtA2X7KDPu3KXeZ6rs5gBlNQtASStCqpaAk5TKS9MaElnXxmzOzGvP8Y0r3UUafwpRmP4pgCJJDEJ8yBnz5Lrdo+fu/fnyi2UWfixeAAc9vXXxtAW/pD2agDbeGHwcccS5dmpaWipYULSla6oPXkLT07ZPS0krRkqIlRUt9pvkhaGk5K1rqM4oiJ0VOn5Gceml3TxQlydLvyYlde+bVjaaxOcojO8mI7aPpG9dwlyxxDYg3VxG3ZrK15xFfEms5HcdF2e6H8hIO5e1QKC+nR9nph/IKDuVgKJRX06PsdUcZPsU1V29SwgxIYaS1sIY0IZqcIRqG51DhUFJOq3luX7cdxtRm7Y4lbx0bUpjTWlijqc0WGjpCU1vDx/5joaFgSVSUrxYSuF/xyEZ1D3555CCBK1doBuuGOnScaqXKwVdL1W5L1ZuC1oOveavDqePMz2x5dU6qmFQx6R0x6f2fwN47k6qjXcWkKp7UofEMXOiDM+laMaliUsWkkzPpWjHpatZMCjmq4lfFr4pf59FBJNBWsS5cBjvXz6PIQL1JMDzLSIeO3qxUV33UVgSsmzM5I2To33H7EtatmfQvMZzvuIEJ6/ZMOpgYznfcwoT1np1ia0Ccd0PhvJ4BzqpXDKxXTKpPaqjGs/rAkK1oLCo0rM+0Gc0S9WvB9Y/1EOZCCvNaC2v0JavFdF3RwAJfskfqdbOae93s5l43p7nXzRX1uhWPPCQIoyqFGm6vVJWnJ1qvJyXD0nAaQxKlfLekMSTD8KJhGF6vbQttx85SRjlLVbWTwgmXcMqT41B7XhLGf9nnGm7vy3AHqmeaPBl2i6YqvuorRIeoaBrjoZaAXyNCaES5GNa4ww+QWq9MCreaFB6J47GI42uGdoBJgbT792dlqHGZkNxINh1pXAonbJVwYkNp0SFPk6FPDKZfVmAxU4vFteaPV52g6J2YGiZWf/poVQR008zWeNBCajZNylkISOoFk1q8ev32MQp3gchPksFOiMZJB9SdilCCyE/zyUaW9B+jay8fkvyp+BC5tpwd3XLBm6RAlN3GUztsZIDyoCWXzcchjq42r3mbJa59Qj/OqGT5Y5ZdZJvkebIfJ7O38KJGeN5ycB0FME+SbBZ4p/SwlNA5FzO6Aj+K7Kz1hGf33RGuhaCjCH9mhK9xXpQP1cHryK6GF9WZwj0Py1XpQKWDPunAUemgXzqwdZl0IO/fUiFdtjITrvEBIA4JGhZ01z3+yiTxmxvDRKzGKbJPZgCK5uKwtgsUxisUoPGB0WJ4H33JX0ab5bON5x8+LMRBSbJN1Nyol6bd87Cvbm5dp1A5C1w53oxT2ePN7okKhJVsd7oNiqolHV0VkKMVkLYHUEDWlyqLD+N9bY9yHQP4hM8epD1iMv7QeNzOcL1bsyOBZ5c+s295zAUc9o4xI743R2iSgGJdyVDXuN+N30UhUc/dcLoJi7zz+X+vFb02',
- 'sequences.kurt': 'eNptkktumzEMhO/yr4OWpMSHgqAXKboQJbI16tquH4sgyN2rZFkb2giiMB84M2/b79v5Orbn+vR52563zK6cXkvrtj1tl+PtPGK9X+LvLQ4jLl8+P67Jr04sawLRLNkVKs42RG1oVKGlQ1Ec0tQMjCwBCZmrO4CwRXPA5PClNeMUh3nZnr+/bbnbf/BePjDfvp7Ox9Pxsrvujoe+v0MvYSQLwJpVvSdlljRSjjqLNkUdxpmtt0Li4oylFC8oGHMY9O396X/gWrPvd9fXO5aAopOsFVC1zhngSeaLh5OXcoQ7cZZOFFUTC1LBSqxWFCTtAWt//Lkbd6CQVGpzeNcwtlGMew7UOXjIZA0IHR/wSGgjOHG4yGhNtWRt8QB0iesdRtuwIlRG8bFOjUaji/lozEue5+yyXG3oHlQVQaiFVFlRu7fqDzCH2x+P8x2pFAOXimrkjrocmWXgKAmZKkBr05VZh+pmqOkCOJ0KTAuuXB+ldOjX2/lBIWqrArEyHh1asZidIthsTmmzcyOGusADZsFenYW7+SqGEoxuWR6g+ire62V333ufFQIqSUuBJTh5hqOlMM+KOWNwUidMTI1laqoS6TQTXEv1ZeCPpXaN0+r92/v7P1TKCeQ=',
- 'set.kurt': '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',
- 'vectorspace.kurt': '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'}
+_EMBEDDED_CERTIFICATES: dict[str, str] = {'analysis.kurt': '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',
+ 'complex.kurt': 'eNptksGOWzEIRf/lraPWBgN2NOqPVF1gA2rUTPKavEitovx7PbNsskHWFb7HvnBfft0u21j2Zfd5WvZLLsLFM4wYvOyW6/l2GT71cX5fj/7ny2fb1H8qEE+dyZiDkMQKWzBRMBKJqhNkbD5Kry1la4FDVYu3Hq1xVZu96NPLfPWTXZf99/sSh+MH7e0D8+3rejmv5+thO5xPenxC15oyVE+5RJGuAREYFYS8GEqTLKNSRNOGwJ07ZUTsmDm7jZp0eez+B/rvmx4P29/nbybJHRgyZZFi5qkH1D552Wg6u/cOFKgAXiQyZsBcgKSiJI76gnX17QkDAzAwSRIqNO1ppsSC1D1KcgkUjZAazauJ9WEiHZslbWG9RHqBOd3eu1+ewxs4M+J5jVg48qwVOHMhQM0C2UakVis5oUDgJInTUM9mMsBekXS7XV7MqbTCyWf0Q1PD6qbgTrWacTOlBpTKwBjJMGuZ7yGtfc5LIA2tgcvjx3TbfJ0rcn88/gGhlcou',
+ 'continuity.kurt': 'eNptksuOkzEMhd/lX4/AlzhORogXQSyc2IaKoS29LEajvjspS9pdlMv5fHLOx/brerrM7bW8/FttrxsWrSWQZs66vWznw/U0Y+3Pw/6y2193l/dP/26uo59GUtcRVKRSRw2rMEWRqwxj78gGg5U6QGUVlFoGOsqsBslk1JOgJS8tj2Ps/by9fvvYcvd2B365Y75+Pp4Ox8N5d9kd9vb2gG4NkFoAliw6LCmTs5FKFGftijqbZHbrTGvCIcjMg7Fi+Gxg2+3lf2D8udrbM5sVFAdVQkHV4h4wktpYPHRZyhFjkCQbURRNZCTGQqKNFWq2J6y3w4/dfADpCKeQ4FEooUUWD6rJS1l6ZYjSOJWUwZSrjUbQ78M4c1Maz0yd4/KAoUmcDAoqRZYPMa9VWcYCQmiyWqa27NFcfUxXHdwdrKePkvAEs7/+HnF6TGnyCqOuZ1K15iqCNqpYixAbKqHPhN6ahKy6JC+ShkwLdNdJ/oxkl+vpSSFKLxViZTwNOrdwowhpzb12N+kkUCbnBGe0suYRa2MVQwmm3bv4iLJVvPfz7vzAMlvf7VKj+73a01YYBTnKsgpWVoJT1TomTuwEXNqy1SxqjOWOdbt9X2qXOK7ef9xufwHotwgW',
+ 'derivative.kurt': 'eNptk0luXDsMRffyxkbCRhIlI8hGggwokcx/+E6VU02AwPDew/IwVRNBUMPDy0u+bf9fT5e1PZenj932vGGRVhxpxWrb03Y+Xk/L89z8tP/Wy/7bP328zKv/lGrLqzmpMISV1RYOWrWBzQqNQ4l9tB75AsitEiLXDgZeSrEZGr1UzVjmr36w8/b87W2L/eUG/HLDfP38ejq+Hs/7ZT8e9OUO3TsgdQcsUWRqUARHJ6lejGUIyuo1YuhgarPNisw8GRu6rQ66vT/9C/RfV33ZL3/uWA0EJzXCiiLFzGEG9Zk8tJqR3VNmDVYiLxLISIyFqnQWaNEfsF6OP/Z1B5LpRl6dZ6GA7lHMqQVn5DoaZ/E6h5AwqHDT2QnGLRlj7kLzkaizX+4wtIiDQUBqqamjqrUmXGcCwSVYNEJ6DO8mNpeJTB4GOsJmCXiAOVx/Tj/du7Q4zWj5rTZpgbl2athKJVYUQlsBo/fqlYWCkyRelzqaySJ7RNLL9fSgIcooDTw9XgqDu5uSe+3drA3TOqhCWRwLjFFL5lO1z2wMIVjagx+gNBvvz3k/37FUs9xWm49cShLTjILsJaWClnRwiejAwNtYAJeesrp685nqWB6w1vFw2Q/XR+0HDalkD7s2WFWQW53KNpAVZpZtQE6cVLylgoZ1NYVgUhpB8KHse0a7+GtO2dv7+18ZyCiQ',
+ 'divisibility.kurt': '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',
+ 'equality.kurt': 'eNplzkluwzAMBdC7aB00IimJslHkIkEXGkjUqBG7HhaF4btHybY7gp/4j4f52ZetmN5d3pPpDTgOTgCLlmAuZp32pUjby++exmH7+3jfteA7oQ8tCJYhY0DwwOxqFZsVYyaNUH32IJIzeqWEKI4VCJDAoedIbIPG1lVllkddTX8/jA7ji/t8MbfrvEzztA7bMD3S+I+O0QJGseDUcU6Kqo1F9uIqccfAJXrVLnWEIYf2DBFlggBSS7TJnF+tbZO50cd5PgHaeE8Q',
+ 'field.kurt': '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',
+ 'finite.kurt': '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',
+ 'group.kurt': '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',
+ 'integral.kurt': 'eNptk92OGzcMhd/F14uUP5IoLYq8SNALSiTTQTf21h4HCBb77qVzWc+NIIw0/Hh4jj5O/9yv+zq9lpffu9PrCYu04kgrVju9nG6X+3V5ft/Ou3+/6tuX3/fy4G+l2vJg9uKFJvEaumgJdNFQC2y8ZLWKRGqtBU8pq7YRo4i22Vg1iGJmLfN3P9vt9Prt4xTb2wP35wPz9Y/36+X9ctv27XI+QPcOSN0BSxSZWS6Co5NUL8YyBGX1GjF0MCVxVmTmydjQbXXQ0+fL/4H+713ftv3XE6uB4KRGWFGkmDnMoD6Th1azsvucVIOVyIsEMhJjoSqdBVr0A9bb5fu2nkAy3cir8ywU0D2KOeX4snIdjcFL5xASBhVuOjvBeDRjzF1oHom6+f6EoUUcDAJSS00d9WGScJ0JBJfgdDGkx/BuYnOZyORhoCNsloADzPn+Y/r12aXFaUbL32qTFphrp4atVGJFIbQVMHqvXlkoOEnidamjmSyyI5Lu96MsllEaeHq8FAZ3NyX32rtZG6Z1UIWyOBYYo5bsp2qfGQwhWNqDD1Cawft1225PLNUct9XmI5eSxDSjIHtJqaAlHVwiOjBw4SDg0lNWV28+Ux3LAWtdzvt2vh/FDxpSyQy7NlhVkFudyjaQFWaObQA0loqPVtCwrqYQTEojCI6VmV+3n7pvP/35TU8qDGFltUfz+Wwh3UtCKLGP1iNvALlVQuTawTKWpdgMjV5qZvCvrLb7e77pj8/P/wCw/Uio',
+ 'interval.kurt': 'eNptks2OUzEMhd/lritI7PgnoxEvglgksQ0VpS23t0io6ruTzpJ2E0VxfD5b59yWn9d1G8tb2X3clrclF+HiGUYMXnbL5XRdh8/3/XHz9U87fPr4Nws/GhDPAhWrTUVIUk6ZI8ooShUSg3npHuxaphiXKN6dakWz5BZpdjjC1DI/+9Euy9vX2xL7wwP3/sB8+XxeT+fTZb/tT8cXaNWUQT3lKS29BURgKAh5MZQqWYZSRG0VgTt3yojYMXN2G5ract/9D/Tf13bYb3+fWJwkd2DIlEWKmaceoH3ystFUdu8dKLABeJHImAFzARJFSRz6gnU4fd+PJ5B0N3By7AUiqUcxBw6cylQZkxfFEBBMTZBbV0j1MYwhqkB/tdTFtycMDMDAJEmo0NyDmjEL0jSsJJdAaRGiUV1NrA8T6VgttRrWS6QXmOP1V/f12aWB0wyebcTCkeepwJkLAbYskG1EqqrkhAKBkyROo3k2kwH2itS26/oiEKUWnpnCPlqqqG4N3EnVjKu1GUpKZWCMZJhbmfNQ0z6DIZBG08Dl/m2qbX6eWbzd7/8AD+Pong==',
+ 'lambda.kurt': 'eNodjEkKwzAMRe+idSiWp9i5SulClmQKnUKGVcjdK7J7vP95B7z2ZWOY4nARTIBxzFHRc+cMA6y/fWE1/6ZPE7pdL9NP8imbTuwZVV0MNaFKpVLFUU/JYS2Vgy29RBYnwXsk36lpG5vnIoEiobVEZ/3KCtP9YeFNZ8PjPP8LfC5m',
+ 'logic.kurt': 'eNplj0FuwzAMBP+ic9CKpCTKQdCPFD2IEtkaNWLXcQ5F4L9XybG5EcPFDvbmvq/rVt0xHB6XOzoInIICVqvJHdxlvq5VO5/mz7G+PEKdfhWMqVMWbahRSQKaz2qhKSYj6v8hkdeQyRiZfGFKRTL6Qb1YI8qMUnpX00XP7eKO7zdn43R3ne6at9dlnZf5Mm7jfC7TkzpnD5jVQ7DAUgzNyDJy1NCIBwauOZoNZSBMkiQCEQlBAm01++L2w3+h/lzLNG6/T67kGQQTQgTm0Np9AmbpPmixN6uKYLS+GjWwAQESBIyciX2y7PaP3rbp0mfe9v0P4CltTw==',
+ 'matrix.kurt': 'eNpljUFOxDAMRe+S9QjixIndCnGREYs4sUXFAEOnlQZVvTvpbNnYX19f723uY52X6kY8PZIbHSBlVAjVanYnd/te56q9/yzLPN2fHqtev5eQ8jEXAcVsxTglQJTia6Uiw0C+R/SWuF8feeifKUbhwQeWSpkYU2c1vepXu7nxvDmbLofs5dC8PuvPWi7T8vvPmj2BhBwgARG2pl6sM6MxtCQJVEVCslhCUCSDCCEChkQcyWdjt7912qLXbt32/Q9rvkvc',
+ 'modal.kurt': 'eNrtWM2OmzAQfhdrj2yLsU03UdVDr23Vw56qKIqMMV20DiAIq0pRrj302Efoo/VJOoZUZRezi7VAQrXKwfaMPcyPv/kCe3Rb5juBltSpZmiJMH3jU4k9EQkfOahIy1xIkG/TkKtX1SaQ3nCP+SANAp+JgAqOfU5k4Psk8ol02SJaEIaxT7wrfCXDiIggCGCJCWcLQWAXdj3uumArlJlMwgItV2swvJMZTPeIYRDs0deUK70ED1YrdP3l0/vPH+FMlqd3stjA7PePX2jttDZs4m1Wqb//BHVDcXEh3KcPWNtrSdYHk0z/HJSXSuqgoliP6K1O6rvX9xKs4kSrqE6Q4oGEJCBwQcWC7+I0ufygExfnUugVWialUg6S37J86GRh2wOeyUQdOYQepfkWQom40FHq4Vj4LJfbuJCbKJfFTS0SaSJUWUCATak+01zfcVXKovKvepYh7c6qdmyQsq61Z1wJ/fQDzJl3yovaz+WXW3fKW9dWPbxCZMArNJ9WOHUkPbEyGOQsQYc7QHc9HuimxiQZofDY9FzbKuIuV/8f2qqtkT7tiJ5xO5oaxFYQZg0Iw4ayuMzSRCaFBYI3FfTrBB+nxqTwJNRbYDCpHxbJQI3O8IxtgKG5Fo+7dzz4D3Y6Dw3Y9SkFa3bTqf61kIHhQMxdqatT6UT3yAyZJDNWgdIR7LUkrcTREdiIDuSqbQfrNFNdjOGI6mk2mnnDd/7y8Yw+KTxC7bWK9mF9Nup7rLloL+Q6S3L1zpNce7GnBVPSWTLl1PwyKbvYvOuM0MTtWOS5Hdk/747M2AnaAO760Heqt/R7RTsc/gCLM4NH',
+ 'natural.kurt': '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',
+ 'number.kurt': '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',
+ 'propositional.kurt': 'eNrtW1uPqzYQ/i+WzltoMea6Oqp0kpO3Vn3oU7WKVoSYHnRIiIBUlVb577XDrpYFk4AZLpv1UwiQ8fibmW/G9uQZ/TyleYAezMXlCj0gbDq2SbERhIGNFihLTmlA2f1jmhyTLMqj5ODHv1xeZk9/+IZls6euq2PDpTo2Q9PZ+qERhiR0Dcei5o44noOdwLXC0PM9Ythbe2thQsiWYBvTXeDqPpO1o0d62GXo4XHDBOf0yC6fkUfYjWf0T+LH/CvT5PER/fX3H8s/f2e/eYr2xzii2RO7frlEm0XphS/fKt+/o83mvEDpKaZcXhjxT/SVz+e3X4VzjKMDf8XhaMT+ljI9kH/YaTSO9lztKKUB/wV6OJzieIHof8e0tar115ho/gr7qGj+JdBrd/BlNrW3Nmc2xTBJ90xVPhZ7EPpBnl2gbD9lhv3blLtM9d0cwIwmIWgJJWjVUlCSchlJemNCy7r4zZlZjXn+MaX7KKNPYUqzH0UwBMkhiE8ZA758l1u0/P1fPz7R7KLPxQvAgOe3Lr62gLf0BzPQhlvDjwOOOJcuTUtLRUuKlhQt9cFrSFr69klpaaVoSdGSoqU+0/wQtLScFS31GUWRkyKnz0hOvbS7J4qSZOn35MSuPfPqRtPYHOWRnWTE9tH0jWu4S5a4BsSbq4hbM9na84gvibWcjuOibPdDeQmH8nYolJfTo+z0Q3kFh3IwFMqr6VH2uqMMn+KaqzcpYQakMNJaWEOaEE3OEA3Dc6hwKCmn1Ty3r9sOY2qzdseSt44NKcxpLazR1GYLDR2hqa3hY/+x0FCwJCrKVwsJ3K94ZKO6B788cpDAlSs0g3VDHTpOtVLl4Kularel6k1B68HXvNXh1HHmZ7a8OidVTKqY9I6Y9P5PYO+dSdXRrmJSFU/q0HgGLvTBmXStmFQxqWLSyZl0rZh0NWsmhRxV8aviV8Wv8+ggEmirWBcug53r51FkoN4kGJ5lpENHb1aqqz5qKwLWzZmcETL077h9CevWTPqXGM533MCEdXsmHUwM5ztuYcJ6z06xNSDOu6FwXs8AZ9UrBtYrJtUnNVTjWX1gyFY0FhUa1mfajGaJ+rXg+sd6CHMhhXmthTX6ktViuq5oYIEv2SP1ulnNvW52c6+b09zr5op63YpHHhKEUZVCDbdXqsrTE63Xk5JhaTiNIYlSvlvSGJJheNEwDK/XtoW2Y2cpo5ylqtpJ4YRLOOXJcag9Lwnjv+xzDbf3ZbgD1TNNngy7RVMVX/UVokNUNI3xUEvArxEhNKJcDGvc4QdIrVcmhVtNCo/E8VjE8TVDO8CkQNr9+7My1LhMSG4km440LoUTtko4saG06JCnydAnBtMvK7CYqcXiWvPHq05Q9E5MDROrP320KgK6aWZrPGghNZsm5SwEJPWCSS1evX77GIW7QOQnyWAnROOkA+pORShB5Kf5ZCNL+o/RtZcPSf5UfIhcW86ObrngTVIgym7jqR02MkB50JLL5uMQR1eb17zNEtc+oR9nVLL8Mcsusk3yPNmPk9lbeFEjPG85uI4CmCdJNgu8U3pYSuicixldgR9FdtZ6wrP77gjXQtBRhD8zwtc4L8qH6uB1ZFfDi+pM4Z6H5ap0oNJBn3TgqHTQLx3Yukw6kPdvqZAuW5kJ1/gAEIcEDQu66x5/ZZL4zY1hIlbjFNknMwBFc3FY2wUK4xUK0PjAaDG8j77kL6PN8tnG8w8fFuKgJNkmam7US9PuedhXN7euU6icBa4cb8ap7PFm90QFwkq2O90GRdWSjq4KyNEKSNsDKCDrS5XFh/G+tke5jgF8wmcP0h4xGX9oPG5nuN6t2ZHAs0uf2bc85gIOe8eYEd+bIzRJQLGuZKhr3O/G76KQqOduON2ERd75/D9murzM',
+ 'sequences.kurt': 'eNptksuOkzEMhd/lX48gtuPYGSFeBLFwEhsqSlt6WYxGfXc8LGk3URQn/nxyzvv263a+zu21vvzbba8bVGnVAWfMtr1sl+PtPD3PL/7n5ofpl0//LmblpyG3rIyCtdUJpU4rs1VQ1dDJXaZCnWNMZjRWADOp3KHkGfBoraMvqtlr+ckP67K9fnvfYrf/4H35wHz9fDofT8fL7ro7Hmz/gFYtgOoFalQZFhhBoSjsdZF0gRyBI7p1wjbaYCCiQdDA19Ri2/3lf2DKtP3u+vbAakVgYENgEKlreRmBOpIHi7Oz+xjIQYboVQIIkKAii5KUFvqEtT/+2M0HkAxf6Ow0KkZRj7ocW1B25t6oeFUKQaFiQs2GYukfwywiFRzPRF38+oDBiRRUpAhXTh1sqzUhHgksLkFiEaLRXZesMZfIoL6K9VijRnmCOdx+Dz8/ujQpzWj5jJu0gFwVG7TKSAaCsGaUrsrOJBiUJHGe5rCWTFzPSHa9nZ8EovbaiqfHGcVO6svQnVXXan0Zd+RMKcUsi8BqzsOmI4MhWKZp0BOUZfDeLrvH3Jvldy9u3nOpSUwzKpDXlFqspoNTxDoETOhYqGrKUvPmI9WRbPfv2e3qp8z9+/3+F6FqCF4=',
+ 'set.kurt': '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',
+ 'vectorspace.kurt': 'eNrtfcmOJEly5a80HCR4YMTQdLGtMMXD3AYxy2EGCQwKhYRv0e3DqIisWArh2SiAt+aZ4D/MJ/DOT+kvGffYw03VTBdRNTW1hwbIyohMMzVVUVGRp/Ke/HnxTw+39+vFD/Ls6b8WPyyYrCu5ZXx9ua4WZ4u7m4fb9fbw89+26/ub27tvy/X2Pz391cPv/rTkZXX4XbvZXpbFRjbVdltvJT/833Vb81qI9apcFRu+3qxbXknOJRerdlOtVk1VXYqiLKSsLpeHZ22237bXm7vFDz/9eXG5uzq+8T8fX/OP//Dt9ubbzd3ufndzvbzqvLppCsabbcHkpaxXy0t+eSkuG16XW7kRdVuzet2Ul5ftshW8WlWrkgkhVoJVbLtZN8Vy8fvZ6Qu3vz4sr3b3+867qqJmK15xVrK6lpvNtlhd8mZ1eB/blIcnb7erFS8vxZLzrawvmWBcMMnLuhF1UV02indd3fxxt+68qF5tN3xbbsVK8sui2V7KzZYf5uvw5LKtRLGVjbg8zm+xrEW1XDW8aI+D2QjR1Hyl+qi77X3nNXzNxWER6qIuZXn4jnK5qapalKvDC4ttfSnq5eVl3Vy222ZTb1brTV2vRLsplu3lZiUvC8VrLnfbq03nRcvtqtheCta0y7KSG1mtlqtCVJI1yzUT1bY6rE0jlofnF2WzFVJsDm8vluV2vV2vq0oufv/58LT77beDffx5IYsnK/njzfLq+MfD23/6afG//s9//y//878dXvp1eb35evj/f/2X/7f4+azz62czXm42B4P6bfu185PDv/nwt//my+Lnn3/XPWV9dXO33Xw9+bPNE+7Wy6vl7deTP6uecHjG4vbhONWnU67YmFe76+NfEOXxv5er7dXn/Xvcbrvbw58PW+rwm6vbww+2j99uVbO5u7x8ms2//Jt+Np8e+vXzH0++4W/WhXoeaJdL+xqLBRt4htGSvTzj+L/Dul3e3P5ymOfdL9+uDr+8XK7vVX6uZx3bD+v4efGuH66utItnvDpPFnbcY99ut7/s7rZfL2+3d386POzwo/XN9frq4e7wto8/PX7Exz//trx62N49vf7p4zuPPz5pebU+/u3jiyTr28PW20uzNZRHx8uk1tWHST0Y4fn2aveLxeR+PS7nbnt3HN/Lf6oM+NW+D//v88j/9m+PNnLyE/b0NZ2/RWJFB7fpZEXZOlQqg39aI/9POv7oyQTOxlwCmwnsbGrucTAfzHt5dfX0+39W/X5183C9+UHlZxXztbt+ftO/KP/+h59cvJytVMNhlsNhmrO+/xnd397vfnl2Rf/x70Of/PzWz27mbUUnMBOO4+GW4+FEK/P3x1/+/eDnPr1wuovSPwnnx9+dm5vh4Bj/6//434uzgipM5p0w+cVLE8fJhuGncIqUHS1CWlqEDOs/S8vhlOrZI/agUvXeE9N9e/M0ZsNxRJXliCqy9dH40VL1ymkvjZMv7TFIJ2/6Yc4ocg/mk8Gax9CEOawYzmFFb7hreGIhdzWxHx4kdx0nlKQ+M4XlcESEnINropqw4W2wmRgnuKLOOYTqhdNdFKdzUoTIOQIjScYDcUaQ4AjhCOEI4Qifv7gT6Mr+QPc9mPzrX/410DWhScZSOCNA7fkhmHeLMN++3u+7mcd3s5dT6C3OPh4xH+JsuqSILRRTfmotjUVa9P6sR1zsuSZHTZDkyHKlzP/93uo+yvD2OnYQNjAd7qFY7Gn7tH3P7PftHvsW+3aK+3Yfad8+jrpv7R6LfYt9m8i+tRzOaPvW0r90k6t2uBLOd/v22fI6Sm1h0NTkZEZL1AejPnhO9cEyv/rgEvXBscOaEvXBqA8OWh9coj4Y9cGoD0Z9MOqDUR+M+mDUB6M+GPXBz7lHjvXBZW998DjxLHnYNFZAq9nudrHsNGEB3vmJUMACnAoWSKr0OrNw5MtIwciX5M67L4kFIl/ihyETWhSiECSt0mu+OMMpnd4p/YJ7igVSXpwxubuzTg4hwxfT9lUHLF2rom0GFrc6oJxSVubiXx81F9YWYOgnWTqVCtXzPJ0fliJOBqRbKMVv7h5WZmi6QRIl1VCr2StK9StMH8gNHihPK//d0zxH/kNq4bnjeGrL8dRhA6RK9ULd+dpVYexZZhnFodPBbOXi9HUv8aCcQLTutvjc3H/3xca20f3pOVk5RR57qshjRWyo+/Ejj9p4Rh1P+r3aTuZyyhdDlv4KiypPfsdXSPUr3MMGqQsbKE75MuopP1bqahgWazM4qxO1iuKo6E5Uuej4DMNTxHmidejOmRZ3sz59T31t40lZdmUN6MEtn+Ii7TNsGcYhMTyuuGJmrkU3sjk/nJf0lGz3ddWJBvjd8kvvdZWhtRFUpQMyGuVcqCjnZypP9mxtZ6q04dk4T3xExZ0i3KUC7kWBucGWrnhc3pxyoUbnbY5Fd1XNRnZsV6hLYNdCXCLYrIOjjl2LXZsORT3ErHdz6UqMyVCveH4M9UqCoQ6G+owY6pXIjqFelWCoxw5qJBjqYKiHZKhXFRjqYKiDoQ6GOhjqYKiDoQ6GOhjqYKg/5R5lhgz1qk6PC4F4Fix1h+1ZgaUOBiFY6mCpg6WOk3qkkzo6Ux3uDO4sBZZ61QSvpO0rEKAmqavGFbc+oM2Io653r0sQ1UFUt8706ikR1S8y4an3xUjByOpVE8OxB+OqL3Piqtv1uA1LWL9QMf7qYkylnIqvslPKqZkHX9381H8EaR2k9d691c6CtG4TJ5Mw1+tiYlowUqcF48Bct5nt+PT1mqdCX7+w5jjr6oJ8Sq/5SNDe+5sdIoLzmqVMYLdfWd2djc/KlgFWVsfUV7550hT2ukKv9agl6HW1SLH3a650VsvvAt0U22IWfFG7/XV6aNRj8jnrapUdn7NuwOcEn3NGfM66zo7PWbfgc8aOGhrwOcHnDMnnbArwOcHnBJ8TfE7wOcHnBJ8TfE7wOcHnfMo92gz5nA3Lp25YY1XWFcKJZ9xmxT6MKONuipRokoLgApvQgXoGHkEyJZOrbPqgPNhM5NBHZCzu6kjmqfHDMnGaJJt8ybXtAdhXjgb3DfcN903jvt1pkg0fk6JQV/k1822EO0VB6V9BRgAZoT+DYnMgI9iSyW1oBw2fL+3A8tohHMGgken3xwvf2844xPZoZFdX541IigfATe93LBaAFjrmeug4Qrk+15frC1W5/unWalCTH7WMqGmSLD62bJFt/u+/o8WVy7IlOu2+ne328BvwG3P0G/tIfuMxT7/xHX4DfmOOfuP7RPzGflS/AZIk/MYs/cboTT2TXDYFgtiOySJtmk12LNK2AIsULNIZsUibNjsWacuGvaLlJkVoNWxJbQEmafwgyW5ifNmkcSews7H55JikPZf/Px4f8eNQ0ZSahaG6HS2IK8bG/vLBsfTdHD/NzsvcTWNWkuNuuq2SUVWB5QOISzNns4TJcaLtTYrTGxm3MzvH9Eh00qO3c5k4Q7JIYKbEIe4taPE5O1U6lDKxOnj/bx8cTR+nJNjpGXBeEmTsuq2Ukbqr5QMSIzdMahkT5MTbG1ZFb2qVnfGRIVYt80Gs7PLlqMzxVkyJOY5gN8tgd6JQp1B3u1JRUChcEE+Jwh+On+ITZpd6ufdsvnxwLH0cnmBB9nw6krqtkkoYyPcB6JHttoTJteCzN6ma3shqO7MjvmwSC0CtiD7HgVr1vRoROyF2QuyUb+ykuO6XY0p1NE1+Uh1tCYQp4o34o4FORmGzhYwf2I/l5KaYwoc0nzRwUGmumMKHPO17f3WzBwqDB5ZkiimtiKqYEiw9cxxPYzmeJvB4WsvxtAFP9dYg+2zsznnjR77fClmYspyYdE2lk64pkWfHqEoT1KewxSOHs1rbXP80onNrPrqnipFXxJtxP36MXE9Kv9s3Jt3TRqR7/T6YSzTKhnbym1afKkJ1fEWpk9tzDW9LXXhLEY2WUaNRXF6Y55O1H8Zj/ECHuK+KctTQxX0nvcP3b3GfXJzlf65owH8fU+I9MZahGKRJ1HkaD7hJyX2nirDWxGb/ffwIq5e1Th7RfKeMZ77386W3vz4sr3b3+5NV5B/hl6e/c767vr+9sVnPt2kZulArwi/oKxGXdFJPrIQVRfryqFYKn/bPEFFlWikIX8a6pt6PdOPlNM152y5SUoI1r8O2qR23f0Zt+gwLWyuDUiMq1Tf4kSU0j4wkeiv1orelSvT2TIUvPiv3Pv+qXih2TsfPSmjlRhVKOM54jiJUELtNSTwOYrXYuHuozQacdqg+YuNi42Yv26iCJsoxdRcP1rxe5Ca8yIoKyotQXpyR8uLRi+QmvciKGtqLowQ41QLiixBfDCi+yIoG6otQX4T6ItQXsYSgBEN9EeqLUF+E+iLUF6G+CPXF+agvHhGePOUXWdGCHZ9TxjJN4NCMLMTJgMMmJSlD36Pty2xj1i+IWG1mJQPRpJlEq5NZwgwUntKIUwmvbjgkFqYfyPWR+xCFIApBFIIjLDWo5RRbYMWYWoaskPmJGTLGZqXU4s2fhxILlFg6jqGFFEsiOvLedNYe8qqd1MrxtJqWxl6p09jLUmvFW1tlLC0VxviYcnWHMCg/vTrGRGg5FS/5FMilEMilqLaSnIc8SkrSJt5CJq4FbQfPdX7c6CkJlwg1CuNZCCK9rUAG1Y4tfZViy4iCIkIvKCL1giKlSlCk434aqIbEpfiwJkkOc66qH5bfBW4/9sU8uPl2G6xzbrSjUueZq2J5ytR5XoA6D+r8nKjzrM2POs8ZqPNjxA+8AHUe1Pmg1HnOQZ0HdR7UeVDnsYSgzoM6D+o8qPOgzoM6D+o8qPMzos5zlit1nosMS7HtM9hp4m1MxUHv4G2MDG/jKTHOhWfVSxgjEwojo/bzY3/54Fg0gZ4IGugFm5UMGHnmFV92DyAO8mazhBmIGJT0RlbamR3xjQdbzBfBf7ml4dGI2jjCcIThCMMRhiNMcecsR2WcsyZDxjkvCahWqmP1sXOoPvbNe25E7WLoqlCDSQhzonYx5KNeX+HO/JY65jcJaiKiErXHdrDq2LNUxJ7l6xzbTKacGL9Z6vjNSpauzxQzxRSzDyVYfEGQk3T8apU+lzEiD5EMeO49n8+Px1lKhELj3vEWSxHmJp4rloKf+vpgrD6uZ/UJFavvdLeJAtS9uCXGogBFCdQ97AvsiylT9wQblbonigype4KDugfq3pyoe4LlR90TAtS9UeIHDuoeqHtBqXtCgroH6h6oe6DuYQlB3QN1D9Q9UPdA3QN1D9Q9UPdmRN0TIlfqniiz7qJCkceB1meyQyRofaD1gRMBTgQ4EeBEgNY3j9hodpS/DA92HGE4wnCETYTWJ6pRaX2iyJDWJ2ryDmpmh+pj90gF5Q+Uv9e9Vs6K8jc4Fk1cWqriUis6oKhABxyuDtBMP1NMf0CqoGhAFYwNdPfGA+fH4xM0QrtaENNl4mrfljzFULr1+V1+/vMFKqFN96HkcZlUypUy/+crv3+eGb9RNZnuZdMTm3RD+qXdV8FnwGfk7TNWcXzGMkufASkDOA0IKXgTtMZdtEBOAzoPcBpzdBp0KhP5LJoCf5RiVBEMyTf5iWBICREMiGDMSQRDivxEMGRp4BmNtwcCKyM7khDAGCFIMh+Qp/hF7CVQBTzV5AQwLtIiy1/kwJW/3/3y7Bj/498p5BlUeqo9Dx0az9BLdS/oewrT3camJg4Bcw9t7pala44GV9iaYK4GGGzFp8Q5GLIUD+0RfTXLqA630A2U3N6TcClPFT3MQlrcCTGQXcTgOVqlhgzMsmgZUw3Gs6L1Ii11Burh1JbDqbW6LTECyVI1PZ2dUtMGkqVqEqz9WqV+SgC/BoNP3uANrJrA5EpbI8zVBAOuueOIGssRNXGs0NgR16oR0oaTZaA90ARyu4k4FnVAWeuOScLbjNLrNsMYTQ3HoFHeZ9TpCSMB6pkr1DPN6zDR+YnUcTpJHFGVkgYVovGQh+YXJJ9IPmHuSD1zTT2/JJZ4fkHamVfa+WWkpJOwRkcscAmPzGzUzOylxEsucKuFOAtpBaI6RHWI6mYY1XXx8ya4BkwvUYpaqFA1sMg8qRY3EkF6y+l3/tKjFxjBU/vB/9w0IflQJaXm/qA014TkQ5HM6ytMHygMHljSaUJKR621cQ6ji7SCHerhtJbDaUPHXrVB9UjrEP0YP/e9qsDGppsYJzVd7UC1OH3bCwZQAo2Kcyqr3C7FuWzx3GHwxxgcu1AKnZaFU/i8ogqfV8SbcjV6+FyyXDqdmUeWK2Pavvcz5xSpsqE9/aZUropeHV9R6sTGXUPfUhf6kkSqbdRIFTC0XcJJcdm/tIOFrYLCw/EX4fyhCwrLxenbemKDPM8aTZtzb6Pi+vOmT/be8q60Ey3wURutSL7Or9FKKVwbrbhHJ4/k8c5jv3zT9teH5dXufn+yovyj5M/T3znfXd/f3tgs7dsEDaUoRfi1fZUFop/ZjtXIVFo+2IrKqV3NNLsZJF+M4eRkz48+KaXuFdLXYErfBxhHhhYWV1NbnDQupgj03EiNOKS+EUepasRxpkIonzfJ86/qhcIZdDxuEz72gZDbp3SnWURVyJ25sLXld0E5GvtiHtrNdhusc260o4ojl81qkZ04clVAHBniyHMSRy7bRXbiyBWDOHLs2KEqFhBHhjhySHHkikMcGUQ1iCNDHBm8TIgjQxwZ4sgQR4Y4MsSRoRULcWQQyWHwUKiCODLEkaFnMGNx5IrlKI5ciVy5VGpDKRSGUvTfVCZ+GcM6P+GKyxhGdhkTpgX4OKAF9UEsCYpE0wlTomLoQpNFd0ZIeQYL1RTQ1JoGOYNh7ombu4FNExicsDXBXA0w2IqPgwWEsUBf9Ck9hyv0pfxpJfohI9lSdzwSV4iwzHiv1nnBS3kLjyYMi1MeQS2CWpg7gloEtQhqEdS+/6+D3spRtS3KZpmftkVVUmlbqCLNx875/9g3+bnpbQ1W/2nga2Gut1UMnSOvr3AX8JI6AS8SgF1E1duaZoZrJUFVySheKti93eObBpVSH8l7nlXF6uwDsYMvCLL2jputUhGD0SuMWvAEWVJXlr1n9vnxiEtJKiVZaRzr4tUIQiJcLyQiVEIip/uuLoJ3cwB78eOGq4u4ygdLP90gQ+EE7b/f5yVIoppNd77j1GbdUDAFQkJwG3AbPjpGI61aom5jD7cBtzFHt7Gfhtt4HNVtQJ4NbmOWboNOHS6jVVNAizUbVb2uLjb5qdfVHOp1UK+bk3pdzfJTr6sF1Ouih1Yc6nVQrwuqXldLqNdBzgvqdVCvg3od1OugXgf1OqjXQb0O6nUQ84J6HdTrYPBQr4N6HdTroF43Y/W6WuSoXleX6anXJQb1kGfaSWI9xq5RC9eEzLQZSaZ9Cm1O8/ZNdH4idXxPEr8nFwnJFSL4D3lGf0Gui1wX5o5MN9dM90tiee4XZLl5ZblfRspxCUuCxAJ3/kgE55QIvhSwyQXu7BDWIYtBFoMsJq8sZqpRXReur4Jrz/TysqjVClUDi0zLqqfUvie1wNfNxSwJiqvpztOlMenL5hnskyObiTglH6oS1VxWlObilHzoEHl9hekDhcEDSzpxytpROW6ck+9iKniZ43hay/G0oWOv2sY1Nqrx0WbgGojQ+ynt51TDSo300x1ssCiErgyjWpy+7QVwKCfQGCSPiMNS8jx4zKE6dgoSyfNPcUcfsGUMM14o1WfrZlTh9LpY5SecXre5thJ1iv0fdfIEoSL/R4K4v3jff3OJ+tmQB3mTn1dlAo6vKHUK8q5pRKlLI0ii/jpq1B+s4UgeEKcV/qDFKMPhDxWBH/oEpNqF183ExP5Lndi/zKzxnqMF89jnqAsztvck7WveYJtTnAZdjZuc+54skF0Tb7f9+IFsw6g6AJEEjvvUw8b9EPcZXYxm18WobufXxYgoTSzTTxPLj+Q0C6toiiinRTAO2p6sExORrbD0beUd0gvYTarhqXSTshXFtVEmMpez0T7DQjyUJ1afKaZSnymGQbTekPr8GIGm1KBL+pp4aQwS2DCyK28Tr6hNXPpVX9bUJi4D9QJXstOD9TyT+p5nparn2Znq4vLZoT3/ql4otmznTKnQKS2qUm5TLabUhGCVZBONzBulrabcucTuq+Az4DPy9hmrOD5jmaXPQG9FOI05Oo2JtFY0WzS0SIPTgNNAh7SAi6ZCy+tRG6Q1VYYN0poGDdLQIG1ODdKaepFdg7SmRYO06IFVs0CDNDRIC9kgrS3QIA0do9AgDQ3S0CANDdLQIA0N0tAgDQ3S0CAN/aLQIA1yizB4CC6iQRoapEE6fsYN0pp2kWGDtJahQRqQzXkim+iPZuD22mKB/miQWkeqi1QX5o5EF/3R0B8NSS76oyEPRB6YSR6I9miI6hDVIapDVIeoLvH+aC0fsz9aU+XXH60VuP+I0KzE0HvpepWZibARiTszqqpWNEhDg7TufYqjch8apAUYTgL90XzjOlXjsZD90VoH79iQ9kc7BEHoj4aIg2pfifgxh7axGW3UEbA9WiudEpEVVSJC3R1tNX4iUubZHM0x8l8p9mARNu63b1C4Qns0tEcziVjElNqjzbcqaRm/JmkZoyLJLryWMc7WYO3RVpm2R3M2YT6Fk7SnixtZgzRNJFuN2ui3qaj7oyXQ6LetafqjkcWOjyHt/dE7bnxEfzT0Rzs9hsu59UcjzBTLsOdbSZApunZIa6vFtNrXSl37Wr8OaYTWktx94mqcHmltk02PNPsHaARkvMRDBSo0vSs0nWLq82MImnODNPsHGNcsWth3HdG+dY3KzLrGkXVHq6gKPXPvjsYLkcuFhtIib4yuDYt+EezEqcZmSRkjohofLSYhqvEoeniGpiYUpqYPNnRjvkm+hQObOITr7zn64n3HaOQmzXZVNxBIz8NxjsJrM9xpPcKTWTlOq4ZZN7Si7nM3G7TsguOE48zIccZqGgazsTqgfu9CDnLMtmUHb+J4l59w2zJelE71ETdkc0pd6nuTwJxWgMaGoLFem1hGvRsfhc1gOLNMd58Z3aZrCz/xxIUuSDyE+HjR8317e3P+/HfPd9eOoavmcpOgaeDwJLxtC5LoVi5y67/Hi8a1tOzDhlLN/M3LRnr5HWqxUIv1vpGq/GuxDM+bUldtZVfGdDwuKMI67UFCXcD06hbcSpc0d9psofZB3cM8XNUPL1ozj3pqF24e1qmgg1Wd/j7n3w7LeH4872lPebISJn3hl0UgwTx3ck+IETDsKONkbDOKhG7eSi/YcIjECrcN3Rv7rP+03F3/4f52eX0Ej3/b3e//cDCUP/z0dz/+3c//+GGrfpjnp39y/vRPzn/8hx+jh0HqL7XYqLoHaOvVfMbACTegY6cKel9vt0kb32H7B/0xtjA/iSeed7XjFHc2PwtbwzsSOOV/FBpwzTQAlV8VcZQgQDWIN5t2xNjOjwdJ9BrakYq1HJsTGfc2oCnYUj1ZetuXtLWv8tS+ItSwlvpqVKmqYe34xYoANxriABqgR7h//+hlWBXk/j3Acvq/Y+XwDkPFKt09uikl3/rfP06zAIrcLNzv+mE+41Wg0k89nD2cPXbrtJ39KiFnv4T5hKYbLFE1C0cORz5h2sKStvo2e/PL1JGv4MjhyOHIJ+zIV3DkUc0vUUf+CEcORw5HPmFH/ghHnqL5gZAMR46dBEc+GrEZ5jeG+amqA+tRCdKsusyPIM2aMQXkD3O6zU5AnrOWos+tx5xSi/Ivx59TXlC07PKY003YviKjzClLo6qwd96XQcvqLUYfeW046dqsgqzNKtLarBJbGwGxgMTEAlidn1gAl/ZMuKULj2gJaussqK2sjRMXzmjfLm2orbwMsKF7m4Wo+jTptvn214fl1e5+f7pEH8nHT39nHFkQbz6sWSfNgro1Jwsp7cF5OhGYzbAlJcXX58wj9AxDLNihjWmizUHkGd5blJy9O7XXpex4rSZSGLKCf8rOP7F0snebYZdR/ZP1EU7rtezkgRy/rGt6q1MX5LPUHa8lBmVEXD2U4idInPJOnHgRB/ydUeK0Mk2czhxCD+MdiphiejGFKDyuBCid/u767n55fdg4P9zfPmztAoxm9ARoFSaUULWytwsoVImKWYyg/8xOdBBYZ8hBdUXfAZOybESv8eNWOqIatwjXvdRCtjpSB1RDYTSn67XzYxQbvw+ovU3pu1vS2m7l9B7jvqb6rqIUnUmtdJGidDc16haacY9PUYWvfUKB8KfYLVCBMBgKSvjZ8rtQOI99MY+Cb7sN1jk3xq1DFq51VynXIYtx65CFc51hwnXIwrwOebglvCq5fuxAI47zXxVdOPxpAOfrq5u77SZRRPyCIEvl3pG+WUe64RU2QyN8VL8vd9urzenWa0+LGnfX509/kbSvxoU1wi6aOB7BZkiTBP07YuGnLuSDsHh/AZUs3B3a+fF3536ujsbZ1bLr7H7ZXT8k7uwCX/+ZLd7wtR8jvGmgqJckPVmz9xY+m9O4DlMyj7joDZr0WdjRfZDU1R9M1AUl09TA0HiMrg3g2eCY83HMPJZ356b1qq8vs3HyRGGk1792qjj7VHLw0eM/hZ4oOTP31FbR6YkIM7w34lK95xIZeC7DCp33C3srB4eCvUQL9lTQXiVOoT2nEmc7u1camaWHkty/PG+6wUVETpRqqcxqBpOe3r7N9jbNJtwrKV1YDNQOOUkUxCkIbhTQ62Z3d3+7Wz3c737bnt8dpn95e5frfdNFuNJM2rJKL6N2vMjyM3MTPMfuKdpGvRO/c8MtIG4BWfdHXHcxKCgIQtMMx0IdkUijpsd7kpKY9zSbMNGDqCVF1pkgDVgTLWEcz4qST0oH5D0iGEInd60I0cy+v4QTca4n4rxhOqtzTM51qtJCQ221Voxc4+kW9PxiI7Z1mpuicwbVRCowI34U1GUyV5fBdX5+1/m+oBSBf0BEO8GItg6vbTPqUeYDxVRRQliyTDM0KmLlsSxCTX/9HeIYrgms1TOBEMVk/t7jlA9lL05U2PNj3Bxfdya5S2hfi/5wYRtBQ4XrNVSESkPldJ+VAmoocVUfSgHVB6ihYF9gX0xZDaWUo6qhlCJDNZSyHFUNpRQZqqGUFYF4wEugx06830XfRKvq3cRHFxeQ/E9aWupMy78gIBN8ksK8ud5SFQgyRYFgiNI3poi4azJ9HmuLhXYPtHuoUMuyCnGBYeRzrRDEskyulreUGVyeqFaKQO2nbEgO7AAuDwo+E1HwQSY50Ibj0aZ/Ydn6V/QFLXzgQp7SSJ4jked/gsoHqmsF7M3U9mZl0O/K5v6TGUZkfRtVmcZ9LHYJpj/inQWkrAwyg+yYtnyG0tpRgZN3BU7l110qnIv1qJwp25CVMxYRXWxlCYsZ9i3HdpGAMBCAqFgMAQgf90fA12IuZfuOiCeEIyAcAeGIKYSZZ0CggUAPJQ1n2mCgB5ROT2ki7XMRecwE8xg2slrE7GJKjwStKuIlaKHBkNTEICIbQlCuRdSV7KSi3D8V7VuT7k/s07RSQXw9hqlPo8D1j8PaBGe/4hqI6hrojE5s5fN0IeREyGkSxfCgIafl2eETjrFxxFLSiGSpBU86nmws2ROPOTEPynoWrRtRGer9+7hqfSHc5/tndBSZc0cRBGGktTjSdV/TFPXbOQH7KjumLX99uN79+rCNu/Xdtpz6aufdHVK8hzu9x8aViXDXclZEiEh0fIOrMqpQNpLWSLREyy4A9la9jRGy2F1z1RFEtshYWHaf1gS+/CQeLu5AY0iYufoKfbPGnn05QPYRBjFTCZUf3wV8xWot0wlHivj5Mc6FSlCQdeRW6zgllaG6cFI2WKrK0SCmYrBR6yJuar/0KxzMTKNINRt9Uixp4Smm10vQBsO2nbW0WNhZD7RtIV2GbTtz5bOEZl1xP1izUZXV6mKdn7JazYPnH71TSi2sphpY5BkVo2rV1cUqP626WkKrDlp1KWnV1SWZVl2P+4IqHVTpqO5wEYqHLYlZ6kpirETe6mqsWpmlBca+7K+VUZ0B7FMPhedjMxQVIaTczWiXUiQ+gMcIt4Nusc6GqcNvmNNNEqP+eLlAd6vMCQJ1RV9WNMIp0C0t0Rmj6Bjj7vrergOjxo6k6ifByZc9s2JS10+gmhPP8XjwMM2M7uUF0oXoSWP1wwyFugkgP+S2Il4dZ4dX26kGhukjPEiO5hhOlosYnVqt4RGrYseaLTLs1zq0w8kYtJHj6jhODtH0BKPpJq7CS6rHtgfRt67HTEgSyrJj5Q0US06RafgtC61qi+OadUL1NpUC+tTvMIitpKeJBdFO0B50zplLXZwfc7uUqveFrxF1IZHS24jKeEYkFEYkSY1IqDGjaNQBoacOSBV14PlX5UKxsU+dXyOdalAeUOjoGn02Mu7t6oPZ9ajv9ar23+89//33vAqkHyJVWma6bCBWwHHBceXM7HiA4zL/LDguOC44LofpSNBxPebpuL7DccFxwXE5OK7vM3Fc+1EdF8i8cFxwXJNkE2e57IobyqYclc7cyG1+dOamGpV828gMybdN7TSne7I5XRPP6T6BOW2c5vQ72ZxuiOf0ewJz2oa/9OydU2otg4fx57QtPGjOWonbk81Iw3CWlUZ+P2mCs740xkrZMWT1usMi6zu3Kl9KkpxUi9RkdJs6zsFlM6RyMcHupgZc6r1NQ4KWUXu1h+5xCK8Gr+bv1do4MYXNkJo4oeOMvNqDzqt9t/JqnNqr7eHV4NVCeLUEAyN4NWqvtqfxajJ0rIYMFF4t11gNGWi0WM0uAy1JW10+DINsikAu5MPtudXhxGEKNUMtAsVHWRhCOMkds6rS7xpEcaqY8+acniEn0CPVoNePGXsuwEscWZiNPD86xpRYmGXnJ5W1NdUEz2gIntGaPsPCqitCqy4NZq5RfZWNVXu8JBIttNTTQis9LbRW0UKff9UsFNTa51+1C8X2PTlURMFGasu9N2/LjUK9T3LbLEyhXtylnnypaugK46jLMV0yK8iocFxwXHMko6a67HuQUeG44LhARs102cHpguOC45ojp2tWy969gBEFJ2lUF6A4oZbd4oSAzesmosxO0iKPtIzg4JHXqV3aH8a0yaUWafhyXhRiZMA71INxKW93KW8/wR1TkunfnfTuew9N9XhfFpUTJwra2p193DVlvNFUKT5FA2jQYl4dYdlz5dNtCkKFPEKFamRfEOrBCBXsQoW9f6hQT/lYOZ6KcSKF/YQihcZsSYf58fbFdEyb7z9c73592MY96ClqHF9x0D78x/493Ok9NoGLIKiDFQQ9RIR3ACWGAygjDgZR9COnkZvYfFI9DSdqFQ+uUhNmSDNupmjN7YUpzyvMN1OSsNkjZ6quLsqkIXRrqrDpLPO6idET8ybQIcuwC5UT0nZ+DBfjcx/sbUVY2Ir0tBVh2sQqvUZYhkyZSTeaEqwXCz182PLq6mlZ/lllNKubh+vND2bOyLLfnmptHIfDLIfDwg6HWw6Hq6+uSXu42SdxJu7/7aG+zQG5UfdQoxPm/X8TrS8SnZ9IRX2RoKovYmWQ+iLHvVP60f+ot3JlOZwq7HBqy+HUI3oWHTGzM0JKz6IkD1p7lkr9lA+eBeY+E3M3sGkCgyttTTBXAwy24o7jaSzH08SwQGMXrCROD11KjuFwS91AYe+uHq5fkcllSVXVtRP39R/2zQv6Mfjlb444my8fHIsGOapVRTN5nf1PH8ayMoopHYR2xxrBuYgldFlCx/G0luNpA5pUS29krZ3ZwfAcfIeT7KRuZaca37gwZLQR3eAYVXESPUVOLM5wV4G7ivncVbwwOqU9oxPII5BHII8ImoA8AnkE8gjkEcgjkEcchEAegTwCeQTyCORxDsijoTwdEMQ8EUQDmJAAwytsUT3UH6P+GLAo6o9Rfwxzxy0AbgFwC4BbANwC4BYAtwC4BcAtAG4BcAuAWwDcAuAWALcAqD/G7QFuD05qglERDCwQ0PdcoG8kXEAegTwCeQTyCOQRyCOQRyCPQB6BPMLwgDyi/jgrBJF8kyUJIRrvSWahck8mYcBIAEzILaPcGZgvMF9gvjB3lDsDhMWlAy4dcOmASwdcOuDSAZcOuHTApQMuHXDpgEsHXDqg3BmXFbisSOmyAtXVgB6BtANpB9IOpB3II5BHII9AHoE8AnnEEgJ5BPII5BHII8qdAyOIHpG7SSe0d8ueZl0uV1XqdupyeZ51udLS6GTYPZAXmhMVLZSqyelkFRUtWig1ECUBeBMELYS5J27uBjZNYHDS1gRzNcBgK54LXi1tXLAWck7N4cpo1zNzsXePGFsaXPPRZ4+j+PpBdLzShSwZffngWDQZdhUUHU/i7Fej45M2igyucMxvaG3PRSzhTC9cGnoja0arAJiP73BCx6tRbv9HivT6zu6E63I56nJTRdVfCkhFtAJSYGSAhAEJw9wBCQMSBiQMSPh3II9AHoE8AnkE8gjkEcgjkEcgj3NHHpOuyw0UIBaKWKB4edM0C1+ZqhS2U/jK8ix8FZZGJsJm3XmhUFFRTqGanM5WLWlRTqGBVglApyBJN8w9cXM3sGkCgxO2JpirAQZb8VxwdkGgVJKewxXRrpXmYu8e1+DC4HqSPj0bxdcPZhelLmTJ6MsHx6JJYcug8HMSZ78afp60UWRwR2J+s2x7LmIJZ3qjUdMbWT1a5cJ8fIcT/FyOQuwZKdLrO7sTLnxlyRS+xoetXypLebTKUoBQwFyBucLcgbkCcwXmCswV9g7MFcgjkEcgj0AegTwCeYThAXlMG3nMu/B1cCyaqS6UYRKKYlEUC8QKAC0AWpg7AFoAtABoAdACoAVAi6JYQNOApgFNA5oGNA1oGtA0oGkUxU4D0kbBLAAq4LHAY4HHAo8FHgs8Fngs8FjgsUAe4fKBPAJ5BPII5BHII4picyiKNQsIIAmL6lfAT0BbgbbC3IG2An0C2gq0FfYOtBVoK6pfgUEDgwYGDQwaGDQwaGDQqH6dEHaNMlcgUQBeAbwCeAXwCuAVwCuAVwCvAF4BvE4YeAXyCOQRyCOQRyCPQB5R/eoxHmY5HhaYz995m42z0jzgZQ9Ms4KXd34iFBW8PM8K3rygrIv8cA3jrSkXJllZRQskS+Pop+8pZTRcA+Y+KRhPeoTbJM/N3QCR6xlYirELrlTjowWSZSD7r+fhcMdKMV2WNGyeOTZQpwaSK13IkilEWVnk4lVQIDmJs19deDNpo8gA9NQcawTnIpbQZQkdx9NYjqcJaFINvZE1dmYHw3PwHU44um5lpxrfuODoVeIVvHwCFbzA3wfw95cqZBGtChloGsBjgMcwd4DHAI8BHgM8hr0DPAZ4DPAY4DGQRyCPQB6BPGaKPKKClwRBdBwPtxwPD+hOOT3GyS1Rz6nWHYvOT6Si7ljkWXecF3h1kR+SQUqTMQipfEHf2gHJqKIhGTD3SQF3pUeSQPLc3A0QGaqBpXhQSBtq6LgMZP/NPBzuWImxy5KGzY7HLmxUQ8e1LmTJmMduiiDUQaHjJM5+NXQ8aaPIAKrVHGsE5yKW0GUJHcfTWo6nDWhSLb2RtXZmB8Nz8B1O6L9uZaca37ig/3XidccCdce4NRjn1uClWlpGq5YGBgjIG5A3zB2QNyBvQN6AvGHvgLwBeQPyBuQNyBuQN5BHII+oO46kXOBk1TqITm3V0AKGFjAAJMg5QM4B5g45B8g5QM4Bcg6Qc4CcA+QcIOcAOQdoAUMLGJg3FDmgyAFFDmgBA1E3QNSh7gt8DHAw4GDAwYCDAQcDDgYcDDgYcDDgYMDBgIMBB2MJAQfPCQ6GFrAngug0gYV2AqdZ7spUBbCdcleWZ7mrsDQtETb/yAt/iopvCtXkdOLCkhbfFBpQlQBuCpJuw9wTN3cDmyYwOGFrgrkaYLAVzwVhFwSSKOk5XBHtQmku9u6BbwqDi0l6fHMUXz+Ib5a6kCWjLx8ciybvKoPim0mc/Wp8c9JGkQEIb36nbHsuYglnCpnX9EZWj1azMB/f4VTgV45yfztSpNd3didc7somUO5KC1a/VJLyaJWkgJ6AtAJphbkDaQXSCqQVSCvsHUgrkFYgrUBagbQCaQXSCqQVhjcu0kpe7mr6wIkWjhaqUtJO4WiRZ+GoZyct6nQjL7gpKpzJVZPTCQMlLZzJNRgqAboUJLuGuSdu7gY2TWBw3NYEczXAYCueC6DOCbRJ0nO4PNr90Vzs3QPO5Ab3kPRw5ii+fhDOlLqQJaMvHxyLBs6UQeHMJM5+NZw5aaPIAHM3v0K2PRexhDNFyCt6I6tGK1GYj+9wgjPlKNe1I0V6fWd3woWjxcJjIGfa2lNglsAsgVnC3IFZArNEuAXMEpglMEtglsAsgVniIARmCcwSmCUwS2CWU8MsTwpHD/8tWPVUBBmogLS3mvLKsZzScEzvJZ9HBPVDyScJ+NqZx7pvHtG5avTOVU4m+n/dTHSc9JV8uT0BQ+rlNsGc35Y78u5v0tv9F5ls/j40I7wH2EzJA1xk4gCs0fREvEA7pRggjvZ87+b6p6ibayQHpplJraOKa7O8QNzqvvKpBXoO4Ag3PlTpH/kGjrg4j11U5xHsKAQMFIHFb36R7/vI1/9F9uIMXtzj/LY3MW8f2esRnfzhn4BVBElVKI5U4XuAinfjiOxZ+KRyGp9ygEJx81t4ZDfbTLIbnzllijllo+Q5IkM7HhxLXxbfKe5wsfHLWdn44Fj6cv3T+Y5s/xII9YB5XOSQ5Vuj5d1BWBd4Gj/XK75dTSnfh3zyTOWTI3v1Mpeoxqw4kzpE/2P+4YvZxKYTp1eIU2ZxHTEUUFgF4spYg44HY4722T2Fn/BgXFzYGmERGGU0ov4RGGUiEIX3hFEW+cyqcWbNL7cmLVPVJ95kR5ZLZs+CHFlLHFnI5NH3a8wTq7de+Xnzrq9u7rZPIjAf/7ygYX/wDy7g0+M/uYPF7dGgtTyQy8snK/3Lv6kW1eIjXnGFSCo4mR2l7wgMZZmvDplWvnkaszFSZYP7+nhp/0xqaZwqeHsM0kmT68OckbQraKKGWbOJa9x9mhU39fhq87Wuo671fPr9ODnISvVCmnVuo65zYzmvTVDGRKNnTNhMYRWYdkyk7fh0HHQe3wnk2+FAfrnZ7O53v22/dn5CFMyLTjD/9gLicN74U6YV0vcGDoHK7zL6dtKyrCnMS4IBtNtKWUKgFuAkljGTFNXesAS9qQl7ZJwmieN8SklcfJ0+q9CPi6iTmVX3ZbuJZkhHE2k/q8tFfR/gkLzyIo/k1XE8reV42tB0StsKAxaSvsKKwQV5mhKrANH4mW/2HDV5F8Vw8n53+BfL268nfyZK3GUncX95PHHabvQRuIXLSPnHMaJ3LAwwuywUtIUBzJjl6yBnFEA4FAafvMEbWDWByTFbI8zVBAOu+Uj5dyAr9K3QSs/tsmhNgBJxLGraj9Adk4QIVj0l0OUiLRn0ixyQCcegrlRNTsdaa9qgrjSGS/qe0ouZ2OMmckq4yUVasMlFHqhJn7U1g9DR8yiszdj8wW52XcVl31pHn4HDT2abArHQIlrMNlhhIrRxM6v4k3HlEIkjUKZ8r30MyrSDddtPZdz9ZJussIhdnJjqzpBJ2va7higvM0B5j+v59fMfiTDesovxPj2dGuId/gJXgJeq9IuCEWKPZ5PlUY6lny41gHZup/EZmDnLyGpQovAZlPmlS2RXwvub9RyMa/fsHP/6l39Ves8gVymgKoct1xIgK9OQlWHwszH4VJXvMjXBgGs+2lWKGFXWiIe/SikC7QE5D7cb0s9RtsTifZc8U/f6g8XDXBe+ZPXtg6Pp4zAHo8AkEgmoIaKJG8a0jkW7Q47glMQyui7jSGwHWsMq6U2ttDM+mJ+jFyHSJJGTj3qoNEmElyaJ9l9b4P7CQ6L5/HiB4sjYf8VDoyGheZX7UA/Hl5HzRtaIgoSaqHi8ilKQpeSVRvXC7im1+ikBjiYYfPIGb2DVBCZX2RphriYYcM1HK1kLZIfGrrjRlp2l5nmrgQI52L2Lr3NHQysDFakPHNCpe/5BNLTRhTBZffvgaPoUxoKhoYlEA2o0dOKGMbWj0fKgozgqsZTuSzlWyTmxeSke729xFg+FGXp6FCdsVLvEUw6CaARETd+gC6daAnC0jdFm7afnNylw2U81pr///v8BOj7/Fg=='}
 
 if TYPE_CHECKING:
     from importlib.abc import Traversable       # (what `importlib.resources.files` gives: a packaged directory)
@@ -9238,6 +9354,7 @@ class RunState:
     calc_as_written: bool = False          # `derive_expr` with `calc on`: the second pass, as written (`kb.calc` is off there; the explanation says what the calculator computed)
     calc_written_pass: bool = False        # `derive_expr` with `calc on`: the first, computed pass (fails without an explanation)
     calc_view: bool = False                # the search sees the computed form of the formulas written with `calc on`
+    computed_facts: Optional[tuple] = None   # `computed_fact`: the computed form of the formulas, for one level and its symbols
     multi_rewrite_depth: int = 0           # `multi_rewrite`: how many places are rewritten already (one step each)
     nested_cond_depth: int = 0             # `nested_conditioned_elim`: how many conditioned `∀`s of a fact are instantiated already (one step each)
     multi_rewrite_tries: int = 0           # ... and how many partial rewrites of this line were followed by a search (`MULTI_REWRITE_TRIES`)
@@ -9247,10 +9364,14 @@ class RunState:
     written_names: dict[str, str] = field(default_factory=lambda: {})   # an implicit constant as the line wrote it (`∘` for `compose`)
     implicit_bool_signatures: list[tuple[str, tuple[int, ...]]] = field(default_factory=lambda: [])
     space_suspended: list[bool] = field(default_factory=lambda: [False])
+    expected_tokens: list[frozenset[str]] = field(default_factory=list)   # the fixed tokens that end the hole being read, innermost last (`read_shapes`, a bracket; todo 104)
     accepted_lines: dict[str, list[str]] = field(default_factory=lambda: {})
     current_comment: list[Optional[str]] = field(default_factory=lambda: [None])
     origin_names: dict[str, str] = field(default_factory=lambda: {})
     internal_variable_sorts: dict[str, frozenset[str]] = field(default_factory=lambda: {})
+    # the declared sort of the values of a variable that is a mapping object (`set h(_)`, todo 103), for its
+    # renamed copies, as `internal_variable_sorts` (proof meaning: an instance must have it too)
+    internal_value_sorts: dict[str, frozenset[str]] = field(default_factory=lambda: {})
     # the sorts inferred for the line being checked (todo 34, `infer_line_sorts`): of its schematic
     # and bound variables (only for this line), and of its constants and operators (symbol ->
     # position -> sort, with how they got it), which `commit_line_sorts` stores when the line is checked
@@ -9268,6 +9389,7 @@ class RunState:
     parametric_binders: set[str] = field(default_factory=lambda: set())   # ... of the stored formulas that may be (`parametric_binders`)
     poly_variables: set[str] = field(default_factory=lambda: set())   # the variables written `$$x` (polymorphic: a sort variable, todo 35), and the names they were renamed to
     dependent_vars: dict[str, str] = field(default_factory=lambda: {})
+    statement_scopes: dict[str, frozenset[str]] = field(default_factory=lambda: {})   # the bound variables a statement variable of a stored rule may not capture (`statement_capture_forbidden`)
     run_id: str = field(default_factory=lambda: uuid.uuid4().hex)   # which run made a bundle (`ExportBundle.run_id`, `bundle_variables_are_new`)
     chain_source: 'Optional[tuple[Token, Expr, Expr]]' = None   # the statement being read, before `inline`: a relation's operator and sides (a chain, see `post_process`)
     chain_start_line: Optional[int] = None           # the line the current chain started at (`a = b`, the left side of the lines continuing it)
@@ -10373,7 +10495,8 @@ def gaussian_value(e: Expr, kb: KbReader, depth: int = 0) -> Optional[Gaussian]:
                 norm = c * c + d * d
                 result = ((a * c + b * d) / norm, (b * c - a * d) / norm)
             elif 'power' in ops and len(values) == 2 and values[1][1] == 0 and values[1][0].denominator == 1 \
-                    and 0 <= values[1][0] <= 64:
+                    and 0 <= values[1][0] <= 64 and not (values[0] == (0, 0) and values[1][0] == 0):
+                # `0 ^ 0` stays open, as in `calculate` (GitHub kurt-lang issue 1: `¬(0 ^ 0 = 0 ^ 0)` by calc)
                 result = (Fraction(1), Fraction(0))
                 for _ in range(int(values[1][0])):
                     result = (result[0] * values[0][0] - result[1] * values[0][1], result[0] * values[0][1] + result[1] * values[0][0])
@@ -10679,13 +10802,16 @@ class ExportBundle:
     origin_names: dict[str, str] = field(default_factory=dict)
     variable_sorts: dict[str, frozenset[str]] = field(default_factory=dict)
     dependent_vars: dict[str, str] = field(default_factory=dict)
+    statement_scopes: dict[str, frozenset[str]] = field(default_factory=dict)
     run_id: str = ''                                 # the run (`RunState.run_id`) that made it
     subsorts: set[tuple[str, str]] = field(default_factory=set)   # the subsorts (sub, sup) it declared or loaded (todo 34)
     sort_how: dict[str, tuple[str, str, int]] = field(default_factory=dict)   # how its symbols got their sorts (inferred, default, ...)
+    value_sort: dict[str, str] = field(default_factory=dict)   # the declared sort of the values of a mapping object (`set f(_)`)
+    internal_value_sorts: dict[str, frozenset[str]] = field(default_factory=dict)   # ... of the internal variables of its facts
 
 # the fields of `ExportBundle` that are symbol-keyed attributes of `KnowledgeBase`, of this level only
 EXPORTED_SYMBOL_ATTRS = ('infix', 'postfix', 'prefix', 'brackets', 'mixfix', 'arity', 'arity_shape', 'inline', 'tex', 'lean', 'binder', 'binder_power', 'nested', 'flat', 'sym', 'alias',
-                         'used', 'lbp', 'rbp', 'nud', 'led', 'const', 'prop', 'builtins', 'roles', 'frozen', 'declared_in')
+                         'used', 'lbp', 'rbp', 'nud', 'led', 'const', 'prop', 'builtins', 'roles', 'frozen', 'declared_in', 'value_sort')
 
 def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula'], set[str]]:
     exported = [f for f in child.theory if f.is_exported()]
@@ -10797,7 +10923,9 @@ def compute_exports(child: 'KnowledgeBase') -> ExportBundle:
                         property_origins=property_origins, libs=list(child.libs),
         origin_names={v: run_state.origin_names[v] for v in internal if v in run_state.origin_names},
         variable_sorts={v: run_state.internal_variable_sorts[v] for v in internal if v in run_state.internal_variable_sorts},
+        internal_value_sorts={v: run_state.internal_value_sorts[v] for v in internal if v in run_state.internal_value_sorts},
         dependent_vars={v: run_state.dependent_vars[v] for v in internal if v in run_state.dependent_vars},
+        statement_scopes={v: run_state.statement_scopes[v] for v in internal if v in run_state.statement_scopes},
         run_id=run_state.run_id, subsorts=set(child.subsorts),
         sort_how={sym: how for sym, how in child.sort_how.items() if sym in symbols})
 
@@ -10831,7 +10959,9 @@ def apply_exports(parent: 'KnowledgeBase', bundle: ExportBundle) -> None:
         getattr(parent, attr).update(getattr(bundle, attr))
     run_state.origin_names.update(bundle.origin_names)
     run_state.internal_variable_sorts.update(bundle.variable_sorts)
+    run_state.internal_value_sorts.update(bundle.internal_value_sorts)
     run_state.dependent_vars.update(bundle.dependent_vars)
+    run_state.statement_scopes.update(bundle.statement_scopes)
     parent.sorts.update(bundle.sorts)
     parent.subsorts.update(pair for pair in bundle.subsorts if not (pair[0] == pair[1] or pair[1] in parent.supersorts(pair[0])))
     parent.sort_how.update(bundle.sort_how)
@@ -10879,7 +11009,7 @@ class KnowledgeBase:
         self.parent: Optional[KnowledgeBase] = parent
         self._symbol_memory: tuple = (-1, {}, {}, {}, {}, {})   # see `symbol_version`
         self._shape_memory: tuple = (-1, None)                  # see `shape_forest`
-        self._theory_index: Optional[tuple[tuple, dict[str, list[int]]]] = None      # see `theory_candidates`
+        self._theory_index: dict[bool, tuple[tuple, dict[str, list[int]]]] = {}      # see `theory_candidates`, per `run_state.calc_view`
         self.declared_in: dict[str, str] = {}        # the file that declared each operator, see `declare_origin`
         self.property_origins: dict[str, dict[str, tuple[str, int]]] = {}  # exact source of each listed property
         self._todos: list[str]      = []         # the open todos of this level (a block passes them on when it closes with a result, see `pop_level`)
@@ -10951,6 +11081,8 @@ class KnowledgeBase:
         # symbol -> (how, file, line), how is 'inferred' or 'default' (may become smaller later in the
         # file that gave it), 'def' (the sort of its definition) or 'pick' (the sort of the witness)
         self.sort_how: dict[str, tuple[str, str, int]] = {}
+        # `set f(_)`: the sort of the values of the mapping object `f` (todo 103): symbol -> sort, of this level
+        self.value_sort: dict[str, str] = {}
         # `default real`: the sort, the file and the line (see `current_default`)
         self.default_sort: Optional[tuple[str, str, int]] = None
         self._sort_memory: tuple = (-1, {}, {})   # the supersorts and the positions' sorts (see `symbol_version`)
@@ -11022,10 +11154,13 @@ class KnowledgeBase:
         if self.is_var(symbol):
             raise KurtException(f'EvalError: variable `{symbol}` can not have a role of the engine')
         needed = ENGINE_ROLES[role]
-        if role in BINDER_ROLES and not (self.is_binder(symbol) and self.get_arity(symbol) == 2):
+        if (role in BINDER_ROLES or role == 'description') and not (self.is_binder(symbol) and self.get_arity(symbol) == 2):
             raise KurtException(f'EvalError: the role `{role}` needs a binder with two arguments (`arity {symbol} 2`, `binder {symbol}`)')
-        if role == 'setbuilder' and not (self.is_infix(symbol) and self.is_binder(symbol)):
-            raise KurtException(f'EvalError: the role `setbuilder` needs an infix binder (`notation _{symbol}_ ...`, `binder {symbol}`)')
+        mixfix = self.get_mixfix(symbol)
+        if role == 'setbuilder' and not (mixfix is not None and mixfix[0].count('_') == 2 and self.is_binder(symbol)
+                                         and self.is_lbracket(mixfix[0][0])):
+            raise KurtException('EvalError: the role `setbuilder` needs a binder shape with two holes in the brackets of sets '
+                                '(`notation {_|_}`, `binder {_|_}`)')
         if role == 'setbuilder' and self.role_symbol('setbrackets') is None:
             raise KurtException('EvalError: the role `setbuilder` needs the brackets of sets first (`builtin { } setbrackets`)')
         if self.bool_sig(symbol) != needed:
@@ -11141,12 +11276,12 @@ class KnowledgeBase:
         elif self.is_sort_name(keyword):
             assert isinstance(value, list), f'BUG! Unexpected signature for sort `{keyword}`, got {value}'
             return f'{keyword} {declared_name(key, self)} {" ".join(map(str, value))}'.rstrip()
-        elif keyword == 'var':      return f'var {shown}'
+        elif keyword == 'var':      return f'var {declared_name(key, self)}'      # (todo 113: an operator by its shape, `var _⋆_`)
         elif keyword == 'const':
             if key == ' ':
                 return 'const " "'
             else:
-                return f'const {shown}'
+                return f'const {declared_name(key, self)}'
         elif keyword == 'alias':    return f'alias {key} {value}'
         else: 
             assert False, f'BUG: unknown keyword, got {keyword}'
@@ -11640,6 +11775,22 @@ class KnowledgeBase:
             return pending
         return self.lookup('sort_how', symbol)
 
+    def is_defined(self, symbol: str) -> bool:
+        # whether `symbol` got the sort of its values from its `def` (`def coset($a) = {...}`): its value is fixed
+        # by the definition, so an application of it has that sort, `arity` or not (unlike an object, todo 103)
+        how = self.get_sort_how(symbol)
+        return how is not None and how[0] == 'def'
+
+    def value_sorts(self, symbol: str) -> frozenset[str]:
+        # the declared sort of the values of the mapping object `symbol` (`set h(_)`, todo 103): of a renamed
+        # variable, as it was renamed with; an internal name without one has none (a bound variable never has one)
+        if symbol in run_state.internal_value_sorts:
+            return run_state.internal_value_sorts[symbol]
+        if is_internal_name(symbol):
+            return frozenset()
+        sort = self.lookup('value_sort', symbol)
+        return frozenset({sort}) if sort is not None else frozenset()
+
     def variable_sorts(self, symbol: str) -> set[str]:
         """Optional sorts constraining a schema variable, including its fresh internal name."""
         if symbol in run_state.internal_variable_sorts:
@@ -11667,6 +11818,14 @@ class KnowledgeBase:
 
     def is_lbracket(self, s: str) -> bool:
         return s in self.brackets.values() or (self.parent is not None and self.parent.is_lbracket(s))
+
+    def closing_bracket(self, left: str) -> Optional[str]:
+        # the right bracket of the left bracket `left`, `}` of `{`; None if `left` is none
+        for node in self.levels():
+            for right, l in node.brackets.items():
+                if l == left:
+                    return right
+        return None
 
     def is_rbracket(self, s: str) -> bool:
         return s in self.brackets.keys() or (self.parent is not None and self.parent.is_rbracket(s))
@@ -12064,9 +12223,10 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: symbol `{fun}` has been already used in a formula')
         if 1 in self.bool_sig(fun) or 1 in self.bool_sig(self.function_shape(fun) or fun):
             raise KurtException(f'EvalError: first position of binding operator `{fun}` can not be a statement place')
-        if self.is_infix(fun) and not self.is_prefix(fun):
-            # an infix binder, e.g. set.kurt's `|` in `{ $z ∈ $A | P $z }`: its left operand is
-            # the condition with the bound variable, its right operand the body
+        mixfix = self.get_mixfix(fun)
+        if (self.is_infix(fun) and not self.is_prefix(fun)) or (mixfix is not None and mixfix[0].count('_') >= 2):
+            # an infix binder, its left operand the condition with the bound variable, its right operand the body; or a
+            # mixfix one, set.kurt's `{_|_}` in `{ $z ∈ $A | P $z }`: its first hole binds, its last is the body (todo 104)
             if not self.is_const(fun):
                 self.add_const(fun)
             self.binder.add(fun)
@@ -12200,14 +12360,18 @@ class KnowledgeBase:
                 ts.prepend(op_token)
             suspended = run_state.space_suspended[0]
             run_state.space_suspended[0] = False           # inside brackets, `f x` is application again
+            run_state.expected_tokens.append(frozenset((rbracket,)))   # (inside `( )`, `|` is an operator again: todo 104)
             try:
                 expr: Expr = parse_expression(ts, kb, bracket_rbp)
             finally:
                 run_state.space_suspended[0] = suspended
+                run_state.expected_tokens.pop()
             token: Token = next(ts)
             if token.label == 'END':
                 raise StopIteration
             if token.value != rbracket:
+                if (shown := kb.alone_shape(token)) is not None:     # (`(z ∈ ∅ | z = z)`: the `|` of `{_|_}`)
+                    raise shape_part_alone(token, shown)
                 raise KurtException(f'ParseError: expected `{rbracket}`', column=token.column)
             token.value = f'{lbracket}$$${rbracket}'    # use a value that can not come from the tokenizer, avoid space for readability
             return [token, expr]
@@ -12231,8 +12395,11 @@ class KnowledgeBase:
             want = ' '.join(w for w, yes in (('a left power', parts[0] == '_'), ('a right power', parts[-1] == '_')) if yes) or 'no power'
             raise KurtException(f'EvalError: `notation {shape}` takes {want.replace("power a", "power and a")}: a power for each hole at its ends, '
                                 f'e.g. `notation _:_→_ 25 25`')
+        bracketed = parts[0] != '_' and parts[-1] != '_' and self.is_lbracket(parts[0]) and self.closing_bracket(parts[0]) == parts[-1]
         for i, token in enumerate(fixed):
             starts = i == 0
+            if bracketed and i in (0, len(fixed) - 1):
+                continue        # (`{_|_}` beside the brackets `{_}`: read with them, `bracket_entries`, todo 104)
             # (a first token may start other shapes too, `_:_` and `_:_→_`: `check_shape_forest` says if they can be read together)
             taken = False if starts and parts[0] == '_' else \
                     (self.is_lbracket(token) or self.is_binder(token)) if starts else \
@@ -12243,7 +12410,7 @@ class KnowledgeBase:
                 raise KurtException(f'EvalError: symbol `{shown_fixed[i]}` has been already used in a formula, declaring `{shown}` now would change what that formula means')
         self.mixfix[shape] = (list(parts), lbp, rbp, shown)  # (the shape becomes a constant at its first use, as an operator)
         for token in fixed:
-            if not self.is_const(token):
+            if not self.is_const(token) and not self.is_var(token):
                 self.add_const(token)
         self.record_property_origin('mixfix', shape)
         self.declare_origin(shape)                              # (a file owns the shape, not its tokens: `_:_` and `_:_→_` may come from two)
@@ -12282,14 +12449,21 @@ class KnowledgeBase:
         self.record_property_origin('const', s)
         symbols_changed()
 
+    def is_shape_part(self, s: str) -> bool:
+        # a fixed token inside a shape and nothing else, the `|` of `{_|_}` (todo 104)
+        return s in self.shape_forest()[2] and not self.is_operator(s) and not self.lookup('nud', s)
+
     def add_alias(self, s: str, t: str) -> None:
         if self.is_used(s):
             raise KurtException(f'EvalError: symbol `{s}` has been already used in a formula')
         if self.is_var(s):
             raise KurtException(f'EvalError: symbol `{s}` is already a variable or starts with `$` or `%`')
-        if self.is_const(s):
+        # (a fixed token inside a shape, the `|` of `{_|_}`, is no symbol of its own: it may name an operator too, `alias | divides`,
+        # read as the operator except where it ends a hole of its shape, todo 104)
+        part = self.is_shape_part(s)
+        if self.is_const(s) and not part:
             raise KurtException(f'EvalError: symbol `{s}` is already a constant')
-        if self.is_known(s):
+        if self.is_known(s) and not part:
             # an alias is a new name: it takes over everything of its symbol, so it can't have
             # declarations of its own (`prop ∈ 0`, then `alias ∈ in`), which might differ
             raise KurtException(f'EvalError: symbol `{s}` is already declared -- an alias must be a new name')
@@ -12298,6 +12472,13 @@ class KnowledgeBase:
         # (found in the soundness review of 2026-09-29: `alias Q $x`, and cycles `alias q r`, `alias r q`)
         if self.is_var(t) or self.is_fixed_var(t):
             raise KurtException(f'EvalError: an alias is another name for a symbol, not for the variable `{t}`')
+        # an operator variable is one by its shape (`var star` makes `_star_` a variable): an alias written after it
+        # would not be checked to behave as the variable (todo 111), so it comes first (`alias ⋆ star`, then `var star`)
+        shapes = [shape for shape in (*self.operator_shapes(t), self.function_shape(t)) if shape is not None]
+        variable = next((shape for shape in shapes if self.is_var(shape) or self.is_fixed_var(shape)), None)
+        if variable is not None:
+            raise KurtException(f'EvalError: `{t}` is already a variable (`var {variable}`) -- '
+                                f'write the `alias {s} {t}` before the `var`')
         t = self.get_alias(t) or t    # another name for an alias is one for its symbol
         if t == s:
             raise KurtException(f'EvalError: `alias {s}` would make `{s}` another name for itself')
@@ -12496,7 +12677,16 @@ class KnowledgeBase:
                 start = 1 if parts[0] == '_' else 0
                 entry = ShapeEntry(shape, 'mixfix', tuple(parts[start + 1:]), tuple(shown_parts[start + 1:]), written, lbp, rbp)
                 (leds if start else nuds).setdefault(parts[start], {})[shape] = entry
-                for part in parts[start + 1:]:
+                right = self.closing_bracket(parts[0]) if not start else None
+                if right is not None and parts[-1] == right:
+                    # `{_|_}` starts with the left bracket `{` and ends with its right one: the brackets `{_}` (and `{}`) are
+                    # read with it, part by part (todo 104); the right bracket ends a hole as it always does
+                    for bracket in self.bracket_entries(parts[0], right):
+                        nuds[parts[0]].setdefault(bracket.shape + ('' if bracket.rest[0] == '_' else ' '), bracket)
+                    fixed_inner = parts[start + 1:-1]
+                else:
+                    fixed_inner = parts[start + 1:]
+                for part in fixed_inner:
                     if part != '_':
                         inner[part] = written
         forest = ({token: list(entries.values()) for token, entries in nuds.items()},
@@ -12504,11 +12694,18 @@ class KnowledgeBase:
         self._shape_memory = (symbol_version[0], forest)
         return forest
 
+    @staticmethod
+    def bracket_entries(left: str, right: str) -> tuple[ShapeEntry, ShapeEntry]:
+        # the brackets `{_}` and the empty ones `{}` as shapes of the forest, when a shape starts with `{` (todo 104)
+        placeholder = f'{left}$$${right}'
+        return (ShapeEntry(placeholder, 'bracket', ('_', right), ('_', right), f'{left}_{right}', None, None),
+                ShapeEntry(placeholder, 'bracket', (right,), (right,), f'{left}{right}', None, None))
+
     def check_shape_forest(self, where: str = '') -> None:
-        # the shapes that start with the same token must be read in one way: the same power before the token, no shape
-        # that ends where another one goes on with a hole (`_!` and `_!_`), and no later fixed token of a shape that is
-        # also an operator of its own (it ends the hole before it); `where`: ` (load ...)`, for the message
-        nuds, leds, inner = self.shape_forest()
+        # the shapes that start with the same token must be read in one way: the same power before the token, and no shape
+        # that ends where another one goes on with a hole (`_!` and `_!_`); a later fixed token of a shape may be an operator
+        # of its own too, it ends the hole before it at its own depth only (todo 104); `where`: ` (load ...)`, for the message
+        nuds, leds, _ = self.shape_forest()
         for token, entries in leds.items():
             powers = {entry.lbp for entry in entries}
             if len(powers) > 1:
@@ -12522,10 +12719,6 @@ class KnowledgeBase:
                         if len(a.rest) < len(b.rest) and b.rest[:len(a.rest)] == a.rest and b.rest[len(a.rest)] == '_':
                             raise KurtException(f'EvalError: `{out_symbol(a.shown, self)}` and `{out_symbol(b.shown, self)}` can\'t be read together{where} -- '
                                                 f'after `{out_symbol(a.shown, self)}`, an argument could be the next one of `{out_symbol(b.shown, self)}`')
-        for token, shown in inner.items():
-            if token in leds or token in nuds or self.lookup('lbp', token) is not None:
-                raise KurtException(f'EvalError: `{token}` is a part of `{shown}` and an operator of its own{where} -- '
-                                    f'a fixed token inside a shape ends the argument before it')
 
     def alone_shape(self, token: Token) -> Optional[str]:
         # the shape a token is only a part of, as written (`→` -> `_:_→_`; `:` -> `_:_→_` when no other shape starts
@@ -12544,6 +12737,10 @@ class KnowledgeBase:
 
     def get_nud(self, token: Token) -> Nud:
         if token.label == 'SYMBOL' and isinstance(token.value, str):
+            if self.is_lbracket(token.value) and not token.shaped:
+                bracketed = self.shape_forest()[0].get(token.value)
+                if bracketed:
+                    return lambda ts, kb, t: read_shapes(ts, kb, t, None, bracketed)   # (`{_}`, `{}`, `{_|_}`, todo 104)
             stored = self.lookup('nud', token.value)
             if stored is not None:
                 return stored
@@ -12581,6 +12778,9 @@ class KnowledgeBase:
             return glued_lbp         # `f(x)`, without a space: binds more tightly than `f x`, also in a condition
         if token.label == 'SYMBOL' and not token.shaped:
             if isinstance(token.value, str):
+                expected = run_state.expected_tokens
+                if expected and (token.value in expected[-1] or token.origin in expected[-1]):
+                    return bracket_lbp      # the next fixed token of the shape being read ends its hole, at its own depth (todo 104)
                 stored = self.lookup('lbp', token.value)
                 if stored is not None:
                     return stored
@@ -12625,20 +12825,26 @@ class KnowledgeBase:
     def _index(self) -> dict[str, list[int]]:
         # the positions of this level's formulas by the operator at their top (`index_key`), made
         # again when the theory or the symbols changed
+        # (one for each view: in the calculator's, `simplified_expr` is the computed formula, `run_state.calc_view`)
         stamp = (id(self.theory), len(self.theory), id(self.theory[-1]) if self.theory else None, symbol_version[0])
-        if self._theory_index is None or self._theory_index[0] != stamp:
+        view = run_state.calc_view
+        cached = self._theory_index.get(view)
+        if cached is None or cached[0] != stamp:
             index: dict[str, list[int]] = {}
             for i, f in enumerate(self.theory):
-                index.setdefault(index_key(f.simplified_expr, self), []).append(i)
-            self._theory_index = (stamp, index)
-        return self._theory_index[1]
+                key = index_key(f.simplified_expr, self)
+                index.setdefault(key, []).append(i)
+            cached = self._theory_index[view] = (stamp, index)
+        return cached[1]
 
-    def theory_candidates(self, pattern: Expr) -> Iterator[Formula]:
+    def theory_candidates(self, pattern: Expr, s: Optional[State] = None) -> Iterator[Formula]:
         # `all_theory`, in the same order, without the formulas that can't unify with `pattern`
         # since the operator at their top is another constant one (only a filter before
         # `cannot_unify`, which checks more): an index by that operator, per level
+        # (with `calc on`: all of them for a pattern with an operation of the calculator at its top,
+        # which may compute to anything: `may_compute`; the formulas don't compute)
         key = index_key(pattern, self)
-        if not (key.startswith('op ') or key.startswith('sym ')) or self.calc:
+        if not (key.startswith('op ') or key.startswith('sym ')) or may_compute(pattern, self, s):
             yield from self.all_theory()
             return
         node: Optional[KnowledgeBase] = self
@@ -12785,10 +12991,13 @@ class KnowledgeBase:
                                 for i in range(len(args)):
                                     if i == 0 and self.is_binder(op):
                                         bool_sigs |= _get_new_bool_sigs(args[i], False)   # a binder's variable, or its condition
-                                    elif op != COMMA_SYMBOL and bool_expr(args[i], self):
+                                    elif op != COMMA_SYMBOL and bool_expr(args[i], self) and not (
+                                            isinstance(arg := args[i], Token) and isinstance(arg.value, str)
+                                            and takes_arguments(arg.value, self)):
                                         # (not the comma of a tuple: its places are terms -- `reflexive((R), $A)`
                                         # passes an operator `(R)`, no statement, and `prop , 1` made every
-                                        # later `(x, x)` a pair of statements)
+                                        # later `(x, x)` a pair of statements); nor an operator on its own, `zeroprop P_`
+                                        # passes the predicate `P`, no statement (todo 115)
                                         bool_sig_local.append(i+1)    # collect information from the args
                                         bool_sigs |= _get_new_bool_sigs(args[i], True)
                                     else:
@@ -12829,6 +13038,7 @@ class KnowledgeBase:
             self.add_new_symbols(f.expr)
         self.simplify(f)
         run_state.dependent_vars.update(dependent_vars_of_formula(f, self))
+        run_state.statement_scopes.update(statement_capture_forbidden(f.simplified_expr, self))
         self.theory.append(f)
 
     def simplify(self, f: Formula) -> None:
@@ -13016,6 +13226,8 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             return a.replace('$$$', '')            # empty brackets, `[]` (was `[$$$]`, 2026-10-14)
         case Token(label='SYMBOL', value=a) if isinstance(a, str) and kb.is_operator(a):
             return operator_term_text(expr, kb)     # an operator as a term, e.g. in `group(G, _+_, 0, -_)`
+        case Token(label='SYMBOL', value=a) if isinstance(a, str) and (base := function_symbol_base(a, kb)) is not None:
+            return expr_sexpr(expr, kb) + a[len(base):]   # a function symbol as a term, by its shape: `zeroprop P_` (todo 115)
         case Token(label='INT' | 'FLOAT', value=v) if not isinstance(v, str) and v < 0:
             return f'({expr_sexpr(expr, kb)})'     # `P (-1)`, not `P -1`, which reads as `P - 1`
         case Token():
@@ -13026,6 +13238,9 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             return f'({expr_sexpr(expr[0], kb)} {expr_normal(e1, kb)})'
         case [Token(label='SYMBOL', value=a), e1] if isinstance(a, str) and kb.is_postfix(a):
             return f'({expr_normal(e1, kb)} {expr_sexpr(expr[0], kb)})'
+        case [Token(label='SYMBOL', value=a), e1, e2] if isinstance(a, str) and kb.has_role(a, 'setbuilder'):
+            parts = mixfix_parts(a) or ['{', '_', '|', '_', '}']
+            return f'{parts[0]}{expr_normal(e1, kb)} {parts[2]} {expr_normal(e2, kb)}{parts[4]}'   # `{x ∈ A | P}` (`{_|_}`, todo 104)
         case [Token(label='SYMBOL', value=a), *args] if isinstance(a, str) and (parts := mixfix_parts(a)) is not None \
                 and parts.count('_') == len(args):
             # a mixfix term, `f : A → B`: its fixed tokens between the arguments
@@ -13033,8 +13248,6 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             return '(' + ' '.join(expr_normal(next(it), kb) if part == '_' else part for part in parts) + ')'
         case [Token(label='SYMBOL', value=a), _, _, *_] if a == COMMA_SYMBOL:
             return ', '.join(expr_normal(e, kb) for e in expr[1:])            # a list `a, b, c` (a tuple: `(a, b)`, a bracket)
-        case [Token(label='SYMBOL', value=a), e1, e2] if isinstance(a, str) and kb.has_role(a, 'setbuilder'):
-            return f'{{{expr_normal(e1, kb)} {expr_sexpr(expr[0], kb)} {expr_normal(e2, kb)}}}'   # `{x ∈ A | P}` (`set_terms`)
         case [Token(label='SYMBOL', value=a), e1, e2] if isinstance(a, str) and kb.is_infix(a):
             return f'({expr_normal(e1, kb)} {expr_sexpr(expr[0], kb)} {expr_normal(e2, kb)})'
         case [Token(label='SYMBOL', value=a), *tail] if isinstance(a, str) and kb.is_bracket_placeholder(a):
@@ -13061,12 +13274,25 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             # looser than most infix operators -- see doc/kurt-ref.md and the `save`/`parse`
             # round-trip regression tests). `expr_str`'s own top-level unwrap already strips this
             # exact pair of parens back off again when the call is printed on its own.
-            return f'({expr_normal(e0, kb)} {expr_normal(e1, kb)})'
+            return f'({head_normal(e0, kb)} {expr_normal(e1, kb)})'
         case [Token(label='SYMBOL', value=a), e1, e2]:
             return f'({expr_sexpr(expr[0], kb)} {expr_normal(e1, kb)} {expr_normal(e2, kb)})'
-        case [*tail]:
-            return f'({" ".join([expr_normal(e, kb) for e in tail])})'
+        case [head, *tail]:
+            return f'({" ".join([head_normal(head, kb)] + [expr_normal(e, kb) for e in tail])})'
     assert False, f'BUG: unknown expression, got {expr_str(expr, kb)}'
+
+def head_normal(head: Expr, kb: KbReader) -> str:
+    # the head of an application: a function symbol by its name, `f a` (as an argument, by its shape, `f_`)
+    if isinstance(head, Token) and isinstance(head.value, str) and function_symbol_base(head.value, kb) is not None:
+        return expr_sexpr(head, kb)
+    return expr_normal(head, kb)
+
+def function_symbol_base(shape: str, kb: KbReader) -> Optional[str]:
+    # the function symbol whose shape `shape` is, `g` of `g__` for `arity g 2` (as `KnowledgeBase.function_base`); else None
+    if not shape.endswith('_') or shape.startswith(('_', '$', '%')) or not kb.is_shape(shape) or kb.is_operator(shape):
+        return None
+    base = shape.rstrip('_')
+    return base if base and kb.get_arity(base) == len(shape) - len(base) and not kb.is_binder(base) else None
 
 def is_op_expr(e: Expr, op: str) -> TypeGuard[list[Expr]]:
     match e:
@@ -13324,8 +13550,8 @@ SHAPE_NAMING_KEYWORDS = ('tex', 'lean', 'prop', 'builtin', 'binder', 'syntax', '
 
 def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Token]:
     # an operator written with its holes, `_+_`, `-_`, `_!` (also `_∧_`, `_implies_`): the operator `+` as a term, as `(+)` is, but
-    # one that says its shape (the `-` of `-_` is the prefix one, that of `_-_` the infix one), and that can be applied to its
-    # arguments, `_+_(a, b)` is `a + b` (`process_arity`). A word with underscores that is no operator of that shape stays a
+    # one that says its shape (the `-` of `-_` is the prefix one, that of `_-_` the infix one); applied to arguments,
+    # `_+_(a, b)`, it is an error (`process_arity`, todo 96). A word with underscores that is no operator of that shape stays a
     # name; a declared operator of another shape is an error.
     pending: list[Token] = []
     def pull(n: int) -> None:
@@ -13414,8 +13640,9 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
             if token.label == 'SYMBOL' and n:
                 while n < 16:
                     pull(n + 1)
-                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)):
-                        break
+                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)) \
+                            or pending[n].value == COMMA_SYMBOL:
+                        break           # (a comma ends the shape: `notation {_}, {_|_}`)
                     n += 1
             if token.label in ('SYMBOL', 'STRING') and n:
                 run = ''.join(str(t.value) for t in pending[:n])
@@ -13457,8 +13684,8 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
                 made = shaped(Token('SYMBOL', text[1:]), 'postfix', token)
             elif text != '_' and '_' not in text and not (last is not None and last.value == '_' and token.glued):
                 # `not_`, `inv_`: a word and the `_` after it are separate tokens, written without a space -- the prefix
-                # operator with its hole, or a function symbol with one argument (`ι_`, the same as `ι`: an operator
-                # parameter may write both of its kinds with holes, `group(G, _⋆_, e, ι_)`); another word is an error,
+                # operator with its hole, or a function symbol with one argument (`ι_`: at an operator parameter a function
+                # symbol is written with its holes, `group(G, _⋆_, e, ι_)`, todo 99); another word is an error,
                 # not the word applied to a name `_` (found 2026-11-23: `ι_` was accepted that way)
                 pull(3)
                 hole, after = pending[1], pending[2]
@@ -13477,7 +13704,7 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
                         made = Token('SYMBOL', text, token.column, origin=token.origin, shaped='function')   # `ι_`: the function symbol `ι` itself
                     if made is None and kb.get_arity(text) > 1:
                         raise KurtException(f'ParseError: `{text}_` has one hole, but the function symbol `{text}` takes {kb.get_arity(text)} '
-                                            f'arguments -- pass it by its name, `{text}`', token.column)
+                                            f'arguments -- write it with a hole for each, `{text}{"_" * kb.get_arity(text)}`', token.column)
                     if made is None:
                         raise KurtException(f'ParseError: `{text}_` is the prefix operator `{text}` with its hole, but `{text}` is no operator '
                                             f'-- a name has no hole', token.column)
@@ -13804,7 +14031,10 @@ def space_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: To
     # which is the operand as the brackets of the user would have made it (the flattening of applications would take it apart)
     power = binder_body_power(left, kb)
     if power is None:
-        return chain_relations(kb, left, op_token, parse_expression(ts, kb, space_rbp))
+        # a glued bracket, `F(h)`, takes no glued bracket after it: `F(h)(a)` is `(F(h))(a)`, read left to right (todo 114);
+        # an operand after a space does, `inv det(A)` is `inv (det(A))`
+        glued = isinstance(ts.peek, Token) and ts.peek.label == 'SYMBOL' and ts.peek.value == '(' and ts.peek.glued
+        return chain_relations(kb, left, op_token, parse_expression(ts, kb, glued_lbp if glued else space_rbp))
     body = parse_expression(ts, kb, power)
     if isinstance(body, list):
         body = [Token('SYMBOL', '($$$)', column=op_token.column), body]
@@ -13851,9 +14081,10 @@ def read_shapes(ts: PeekableGenerator, kb: 'KnowledgeBase', t: Token, left: Opti
             return build_shape_term(kb, t, done[0], args)
         peek = ts.peek
         fixed = [e for e in going if e.rest[pos] != '_']
-        if fixed and peek is not None and peek.label == 'SYMBOL' and not peek.shaped and any(e.rest[pos] == peek.value for e in fixed):
+        if fixed and peek is not None and peek.label == 'SYMBOL' and not peek.shaped \
+                and any(e.rest[pos] in (peek.value, peek.origin) for e in fixed):
             next(ts)
-            candidates = [e for e in fixed if e.rest[pos] == peek.value]
+            candidates = [e for e in fixed if e.rest[pos] in (peek.value, peek.origin)]     # (`|` also when an alias, todo 104)
             pos += 1
             continue
         holes = [e for e in going if e.rest[pos] == '_']
@@ -13862,14 +14093,23 @@ def read_shapes(ts: PeekableGenerator, kb: 'KnowledgeBase', t: Token, left: Opti
             if final:
                 rbp = final[0].rbp
                 assert rbp is not None
-                args.append(parse_expression(ts, kb, rbp))
+                # (where a longer shape goes on with a fixed token, `_:_` and `_:_→_`, that token ends the hole too,
+                # also when it is an operator of its own: `f : A → B` after `notation _to_`, `alias → to`; todo 104)
+                run_state.expected_tokens.append(frozenset(e.rest[pos + 1] for e in holes if pos + 1 < len(e.rest)))
+                try:
+                    args.append(parse_expression(ts, kb, rbp))
+                finally:
+                    run_state.expected_tokens.pop()
             else:
                 suspended = run_state.space_suspended[0]
                 run_state.space_suspended[0] = False       # as inside brackets, `f x` is application again
+                # the next fixed tokens end the hole, at this depth only: `{n ∈ Nat | n | 12}` (inside brackets an operator again)
+                run_state.expected_tokens.append(frozenset(e.rest[pos + 1] for e in holes if pos + 1 < len(e.rest)))
                 try:
                     args.append(parse_expression(ts, kb, bracket_rbp))
                 finally:
                     run_state.space_suspended[0] = suspended
+                    run_state.expected_tokens.pop()
             candidates = holes
             pos += 1
             continue
@@ -13883,6 +14123,8 @@ def read_shapes(ts: PeekableGenerator, kb: 'KnowledgeBase', t: Token, left: Opti
         raise KurtException(f'ParseError: expected `{e.shown_rest[pos]}` of `{e.shown}`, got `{token.origin or token.value}`', column=token.column)
 
 def build_shape_term(kb: 'KnowledgeBase', t: Token, entry: ShapeEntry, args: list[Expr]) -> Expr:
+    if entry.kind == 'bracket':
+        return [Token('SYMBOL', entry.shape, t.column), *args]        # (as the brackets' own `nud`: `{a, b}`, `{}`)
     if entry.kind == 'infix':
         return chain_relations(kb, args[0], shape_head(t, entry.shape), args[1])
     if entry.kind in ('prefix', 'postfix'):
@@ -14086,7 +14328,9 @@ def group_by_arity(expr: Expr, kb: KnowledgeBase) -> tuple[Expr, list[Expr]]:
     # input: `expr` which is a list of functions and arguments
     # output: `e` which is properly group and the `tail` which is the rest of non-eaten arguments
     match expr:
-        case [Token(label='SYMBOL', value=op), *tail] if isinstance(op, str) and ((arity:=kb.get_arity(op)) > 0):
+        case [Token(label='SYMBOL', value=op, shaped=shaped), *tail] if isinstance(op, str) and ((arity:=kb.get_arity(op)) > 0) \
+                and shaped != 'function':
+            # (a function symbol written with its holes, `P_`, is the symbol itself, an argument: `zeroprop P_`, todo 115)
             function = kb.function_shape(op)
             head = expr[0]
             assert isinstance(head, Token)
@@ -14122,36 +14366,34 @@ def group_by_arity(expr: Expr, kb: KnowledgeBase) -> tuple[Expr, list[Expr]]:
         case _:
             assert False, 'BUG: `group_by_arity` must be called with a list of expressions'
 
+def applied_shape_message(shown: str) -> str:
+    # an operator written with its holes and applied to arguments, `-_(17)`, `_+_(a, b)`, `not_(P)`, `ι_(a)` (todo 96)
+    return (f'TypeError: `{shown}` is the shape of an operator, which names it (in a declaration, or as the argument of a '
+            f'parameter, as in `group(G, _∘_, e, -_)`) -- to apply it, write its arguments in its holes, as in `-1` or `a + b`')
+
+def written_shape(token: Token, kb: KnowledgeBase) -> str:
+    # an operator token as written with its holes: `_+_`, `-_`, `not_`, `ι_` (a function symbol: a hole per argument)
+    if token.shaped == 'function' and isinstance(token.value, str):
+        return str(token.origin if token.origin is not None else token.value) + '_' * max(kb.get_arity(token.value), 1)
+    return operator_term_text(token, kb)
+
 def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
     # we assume that `flatten_op` for `op=' ' has been called just before
     # calls `group_by_arity` for each ' ' operator
     match expr:
         case Token(label='SYMBOL', value=str() as name) if (function := kb.function_shape(name)) is not None:
-            return shape_head(expr, function)      # (a function symbol on its own, `ι` or `ι_`, is its shape, `iota_`, as in `ι a`)
+            head = shape_head(expr, function)      # (a function symbol on its own, `ι` or `ι_`, is its shape, `iota_`, as in `ι a`)
+            if expr.shaped and head is not expr:
+                head = Token(head.label, head.value, head.column, head.origin, shaped=expr.shaped)   # (`ι_`: written with its holes, todo 99)
+            return head
         case Token():
             return expr
         case [Token(label='SYMBOL', value=v), Token(label='SYMBOL', shaped=kind) as head_token, *rest] if v==SPACE_SYMBOL and kind:
-            # `_+_(a, b)`, `-_ a`, `_+_ a b`: the operator written with its holes, applied to its arguments: `a + b`
+            # `_+_(a, b)`, `-_ a`, `ι_(a)`: an operator written with its holes, applied -- an error (todo 96): the shape names
+            # the operator, in a declaration or as the argument of a parameter; applied, it is written with its arguments in its holes
             if not rest:
                 return head_token
-            wanted = 2 if kind == 'infix' else 1
-            arguments: list[Expr] = []
-            first = without_grouping(rest[0]) if isinstance(rest[0], list) else rest[0]
-            if wanted == 2 and is_comma_tuple(first):
-                assert isinstance(first, list) and isinstance(first[1], list)
-                arguments, rest = list(first[1][1:]), rest[1:]
-            if not arguments:
-                while len(arguments) < wanted:
-                    if not rest:
-                        hole = str(head_token.value)
-                        raise KurtException(f'EvalError: `{hole}` takes {wanted} argument{"s" if wanted > 1 else ""}, `{hole}(a{", b" if wanted > 1 else ""})` or `{hole} a{" b" if wanted > 1 else ""}`', head_token.column)
-                    one, rest = group_by_arity(rest, kb)
-                    arguments.append(one)
-            if len(arguments) != wanted:
-                raise KurtException(f'EvalError: `{head_token.value}` written with its holes takes {wanted} argument{"s" if wanted > 1 else ""}, got {len(arguments)}', head_token.column)
-            call: Expr = [Token('SYMBOL', head_token.value, head_token.column, head_token.origin)] + arguments      # (as written: `∧`, not `and`)
-            expr = [call] + list(rest) if rest else call
-            return process_arity(expr, kb) if isinstance(expr, list) and rest else call
+            raise KurtException(applied_shape_message(written_shape(head_token, kb)), head_token.column)
         case [Token(label='SYMBOL', value=v), Token(label='SYMBOL', value=head) as head_token, *_] if v==SPACE_SYMBOL \
                 and isinstance(head, str) and kb.is_operator(head) and not kb.is_var(head):
             # `(implies)` is the operator as a term (e.g. an argument of `group`), not a function
@@ -14166,7 +14408,7 @@ def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
                 if len(tail) == 0:
                     return expr              # `f()` alone parses to exactly `f`, nothing to recurse into
             if len(tail) > 0:
-                expr = [expr] + tail         # `g a b`: `g` without arity, curried -- `(g a) b` is the same, see `merge_applications`
+                expr = [expr] + tail         # `g a b`: `g` without arity, curried, one call (`(g a) b` is `g a` applied to `b`, todo 114)
     assert isinstance(expr, list)
     return [process_arity(e, kb) for e in expr]
 
@@ -14207,15 +14449,14 @@ def expand_inlines(expr: Expr, kb: KnowledgeBase) -> Expr:
         return e
     return walk(expr)
 
-def set_terms(expr: Expr, kb: KnowledgeBase, in_braces: bool = False) -> Expr:
-    # with the brackets of sets (set.kurt: `builtin { } setbrackets, | setbuilder`, `builtin ∅
-    # emptyset`): `{a, b, c}` is `({} a b c)`, its elements; `{a}` is `({} a)`; `{x ∈ A | P}` is the
-    # set-builder `|` itself; `{}` is `∅` -- three kinds of terms, so that no rule about `{$y}`
+def set_terms(expr: Expr, kb: KnowledgeBase) -> Expr:
+    # with the brackets of sets (set.kurt: `builtin { } setbrackets`, `builtin ∅ emptyset`): `{a, b, c}`
+    # is `({} a b c)`, its elements; `{a}` is `({} a)`; `{}` is `∅` -- and `{x ∈ A | P}` is a shape of its
+    # own, `{_|_}` (`builtin {_|_} setbuilder`, todo 104): three kinds of terms, so that no rule about `{$y}`
     # takes a set-builder or a list as one element (dev/design-sets-and-brackets.md, section 1)
     brackets = kb.role_symbol('setbrackets')
     if brackets is None or isinstance(expr, Token):
         return expr
-    builder = kb.role_symbol('setbuilder')
     match expr:
         case [Token(label='SYMBOL', value=v) as t] if v == brackets:
             empty = kb.role_symbol('emptyset')
@@ -14223,8 +14464,6 @@ def set_terms(expr: Expr, kb: KnowledgeBase, in_braces: bool = False) -> Expr:
                 raise KurtException('ParseError: `{}` is the empty set, but no symbol has the role `emptyset` (`builtin emptyset emptyset`)', t.column)
             return Token(t.label, empty, t.column, str(v).replace('$$$', ''))     # (printed as written, `{}`)
         case [Token(label='SYMBOL', value=v) as t, inner] if v == brackets:
-            if isinstance(inner, list) and len(inner) > 0 and isinstance(inner[0], Token) and inner[0].value == builder:
-                return set_terms(inner, kb, in_braces=True)       # `{x ∈ A | P}`: the set-builder
             if is_comma_separated_list(inner):
                 items = comma_items(inner)
                 dots = [i for i, x in enumerate(items) if isinstance(x, Token) and x.value == ELLIPSIS_SYMBOL]
@@ -14234,24 +14473,7 @@ def set_terms(expr: Expr, kb: KnowledgeBase, in_braces: bool = False) -> Expr:
                     raise KurtException(f'ParseError: a set with `{ELLIPSIS_SYMBOL}` lists one or two elements before it (they fix the step) and at most one after it: `{{1, ..., n}}`, `{{1, 3, ..., 99}}`, `{{2, 4, ...}}` -- for another pattern, write a set-builder, e.g. `{{p ∈ Nat | prime p}}`', t.column)
                 return [t, *[set_terms(x, kb) for x in items]]
             return [t, set_terms(inner, kb)]
-        case [Token(label='SYMBOL', value=v) as t, *_] if v == builder and builder is not None and not in_braces:
-            raise KurtException(f'ParseError: `{v}` builds a set only inside `{{ }}`: write `{{x ∈ A {v} P}}`', t.column)
     return [set_terms(x, kb) for x in expr]
-
-def merge_applications(expr: Expr, kb: KnowledgeBase) -> Expr:
-    # a symbol without arity is curried: `g a b` means `(g a) b`, and both are stored as one call,
-    # `(g a b)` -- so the two notations are one term (not for an operator, a bracket, a binder, or
-    # a symbol with an arity, whose call has its arguments: `(f a b) c` for `arity f 2`)
-    if isinstance(expr, Token):
-        return expr
-    e = [merge_applications(x, kb) for x in expr]
-    head = e[0]
-    if (len(e) >= 2 and isinstance(head, list) and len(head) >= 2 and isinstance(head[0], Token)
-            and head[0].label == 'SYMBOL' and isinstance(head[0].value, str) and kb.get_arity(head[0].value) == 0
-            and not kb.is_operator(head[0].value) and not kb.is_bracket_placeholder(head[0].value)
-            and not kb.is_binder(head[0].value) and head[0].value not in (SPACE_SYMBOL, SUB_SYMBOL)):
-        return head + e[1:]
-    return e
 
 def remove_round_brackets(expr: Expr, kb: KnowledgeBase) -> Expr:
     match expr:
@@ -14407,7 +14629,6 @@ def post_process(kb: KnowledgeBase, expr: Expr) -> tuple[Expr, str, bool]:
     expr = flatten_op(COMMA_SYMBOL, expr, kb)           # `a, b, c` is one list -- not through brackets: `a, (b, c)` stays
     expr = process_arity(expr, kb)                      # turns space operators into function calls according to arities
     expr = remove_round_brackets(expr, kb)              # remove round brackets for grouping, keep the tuples `(a, b)`
-    expr = merge_applications(expr, kb)                 # `(g a) b` is `g a b` for a `g` without arity
     expr = set_terms(expr, kb)                          # `{a, b}`, `{x ∈ A | P}`, `{}` (set.kurt's `builtin { } setbrackets`)
     run_state.chain_source = chain_source(expr, kb)     # (a relation as written, for a chain: `a > b` is about to become `b < a`)
     expr = mark_bound_variables(expr, kb)               # `∀ x > 0 ...`: `x` is bound, stored with the condition --
@@ -15694,6 +15915,18 @@ def operator_by_shape(kb: KnowledgeBase, token: Expr, name: str, keyword: str, c
     shown = ' or '.join(f'`{shape_written(shape, written)}`' for shape in shapes)
     raise KurtException(f'EvalError: `{keyword}` names an operator by its shape, {shown}, not by its token `{written}`', column)
 
+def refuse_token_of_two_shapes(kb: KnowledgeBase, token: Token, name: str, keyword: str, column: Optional[int]) -> None:
+    # `var` and `const` take a token where it means one symbol (`var ⋆` for `_⋆_`, `const f` for `f_`), as `flat +` does;
+    # a token of two shapes (`-`: `_-_` and `-_`) is refused, the line names the shape meant (or both)
+    shapes = kb.symbols_of(name)
+    if len(shapes) < 2:
+        return
+    written = str(token.origin) if token.origin is not None else name
+    shown = [shape_written(shape, written) for shape in shapes]
+    raise KurtException(f'EvalError: `{keyword}` names an operator by its shape, not by its token `{written}`, which has two, '
+                        + ' and '.join(f'`{s}`' for s in shown) + ': write the one meant, '
+                        + ' or '.join(f'`{keyword} {s}`' for s in shown) + f' (or both, `{keyword} {", ".join(shown)}`)', column)
+
 def declared_symbols_unaliased(keyword: str, args: list[Expr], kb: KnowledgeBase) -> list[Expr]:
     if not (keyword in ALIAS_RESOLVING_KEYWORDS or (kb.is_sort_name(keyword) and keyword != 'prop')):
         return args
@@ -15868,6 +16101,10 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 names = {tupled.group(1) if (tupled := TUPLE_SHAPE.fullmatch(name)) else name for name in names}
                 names |= {part for name in list(names) if (parts := notation_parts(name)) is not None and len(parts) == 3
                           and parts[1] == '_' for part in (parts[0], parts[2])}
+                # (a function symbol by its name too, `iota` of `notation iota_`, as `arity iota 1` names it: its arity is
+                # kept by the name, and exported with it also when the shape is a `var`, group.kurt's `ι`, todo 107)
+                names |= {parts[0] for name in list(names) if (parts := notation_parts(name)) is not None
+                          and parts[0] != '_' and all(part == '_' for part in parts[1:])}
             if local:
                 kb.local_vocabulary |= names
             else:
@@ -16368,10 +16605,14 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             log(kb, kb.sort_signature_str_all_levels(keyword))
         new_signatures: list[tuple[str, list[int]]] = []
         to_print: list[tuple[str, list[int], Optional[str]]] = []
+        value_decls: list[str] = []
         for arg in args:
             if not isinstance(arg, list) or not arg or not isinstance(arg[0], Token) or arg[0].label not in ('STRING', 'SYMBOL') or not isinstance(arg[0].value, str):
                 raise KurtException(f'EvalError: `{keyword}` expects a symbol followed by zero or more positions', keyword_token.column)
             op = arg[0].value
+            if len(arg) == 4 and all(isinstance(t, Token) for t in arg[1:]) and [t.value for t in arg[1:] if isinstance(t, Token)] == ['(', '_', ')']:
+                value_decls.append(check_value_sort_declaration(kb, keyword, op, keyword_token, filename))     # `set f(_)` (todo 103)
+                continue
             if kb.is_sort_name(op):
                 raise KurtException(f'EvalError: `{out_symbol(op, kb)}` is a sort, not a symbol -- a subsort is declared with `sort {keyword} {op}`', keyword_token.column)
             positions = [position.value for position in arg[1:]
@@ -16399,6 +16640,11 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             new_signatures.append((op, positions or [0]))
         apply_declaration_batch(kb, lambda target: [target.add_sort_signature(keyword, op, positions)
                                                     for op, positions in new_signatures])
+        if value_decls:
+            apply_declaration_batch(kb, lambda target: [target.value_sort.__setitem__(op, keyword) for op in value_decls])
+            if printing():
+                for op in value_decls:
+                    log(kb, f'{keyword} {op}(_)', Reason(str(line), 'sort of its values declared', 'declaration'), kb.level)
         if printing():
             for op, positions, written in to_print:   # (as `var x` shows `added variable`: the sort that was declared)
                 op = op if op == NUMBERS_KEY else kb.symbol_of(op, max(positions))     # (`complex - 0 1 2` once, for both of its shapes)
@@ -16475,15 +16721,16 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             match args_i:
                 case []:
                     assert False, 'BUG: empty args in `var` should have been caught earlier'
-                case [Token(label='STRING'|'SYMBOL', value=op)]:
+                case [Token(label='STRING'|'SYMBOL', value=op) as token]:
                     assert isinstance(op, str)
+                    refuse_token_of_two_shapes(kb, token, op, keyword, keyword_token.column)
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
         written = new_stuff
         new_stuff = [symbol for op in written for symbol in kb.symbols_of(op)]
         apply_declaration_batch(kb, lambda target: [target.add_var(op) for op in new_stuff])
-        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
+        for op in dict.fromkeys(declared_name(op, kb) for op in new_stuff):      # (todo 113: by its shape)
             if printing():
                 log(kb, f'var {op}', Reason(str(line), 'added variable', 'declaration'), kb.level)
     elif keyword == 'const':
@@ -16494,8 +16741,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             match args_i:
                 case []:
                     assert False, 'BUG: empty args in `const` should have been caught earlier'
-                case [Token(label='STRING'|'SYMBOL', value=op)]:
+                case [Token(label='STRING'|'SYMBOL', value=op) as token]:
                     assert isinstance(op, str)
+                    refuse_token_of_two_shapes(kb, token, op, keyword, keyword_token.column)
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
@@ -16507,7 +16755,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     raise KurtException(f'EvalError: symbol `{out_symbol(op, kb)}` starts with `{op[0]}`, so it is always a variable and can not be declared a constant', keyword_token.column)
                 target.add_const(op)
         apply_declaration_batch(kb, add_constants)
-        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
+        for op in dict.fromkeys(declared_name(op, kb) for op in new_stuff):      # (todo 113: by its shape, as `var`)
             if printing():
                 log(kb, f'const {op}', Reason(str(line), 'added constant', 'declaration'), kb.level)
     elif keyword == 'alias':
@@ -17033,6 +17281,72 @@ def add_assumption_parts(kb: KnowledgeBase, f: Formula, input_line: str, filenam
             log(kb, sub.formula_str(kb), reason, kb.level)
     kb.theory[position:] = kb.theory[position + 1:] + [f]       # the assumption stays the last fact
 
+def chain_steps(goal: Expr, kb: KnowledgeBase, filename: str, line: int, input_line: str) -> bool:
+    # todo 109: `x T y` from a fact that is a conjunction of relations of one `chain` leading from `x` to `y` (`a = b
+    # <= c < d`, read as `a = b ∧ b <= c ∧ c < d`; any part of it that leads from `x` to `y`), when its relations
+    # combine to `T` (the later relation of the chain absorbs the earlier one, as its rules "chain-trans-R/S" say).
+    # The steps become facts of the line, lettered as an assumption's parts are (`add_assumption_parts`): each part
+    # by "and-elim", then each combination by a rule "chain-trans-R/S", each with its own certificate (the kernel
+    # checks each); the line itself is then one more step. False (nothing added) where no such fact is there
+    if not (isinstance(goal, list) and len(goal) == 3 and isinstance(goal[0], Token) and isinstance(goal[0].value, str)):
+        return False
+    relation, x, y = goal[0].value, goal[1], goal[2]
+    for chain in kb.all_chains():
+        if relation not in chain:
+            continue
+        rank = {op: i for i, op in enumerate(chain)}
+        for f in kb.all_theory():
+            e = f.expr
+            if not (isinstance(e, list) and len(e) > 2 and isinstance(e[0], Token) and e[0].value == AND_SYMBOL):
+                continue
+            edges: list[list[Expr]] = [c for c in e[1:] if isinstance(c, list) and len(c) == 3 and isinstance(c[0], Token) and c[0].value in rank]
+            path = chain_path(edges, x, y, kb)
+            if path is None or len(path) < 2 or chain[max(rank[link_relation(c)] for c in path)] != relation:
+                continue
+            used = {g.line for g in kb.all_theory()}
+            letters = (z for z in letter_generator() if f'{line}{z}' not in used)
+            and_elim = next((g for g in kb.all_theory() if g.label == 'and-elim' and g.keyword in ('use', 'show')), None)
+            def add(clause: Expr, preferred: Optional[Formula]) -> None:
+                try:
+                    run_state.qed_preferred = preferred
+                    certs, _ = derive_expr(clause, filename, State.empty(), kb)
+                finally:
+                    run_state.qed_preferred = None
+                line_str = f'{line}{next(letters)}'
+                reason = step_reason(certs, filename, line_str)
+                part = Formula(kb, clause, input_line, line_str, filename, '', reason, keyword='')
+                kb.theory_append(part)
+                if printing():
+                    log(kb, part.formula_str(kb), reason, kb.level)
+            for clause in path:
+                add(clause, and_elim)
+            strongest = rank[link_relation(path[0])]
+            for clause in path[1:-1]:
+                strongest = max(strongest, rank[link_relation(clause)])
+                assert isinstance(goal[0], Token)
+                add([goal[0].clone(chain[strongest]), x, clause[2]], None)
+            return True
+    return False
+
+def link_relation(link: list[Expr]) -> str:
+    # the relation of a link `u R v` of a chain
+    head = link[0]
+    assert isinstance(head, Token)
+    return str(head.value)
+
+def chain_path(edges: list[list[Expr]], x: Expr, y: Expr, kb: KnowledgeBase) -> Optional[list[list[Expr]]]:
+    # the relations among `edges` (`u R v` each) that lead from `x` to `y`, in order, each used once; None if none do
+    def walk(at: Expr, left: list[list[Expr]]) -> Optional[list[list[Expr]]]:
+        for k, edge in enumerate(left):
+            if equal_expr(edge[1], at, kb):
+                if equal_expr(edge[2], y, kb):
+                    return [edge]
+                rest = walk(edge[2], left[:k] + left[k + 1:])
+                if rest is not None:
+                    return [edge] + rest
+        return None
+    return walk(x, edges)
+
 def letter_generator() -> Iterator[str]:
     letters = 'abcdefghijklmnopqrstuvwxyz'
     for size in itertools.count(1):
@@ -17096,7 +17410,14 @@ def eval_expression(keyword_token: Optional[Token], expr_list: list[Expr], input
                 raise KurtException(f'EvalError: {", ".join(f"`{n}`" for n in unknown)} not declared -- with `--strict`, every symbol must be declared before its use (`const`, `var`, `prop`, ...)'
                                     + ''.join(f' -- {hint}' for hint in new_symbol_hints(unknown)))
             try:
-                certs, _ = derive_expr(expr, filename, State.empty(), kb)  # this might raise ProofError exceptions
+                try:
+                    certs, _ = derive_expr(expr, filename, State.empty(), kb)  # this might raise ProofError exceptions
+                except KurtException as e:
+                    # a chain of three or more relations in a fact, `a = b <= c < d`: its steps as lettered facts,
+                    # then the line once more (todo 109)
+                    if e.kind != 'ProofError' or isinstance(e, ResourceError) or not chain_steps(expr, kb, filename, line, input_line):
+                        raise
+                    certs, _ = derive_expr(expr, filename, State.empty(), kb)
             except KurtException as e:
                 if len(unknown) > 0:
                     e.msg += f' -- note: {", ".join(f"`{n}`" for n in unknown)} {"was" if len(unknown) == 1 else "were"} never declared or used before, a typo?'
@@ -17181,6 +17502,38 @@ def bool_expr(expr: Expr, kb: KnowledgeBase, strict: bool=True) -> bool:
 # of them, inferred where a theory first uses one at a sorted position): no symbol can be called so
 NUMBERS_KEY = 'number literals'
 
+def check_value_sort_declaration(kb: 'KnowledgeBase', sort: str, op: str, keyword_token: Token, filename: str) -> str:
+    # `set f(_)`: the values of the mapping object `f` are sets (todo 103). A claim about `f`, so only before anything
+    # is said about it (as a constant's sort: the model picks `f` among the objects whose values all lie in the sort,
+    # doc/kurt-kernel.md §8.1), and that there is such an object is assumed, so `--strict` refuses it, as `flat`; not
+    # for a function symbol (`set f_ 0`), an operator, a binder or a predicate
+    where = keyword_token.column
+    check_strict(f'{sort} {op}(_)', filename)
+    if block_forbidding_declaration(kb) is not None:
+        raise KurtException(f'EvalError: `{sort} {op}(_)` is not allowed inside a proof -- declare it before the proof', where)
+    if kb.is_sort_name(op):
+        raise KurtException(f'EvalError: `{op}` is a sort, not an object', where)
+    if not k_is_object_application(op, kb):
+        raise KurtException(f'EvalError: `{op}` is no mapping object (it is an operator, a function symbol, a binder or a predicate) -- '
+                            f'the sort of the values of a function symbol is declared with the place 0, `{sort} {op}_ 0`', where)
+    if kb.value_sorts(op):
+        raise KurtException(f'EvalError: the values of `{op}` already have the sort `{min(kb.value_sorts(op))}`', where)
+    if kb.is_used(op) or (not kb.is_var(op) and kb.occurs_in_theory(op)):
+        raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula -- the sort of its values is declared '
+                            'before anything is said about it', where)
+    return op
+
+def k_is_object_application(op: str, kb: KbReader) -> bool:
+    # `f a` with `f` an object, not a function symbol: no `arity` (no `notation f(_)`), no operator, no binder, no
+    # predicate -- `f` applied as a mapping (set.kurt's `f : A → B`). Its result has no sort (todo 103): the value of
+    # `f a` is fixed by `f` and `a`, so neither the sort of `f` nor the sort of its place may claim one for it (`set f`
+    # is a set of pairs, its values anything; a sort from the place would be a claim about `f`, doc/kurt-kernel.md §8.1)
+    # (a symbol with a sorted argument place, `set Pow 0 1`, is a function symbol too)
+    # (and a symbol defined by a `def`, `def coset($a) = {...}`: its values are its definition's, of that sort)
+    return (kb.get_arity(op) == 0 and not kb.is_operator(op) and not kb.is_binder(op) and not kb.is_bracket_placeholder(op)
+            and op not in (SUB_SYMBOL, BOUND_SYMBOL) and 0 not in kb.bool_sig(op) and '_' not in op and not kb.pos_sorts(op, 1)
+            and not kb.is_defined(op))
+
 def top_sorts(expr: Expr, kb: KnowledgeBase, bound_sorts: Optional[dict[str, set[str]]] = None) -> set[str]:
     # the user sorts of the value `expr` (of its top): a symbol's, a variable's, an operator's result
     match expr:
@@ -17194,6 +17547,12 @@ def top_sorts(expr: Expr, kb: KnowledgeBase, bound_sorts: Optional[dict[str, set
             return {sort} if sort is not None else set()
         case [Token(label='SYMBOL', value=op), _, _, body] if op == SUB_SYMBOL:
             return top_sorts(body, kb, bound_sorts)
+        case [Token(label='SYMBOL', value=op), _, _] if kb.has_role(op, 'description'):
+            return set(binder_node_sorts(expr, kb))     # `the x P(x)`: the sort of `x` (todo 95)
+        case [Token(label='SYMBOL', value=op), _, *_] if isinstance(op, str) and k_is_object_application(op, kb):
+            if bound_sorts is not None and op in bound_sorts:
+                return set()                            # (a bound variable has no sort of its values)
+            return set(kb.value_sorts(op))              # `f a` of an object `f`: no sort, or the declared one of its values (todo 103)
         case [Token(label='SYMBOL', value=op), *_] if isinstance(op, str):
             if kb.is_var(op):
                 return kb.variable_sorts(op)       # a variable operator, `$f $a`: the sort of its results
@@ -17253,11 +17612,12 @@ def formula_heads(f: Formula) -> dict:
         heads = f._heads = found
     return heads
 
-def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
+def operator_parameters(op: str, kb: KnowledgeBase) -> dict[tuple[int, ...], frozenset[tuple[str, Optional[Value]]]]:
     # the places of `op`'s arguments that take an operator: an operator variable there in a fact --
     # the left side of a definition, `def group($G, _∘_, $e, ι) ⇔ ...` (`(1, 2)`: the second
     # element of the tuple that is the first argument), a rule, `converges((σ), $L) ⇔ ...`, also
-    # below the top, `def (φ ∘ ψ)($x) = φ(ψ($x))`. Remembered until the theory grows
+    # below the top, `def (φ ∘ ψ)($x) = φ(ψ($x))`; each with the operator variables there, by name and spelling
+    # (their declarations are the parameter's signature, `operator_fits`). Remembered until the theory grows
     size = sum(len(node.theory) for node in kb.levels())
     key = (op, size, symbol_version[0])
     cached = run_state.operator_parameters_cache.get(key)
@@ -17270,8 +17630,8 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
                 box.append(compute())
             return box[0]
         return get
-    found: set[tuple[int, ...]] = set()
-    fact_found: set[tuple[int, ...]] = set()         # (the places one fact gives: remembered per fact, below)
+    found: dict[tuple[int, ...], frozenset[tuple[str, Optional[Value]]]] = {}
+    fact_found: dict[tuple[int, ...], frozenset[tuple[str, Optional[Value]]]] = {}     # (the places one fact gives, below)
     operator_names: dict[str, bool] = {}
     def operator_variable(e: Expr, applied: Callable[[], set[str]]) -> bool:
         # (an operator variable, also by its fresh name in a stored fact -- or, in the left side of a
@@ -17286,7 +17646,8 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
         return known or v in applied()
     def places(e: Expr, path: tuple[int, ...], applied: Callable[[], set[str]]) -> None:
         if operator_variable(e, applied):
-            fact_found.add(path)
+            assert isinstance(e, Token) and isinstance(e.value, str)
+            fact_found[path] = fact_found.get(path, frozenset()) | {(e.value, e.origin)}
         elif isinstance(e, list) and e and isinstance(e[0], Token) and (e[0].value == ',' or kb.is_bracket_placeholder(str(e[0].value))):
             for i, c in enumerate(e[1:], 1):
                 places(c, path + (i,), applied)
@@ -17306,7 +17667,7 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
                 n >= m and (m == 0 or node.theory[m - 1] is last)
                 for node, n, m, last in zip(nodes, lengths, previous[1], previous[2])):
             starts = previous[1]
-            found |= previous[3]
+            found.update(previous[3])
         for node, start in zip(nodes, starts):
             for f in node.theory[start:]:
                 applications = formula_heads(f).get(op)
@@ -17321,8 +17682,9 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
                 for e in applications:
                     for i, arg in enumerate(e[1:], 1):
                         places(arg, (i,), applied)
-                found |= fact_found
-        states[op] = (nodes, lengths, tuple(node.theory[-1] if node.theory else None for node in nodes), frozenset(found))
+                for path, names in fact_found.items():
+                    found[path] = found.get(path, frozenset()) | names
+        states[op] = (nodes, lengths, tuple(node.theory[-1] if node.theory else None for node in nodes), dict(found))
     run_state.operator_parameters_cache[key] = found
     return found
 
@@ -17332,7 +17694,7 @@ def allowed_bare_operators(expr: Expr, kb: KnowledgeBase) -> set[int]:
     allowed: set[int] = set()
     if not (isinstance(expr, list) and expr and isinstance(expr[0], Token) and isinstance(expr[0].value, str)):
         return allowed
-    for path in operator_parameters(expr[0].value, kb):
+    for path, parameters in operator_parameters(expr[0].value, kb).items():
         node: Optional[Expr] = expr
         for i in path:
             if isinstance(node, list) and len(node) > i:
@@ -17341,8 +17703,90 @@ def allowed_bare_operators(expr: Expr, kb: KnowledgeBase) -> set[int]:
                 node = None
                 break
         if isinstance(node, Token):
+            function_by_name(node, kb)
+            operator_fits(node, expr[0].value, parameters, kb)
             allowed.add(id(node))
     return allowed
+
+def function_by_name(node: Token, kb: KnowledgeBase) -> None:
+    # a function symbol at an operator parameter is passed with its holes, as every operator is (todo 99): `ι_`, `f__`,
+    # not by its name, `ι` (`group(G, _⋆_, e, ι_)`)
+    if node.shaped or not isinstance(node.value, str):
+        return
+    base = function_symbol_base(node.value, kb)
+    if base is None or kb.is_operator(base):
+        return
+    written = str(node.origin if node.origin is not None else base)
+    holes = '_' * kb.get_arity(base)
+    raise KurtException(f'TypeError: a function symbol at an operator parameter is written with its holes, as every operator is: '
+                        f'`{written}{holes}`, not `{written}`', column=expr_column(node))
+
+def operator_shape(name: str, kb: KnowledgeBase) -> Optional[tuple[str, int]]:
+    # the shape of the operator `name` and its number of arguments: ('infix', 2), ('prefix', 1), ('postfix', 1),
+    # ('mixfix', n), ('function', n) for a function symbol (`arity f n`, also `f_`); None if it is no operator
+    base = kb.function_base(name)
+    if base is not None or (kb.get_arity(name) > 0 and not kb.is_operator(name)):
+        return 'function', kb.get_arity(base if base is not None else name)
+    mixfix = kb.get_mixfix(name)
+    if mixfix is not None:
+        return 'mixfix', mixfix[0].count('_')
+    if kb.is_infix(name):
+        return 'infix', 2
+    if kb.is_prefix(name):
+        return 'prefix', 1
+    if kb.is_postfix(name):
+        return 'postfix', 1
+    return None
+
+def operator_shape_words(shape: tuple[str, int]) -> str:
+    # `('infix', 2)` -> 'an infix operator of two arguments', for a message
+    kind, n = shape
+    what = {'infix': 'an infix operator', 'prefix': 'a prefix operator', 'postfix': 'a postfix operator',
+            'mixfix': 'a mixfix operator', 'function': 'a function symbol'}[kind]
+    count = {1: 'one argument', 2: 'two arguments', 3: 'three arguments'}.get(n, f'{n} arguments')
+    return f'{what} of {count}'
+
+def operator_fits(arg: Token, op: str, parameters: frozenset[tuple[str, Optional[Value]]], kb: KnowledgeBase) -> None:
+    # an operator passed at an operator parameter (`_+_` of `group(R, _+_, 0, -_)`) must fit the parameter: the same
+    # number of arguments, whatever the shape (todo 112: `_⁻¹` or `inv` at `-_`), and the same statement places
+    # (`prop`) -- the signature the declarations of the operator variable fix (doc/kurt-ref.md §5.4). The binding
+    # powers and the sorts are not compared (the definition is parsed once, its instances are trees). Of several
+    # operator variables at the place (one per fact), one that fits is enough; an operator the parameter can't be
+    # compared with (an unknown shape, places not yet settled) passes as before
+    if not isinstance(arg.value, str) or not takes_arguments(arg.value, kb) or any(arg.value == name for name, _ in parameters):
+        return
+    passed = arg.value
+    passed_shape = operator_shape(passed, kb)
+    passed_places = set(kb.bool_sig(passed)) if places_settled(passed, kb) else None
+    problem: Optional[str] = None
+    for parameter, spelling in sorted(parameters, key=lambda p: (is_internal_name(p[0]), p[0])):
+        declared = run_state.origin_names.get(parameter, parameter)
+        shape = operator_shape(declared, kb)
+        places = set(kb.bool_sig(declared)) | set(kb.bool_sig(parameter))
+        named = expr_str(Token('SYMBOL', declared, origin=spelling), kb)
+        passed_named = expr_str(arg, kb)
+        here = f'the parameter `{named}` of `{out_symbol(op, kb)}`'
+        found: Optional[str] = None
+        if shape is not None and passed_shape is not None and shape[1] != passed_shape[1]:
+            # (by the number of arguments only, todo 112: `_⁻¹` fits `-_`, `f` with `arity f 2` fits `_∘_`; the
+            # instance is a tree, nothing is parsed again, each node prints by its own declaration)
+            found = f'`{passed_named}` is {operator_shape_words(passed_shape)}, but {here} is {operator_shape_words(shape)}'
+        elif passed_places is not None and {i for i in passed_places if i > 0} != {i for i in places if i > 0}:
+            def takes(p: set[int]) -> str:
+                at = sorted(i for i in p if i > 0)
+                return 'terms' if not at else 'statements' if shape is not None and at == list(range(1, shape[1] + 1)) \
+                    else f'statements at its place{"s" if len(at) > 1 else ""} {", ".join(map(str, at))}'
+            found = f'`{passed_named}` takes {takes(passed_places)}, but {here} takes {takes(places)}'
+        elif passed_places is not None and (0 in passed_places) != (0 in places):
+            def value(p: set[int]) -> str:
+                return 'a relation (its value is a statement)' if 0 in p else 'an operation (its value is a term)'
+            found = f'`{passed_named}` is {value(passed_places)}, but {here} is {value(places)}'
+        if found is None:
+            return
+        problem = problem or found
+    if problem is not None:
+        raise KurtException(f'TypeError: {problem} -- an operator passed for an operator variable must fit its declarations '
+                            f'(its shape, its statement places)', column=expr_column(arg))
 
 def bare_operator_as_statement(e: Expr, kb: KnowledgeBase) -> bool:
     # an operator with a statement as its result on its own (`P` with `prop P` and `arity P 2`, `(=)`, `(∧)`) where a
@@ -17513,6 +17957,10 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                         and op != SUB_SYMBOL and not (kb.is_binder(op) and idx == 1) and position not in bool_signature:
                     # (an operator is not an object, decided 2026-10-20: only an operator variable of a defined
                     # predicate takes one, `group(R, _+_, 0, -_)`; a function as a value is a mapping)
+                    shown = expr_str(ei, kb)
+                    if op == SPACE_SYMBOL and idx == 1 and '_' in shown and shown != '_':
+                        # an operator with its holes, applied (`(-_)(1)`): the shape names the operator, it is not applied (todo 96)
+                        raise KurtException(applied_shape_message(shown), column=expr_column(ei))
                     raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` is an operator without its arguments '
                                         f'-- an operator is not an object; a function as a value is a mapping of set.kurt (`f : A → B`, applied `f a`)',
                                         column=expr_column(ei))
@@ -17554,6 +18002,19 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                                     f'then `{name}(x, y)`, or with `notation _{name}_ 20 20` also `x {name} y`')
                         elif isinstance(ei, Token) and isinstance(ei.value, str):
                             hint = membership_hint(ei.value, sort, kb)
+                        elif isinstance(ei, list) and len(ei) > 1 and isinstance(ei[0], Token) and isinstance(ei[0].value, str) \
+                                and k_is_object_application(ei[0].value, kb) and sort != 'prop':
+                            # `f(1) + 1` of a mapping `f`: its value has no sort (todo 103); a number equal to it does
+                            value = expr_str(ei, kb)
+                            name = out_symbol(ei[0].value, kb)
+                            hint = (f' -- the value of the object `{name}` has no sort (whatever the sort of `{name}`): declare the sort of '
+                                    f'its values before anything is said about it, `{sort} {name}(_)`, or name an object of sort `{sort}` equal to it, '
+                                    f'e.g. from `{value} ∈ Real` (set.kurt\'s "apply-in"), number.kurt\'s "real-number" gives `∃ y (y = {value})`, '
+                                    f'then `pick y with y = {value}`'
+                                    if sort == 'real' else
+                                    f' -- the value of the object `{name}` has no sort (whatever the sort of `{name}`): declare the sort of '
+                                    f'its values before anything is said about it, `{sort} {name}(_)`, or name an object of sort `{sort}` equal '
+                                    f'to it (`pick y with y = {value}` after a fact `∃ y (y = {value})` for a `{sort} y`)')
                         raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` must have sort `{sort}`{hint}', column=expr_column(ei))
             # (2) additional checks for binding operators
             if kb.is_binder(op):
@@ -17812,8 +18273,12 @@ def analyse_sorts(e: Expr, kb: KnowledgeBase, statement: bool) -> SortUses:
             case [Token(label='SYMBOL', value=op) as head, *args] if isinstance(op, str) and op != BOUND_SYMBOL:
                 if kb.is_sort_name(op):
                     return
-                if len(kb.pos_sorts(op, 0)) <= 1:
+                if k_is_object_application(op, kb) and args:
+                    walk(head, None, bound)                # (`f a` of an object `f`: its place gives `f` no sort, todo 103)
+                elif len(kb.pos_sorts(op, 0)) <= 1 and not kb.has_role(op, 'description'):
                     walk(head, required, bound, element)   # the sort of its result is the operator's (of an overloaded one the arguments', see `overload_result_sort`)
+                # (a description, `the x P(x)`, has the sort of its variable, not one of the symbol: its place gives `the`
+                # no sort; nor its variable, whose sort is read from the binder alone, `binder_node_sorts`)
                 if kb.is_binder(op) and args:
                     try:
                         bv, condition = unpack_condition(args[0], kb)
@@ -18059,6 +18524,14 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
             if variable_sort_wanted(bv, uses, kb) and kb.pos_sort(bv, 0) is None:
                 sort_of_variable(bv, places, kb)
 
+    # (3b) the first use of a binder of this file without a sort at its variable (and without a
+    # `default`, step 1): the place gets the sort of its variable in this line, from its places in the
+    # binder or, where the binder's body is a schema (`lam $x M`), from what the `sub`s put in for it
+    # (`sub $x N M`, `N` a `tm`) -- so that a rule written with `$x` is over the same sort as the
+    # binders it is used for (`lam x (ap x x)`, its `x` a `tm` by its places; todo 117)
+    for e, uses in zip(expr_list, all_uses):
+        binder_slot_sorts(e, uses, here, location, kb)
+
     # (4) the constants, operators and numbers: the sort they have, inferred, or made smaller
     statements = set().union(*(u.statements for u in all_uses))
     const_reqs: dict[str, list[tuple[str, Optional[int], bool]]] = {}
@@ -18138,6 +18611,45 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
             del pending[defined]
         if not bool_expr(rhs, kb, strict=True):
             how[defined] = ('def', here, location[1])
+
+def binder_slot_sorts(expr: Expr, uses: 'SortUses', here: str, location: tuple[str, int], kb: KnowledgeBase) -> None:
+    # (3b) of `infer_line_sorts`: the sort of the variable place of a binder at its first use
+    pending, how = run_state.pending_sigs, run_state.pending_how
+    def sub_value_sorts(e: Expr, v: str) -> set[frozenset[str]]:
+        found: set[frozenset[str]] = set()
+        if not isinstance(e, list):
+            return found
+        if is_sub(e) and isinstance(e[1], Token) and e[1].value == v and not bool_expr(e[2], kb, strict=True):
+            found.add(frozenset(top_sorts(e[2], kb)))
+        for c in e:
+            found |= sub_value_sorts(c, v)
+        return found
+    def visit(e: Expr) -> None:
+        if not isinstance(e, list) or not e:
+            return
+        head = e[0]
+        if isinstance(head, Token) and head.label == 'SYMBOL' and isinstance(head.value, str) and kb.is_binder(head.value) \
+                and len(e) > 2 and not is_sub(e):
+            op = head.value
+            if not (kb.is_used(op) or kb.is_var(op) or not from_this_file(op, kb, here) or kb.pos_sort(op, 1) is not None
+                    or 1 in pending.get(op, {}) or 1 in kb.bool_sig(op)):
+                try:
+                    bv, _ = unpack_condition(e[1], kb)
+                except KurtException:
+                    bv = None
+                if bv is not None and variable_sort_wanted(bv, uses, kb) and kb.pos_sort(bv, 0) is None:
+                    entry = uses.binders.get(id(e))
+                    sort = sort_of_variable(bv, entry[1], kb) if entry is not None else None
+                    if sort is None:
+                        values = sub_value_sorts(expr, bv)
+                        if len(values) == 1 and len(next(iter(values))) == 1:
+                            sort = next(iter(next(iter(values))))
+                    if sort is not None and sort not in ANY_SORTS:
+                        pending.setdefault(op, {})[1] = sort
+                        how.setdefault(op, ('inferred', here, location[1]))
+        for c in e:
+            visit(c)
+    visit(expr)
 
 def equated_sorts(c: str, expr_list: list[Expr], kb: KnowledgeBase) -> set[str]:
     # the sorts of the terms that the constant `c` is equal to in these formulas (`c = R`, `R = c`)
@@ -18522,6 +19034,8 @@ def note_origin(new: str, origin: Optional[str]) -> str:
             run_state.parametric_binders.add(new)      # (a renamed copy of a polymorphic binder of a rule stays one)
         if origin in run_state.internal_variable_sorts:
             run_state.internal_variable_sorts[new] = run_state.internal_variable_sorts[origin]
+        if origin in run_state.internal_value_sorts:
+            run_state.internal_value_sorts[new] = run_state.internal_value_sorts[origin]
         if origin in run_state.goal_binders:
             run_state.goal_binders.add(new)
     return new
@@ -18547,6 +19061,15 @@ def replace_token_value(expr: Expr, old_value: str, new_token: Token) -> Expr:
     if isinstance(expr, Token):
         return new_token if expr.value == old_value else expr
     return [replace_token_value(e, old_value, new_token) for e in expr]
+
+def replace_subterm(expr: Expr, old: Expr, new: Expr, kb: KnowledgeBase) -> Expr:
+    # every occurrence of the term `old` replaced by `new` (structurally, as `replace_token_value`; the Lean export
+    # only, for a value whose free variables are those of `old`, see `LeanTranslator.value`)
+    if equal_expr(expr, old, kb):
+        return new
+    if isinstance(expr, Token):
+        return expr
+    return [replace_subterm(e, old, new, kb) for e in expr]
 
 def remove_outer_forall_quantifiers(expr: Expr, kb: KnowledgeBase) -> tuple[Expr, tuple[str, ...]]:
     # this function must remove all outer universal quantifiers
@@ -18798,6 +19321,9 @@ def rename_all_vars_rec(expr: Expr, kb: KnowledgeBase, s: Optional[State] = None
                 sorts = free_sorts[var] if var in free_sorts and var not in bound_vars else kb.variable_sorts(var)
                 if sorts:
                     run_state.internal_variable_sorts[new_var] = frozenset(sorts)
+                values = kb.value_sorts(var) if var not in bound_vars else frozenset()
+                if values:
+                    run_state.internal_value_sorts[new_var] = values    # (`set h(_)`: its instances too, todo 103)
             return new_expr, s.bind(var, new_expr)  # extend the state with the new binding
 
         # any other token is not modified
@@ -19120,8 +19646,13 @@ def sub_solutions(expr: Expr, token_x: Token, p_a: Expr, p_A: Expr, s: State, kb
         # the top or below it, a different constant), no `a` makes them equal -- so the subterms
         # of `expr` aren't tried one by one (`sub_holds` computes the substitution for each; the
         # premise `sub $x $a %A` of "equal-elim" is searched this way against every formula, with
-        # `%A` known from the goal; 2026-10-16). Not with `calc on`: the instance is computed too.
-        if not kb.calc and cannot_unify(expr, A, kb):
+        # `%A` known from the goal; 2026-10-16). With `calc on` the instance is computed too: only below
+        # an operator of the calculator, where `cannot_unify` doesn't look (`may_compute`), and not
+        # where `expr` or `A` has a binder or `sub`: trying the subterms there names fresh variables,
+        # these names are in the certificates, and with `calc on` the subterms were always tried
+        # before 2026-12-11 -- so the names stay as they were (`without_binders`)
+        if ((not kb.calc or (without_binders(expr, s, kb) and without_binders(A, s, kb)))
+                and cannot_unify(expr, A, kb, s=s)):
             return
         for candidate in subterm_candidates(expr, kb):
             for s_a in matching_a(candidate, s):
@@ -19338,6 +19869,35 @@ def may_capture(v: str, expr: Expr, s: State) -> bool:
         b = standing.value        # (the bound variable stands for one over a smaller sort, `binder_target`)
     return blocked_range_vars(expr, s) <= {b}
 
+def statement_capture_forbidden(e: Expr, kb: KnowledgeBase) -> dict[str, frozenset[str]]:
+    # for each statement variable of the stored rule `e`: the variables bound by a binder of `e` that its value
+    # may not contain, those whose scope misses an occurrence of it (the kernel's condition, `k_statement_scopes`;
+    # the variable of a `sub` that no binder binds, as `$p` of a `def`'s statement parameter, is free in the rule)
+    try:
+        scopes = k_statement_scopes(e, kb)
+        binders = k_binder_variables(e, kb)
+    except KernelReject:
+        return {}
+    return {v: frozenset(binders - allowed) for v, allowed in scopes.items() if binders - allowed}
+
+def may_capture_statement(v: str, expr: Expr, s: State, kb: KnowledgeBase) -> bool:
+    # whether the statement variable `v` of a stored rule may take the value `expr`, which contains a
+    # bound variable (blocked as range): not one of the rule's binders whose scope misses an occurrence
+    # of `v` (`statement_capture_forbidden`), nor the variable such a binder stands for
+    forbidden = run_state.statement_scopes.get(v)
+    if not forbidden:
+        return True
+    names = set(forbidden)
+    for b in forbidden:
+        standing = s.lookup(b)
+        if isinstance(standing, Token) and isinstance(standing.value, str):
+            names.add(standing.value)   # (the bound variable stands for another one, `binder_target`)
+    try:
+        free = free_vars_only(expr, kb)
+    except KurtException:
+        return True
+    return not any(s.is_blocked_as_range(u) and u in names for u in free)
+
 def blocked_range_vars(expr: Expr, s: State) -> set[str]:
     if isinstance(expr, Token):
         return {expr.value} if isinstance(expr.value, str) and s.is_blocked_as_range(expr.value) else set()
@@ -19435,7 +19995,8 @@ def variable_sorts_allow(variable: str, value: Expr, kb: KnowledgeBase) -> bool:
     """Whether ``value`` satisfies every optional sort declared for ``variable``."""
     if run_state.ignore_sorts[0] > 0:
         return True   # `failure_explanation`'s diagnostic retry only (`ignoring_sorts`), never the live search
-    return all(sort_expr(value, sort, kb, strict=False) for sort in kb.variable_sorts(variable))
+    return (all(sort_expr(value, sort, kb, strict=False) for sort in kb.variable_sorts(variable))
+            and all(k_has_value_sort(value, sort, kb) for sort in kb.value_sorts(variable)))    # (`set h(_)`, as the kernel)
 
 def sort_violations(s: State, kb: KnowledgeBase) -> list[tuple[str, str, Expr]]:
     # the schema variables bound in `s` (from a `ignoring_sorts` retry) whose declared sort(s) the
@@ -19466,6 +20027,15 @@ def has_computation(e: Expr, kb: 'KnowledgeBase') -> bool:
             return True         # (not `0 + x` or `1 * x`: rules like "add-identity" are full of those)
     return any(has_computation(c, kb) for c in e[1:])
 
+def has_number_under(e: Expr, s: State) -> bool:
+    # whether `e` with the values of `s` (`apply_subst`) has a number somewhere -- without one,
+    # `has_computation` has nothing to compute (a quick test for `computes_to`, which the unifier asks
+    # of every pair with `calc on`; it may say yes where `apply_subst` keeps a bound variable)
+    e = s.walk(e)
+    if isinstance(e, Token):
+        return e.label == 'INT' or e.label == 'FLOAT'
+    return any(has_number_under(c, s) for c in e)
+
 def computes_to(pattern: Expr, expr: Expr, s: State, kb: KnowledgeBase) -> bool:
     # with `calc on`: whether `pattern`, an arithmetic expression whose variables all have values
     # in `s`, computes to `expr` (a step the kernel checks again, see `k_instance`)
@@ -19474,6 +20044,8 @@ def computes_to(pattern: Expr, expr: Expr, s: State, kb: KnowledgeBase) -> bool:
         return False
     if is_var_token(expr, kb):
         return False        # a variable is matched by binding it, not by computing
+    if not has_number_under(pattern, s):
+        return False        # (nothing to compute without a number: quicker than the instance, most calls)
     instance = apply_subst(pattern, s, kb)
     if not has_computation(instance, kb) or contains_unbound_var(instance, s, kb):
         return False
@@ -19526,21 +20098,20 @@ def unify_in_any_order(tail_e: list[Expr], tail_p: list[Expr], tail: list[tuple[
         return
     p = s.walk(tail_p[0])
     for i, e in enumerate(tail_e):
-        if heads_clash(s.walk(e), p, kb):
+        if heads_clash(s.walk(e), p, kb, s):
             continue
         for s1 in unify_exprs_with_patterns([(e, tail_p[0])], s, kb):
             yield from unify_in_any_order(tail_e[:i] + tail_e[i + 1:], tail_p[1:], tail, s1, kb)
 
-def heads_clash(e: Expr, p: Expr, kb: 'KnowledgeBase') -> bool:
+def heads_clash(e: Expr, p: Expr, kb: 'KnowledgeBase', s: Optional[State] = None) -> bool:
     # whether `e` and `p` (walked) can't unify by what is at their tops alone, without looking into the
     # arguments -- two different constants or numbers, a number or a constant against a term with a
-    # constant operator, two different constant operators (not `sub`, not an operator variable). Not
-    # with `calc on` (a term may compute to a number)
+    # constant operator, two different constant operators (not `sub`, not an operator variable). With
+    # `calc on`, not for a pattern with an operation of the calculator at its top (`may_compute`: it
+    # may compute to a number)
     # (a number against `sub $x $a %F` is no clash: `match_against_sub` may match them, `1` with
     # `sub y 1 y` -- found by proofs/analysis/derivative-rules.kurt; `cannot_unify` said so too
     # until 2026-10-25, proofs/debug/number-against-sub.kurt)
-    if kb.calc:
-        return False
     if isinstance(e, Token) and isinstance(p, Token):
         return cannot_unify(e, p, kb)       # (two tokens: different constants or numbers)
     def rigid_top(x: Expr) -> Optional[tuple]:
@@ -19554,7 +20125,9 @@ def heads_clash(e: Expr, p: Expr, kb: 'KnowledgeBase') -> bool:
         op = x[0].value
         return None if op == SUB_SYMBOL or kb.is_var(op) else ('L', op)
     top_e, top_p = rigid_top(e), rigid_top(p)
-    return top_e is not None and top_p is not None and top_e != top_p
+    if top_e is None or top_p is None or top_e == top_p:
+        return False
+    return not may_compute(p, kb, s)    # (asked last: the tops clash)
 
 def unify_exprs_with_patterns(exprs_patterns: list[tuple[Expr, Expr]], s: State, kb: KnowledgeBase) -> Iterator[State]:
     budget_check()      # (one match can take minutes: the permutations of a disjunction of 30)
@@ -19582,10 +20155,19 @@ def unify_exprs_with_patterns(exprs_patterns: list[tuple[Expr, Expr]], s: State,
                 # `pattern` is a variable (maybe `expr` as well)
                 assert isinstance(pattern, Token) and isinstance(pattern.value, str)
                 v = pattern.value
-                assert s.lookup(v) is None
+                standing = s.lookup(v)
+                if standing is not None:
+                    # a bound variable of the rule (blocked, so `walk` stops at it) that a binder already mapped: it matches
+                    # what it was mapped to, nothing else (todo 126: `∃ y (y = g(1))` with `real y` was an AssertionError
+                    # here; proofs/debug/bound-variable-of-the-rule-again.kurt)
+                    if equal_expr(standing, expr, kb):
+                        yield from unify_exprs_with_patterns(tail, s, kb)
+                    return
                 bp = kb.is_bool(v)
                 be = bool_expr(expr, kb)
-                compatible = ((bp and be and not bare_operator_for(v, expr, kb)) or (not bp and not be and not bare_operator_for(v, expr, kb) and
+                compatible = ((bp and be and not bare_operator_for(v, expr, kb) and
+                               (not s.contains_blocked_as_range(expr) or may_capture_statement(v, expr, s, kb)))
+                              or (not bp and not be and not bare_operator_for(v, expr, kb) and
                               (not s.contains_blocked_as_range(expr) or may_capture(v, expr, s))
                               and not s.contains_eigen(expr))) and not is_ellipsis(expr)
                 if variable_sorts_allow(v, expr, kb) and compatible:
@@ -20883,6 +21465,16 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         return True
     return False
 
+def stored_with_outer_forall(kb: KnowledgeBase) -> bool:
+    # whether a stored certificate of the current line has a goal with an outer `∀` (the line proved with its `∀`s)
+    key = run_state.current_line[0]
+    hints = run_state.replay_hints.get(key[0], {}).get(key[1]) if key is not None else None
+    for h in hints or []:
+        goal = expr_from_json(h['goal'])
+        if isinstance(goal, list) and goal and isinstance(goal[0], Token) and kb.has_role(goal[0].value, 'universal'):
+            return True
+    return False
+
 def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> tuple[Optional[Certificate], bool]:
     # a stored certificate of the current line for `goal`, accepted by the kernel (with the
     # steps of the line it needs, `replay_step`) -- and whether the line has stored certificates
@@ -21085,6 +21677,70 @@ def k_dependencies(e: Expr, kb: KbReader) -> dict[str, str]:
                 result[v] = b
     return result
 
+def k_statement_scopes(e: Expr, kb: KbReader) -> dict[str, frozenset[str]]:
+    # the bound variables that the value of each statement variable `%A` of the rule may contain: those whose
+    # scope (a binder over the variable, or a `sub` for it) holds every occurrence of `%A` -- as in
+    # "forall-elim" (`∀ $x %A`, `sub $x $t %A`); one occurrence outside the scope, and the variable is free
+    # there but bound in the other places: `sep(%F) ⇒ ∀ A ∃ B ∀ y (... sub $p y %F)` with `%F := ¬($p ∈ B)`
+    # made separation Russell's paradox (found 2026-12-12, proofs/soundness/statement-variable-captures-only-in-every-scope.kurt).
+    # A variable that only `sub`s bind (the `$p` of a `def`'s statement parameter) it may always contain: `sub $p y %F`
+    # computes `%F` with `y` for it, nothing binds it
+    scopes: dict[str, frozenset[str]] = {}
+    real: set[str] = set()          # the variables a binder other than `sub` binds
+    def walk(t: Expr, bound: frozenset[str]) -> None:
+        match t:
+            case Token(label='SYMBOL', value=v) if isinstance(v, str) and v.startswith('%') and kb.is_var(v) and kb.is_bool(v):
+                scopes[v] = scopes[v] & bound if v in scopes else bound
+            case Token():
+                pass
+            case [Token(label='SYMBOL', value=op), Token(label='SYMBOL', value=x), a, A] if op == SUB_SYMBOL and isinstance(x, str):
+                walk(a, bound)
+                walk(A, bound | {x})
+            case [Token(label='SYMBOL', value=op), cond, *body] if isinstance(op, str) and kb.is_binder(op):
+                bv = k_bound(cond, kb)
+                real.add(bv)
+                walk(cond, bound | {bv})
+                for c in body[:-1]:
+                    walk(c, bound)
+                for c in body[-1:]:
+                    walk(c, bound | {bv})
+            case [*children]:
+                for c in children:
+                    walk(c, bound)
+    walk(e, frozenset())
+    subbed = k_binder_variables(e, kb) - real
+    return {v: allowed | subbed for v, allowed in scopes.items()}
+
+def k_renamed_binders(e: Expr, values: dict[str, Expr], kb: KbReader) -> Expr:
+    # `e` with each bound variable that has a variable as its value renamed to it, as `k_instance` does: the
+    # stored rule has its binders renamed apart (`∀ $$x` three times in "forall-iff" are three names), the
+    # values make them one again -- the scopes of `k_statement_scopes` are those of the renamed rule
+    binders = k_binder_variables(e, kb) if values else set()
+    for v, value in values.items():
+        if v in binders and isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) \
+                and value.value != v and kb.is_var(value.value):
+            e = k_rename(e, v, value.value)
+    return e
+
+def k_scope_form(cert: 'Certificate', kb: KbReader) -> Expr:
+    # the rule of a certificate with the names its use gives the bound variables, but with every binder kept: the
+    # outer `∀`s that `k_strip` removes renamed to their fresh names (those of the premise also in the conclusion),
+    # then the binders with a variable as value renamed to it (`k_renamed_binders`) -- a `∀` of the premise stripped
+    # with `$$43` still holds the occurrences of `%A` in it, which may be a formula about `$$43` ("forall-iff")
+    e = cert.expr
+    assert e is not None
+    if cert.form == 'impl' and isinstance(e, list) and is_implication(e):
+        premise_names, conclusion_names = k_stripped_names(cert, kb)
+        for bv, name in premise_names.items():
+            e = k_rename(e, bv, name)
+        assert isinstance(e, list)
+        conclusion = e[2]
+        for bv, name in conclusion_names.items():
+            conclusion = k_rename(conclusion, bv, name)
+        e = [e[0], e[1], conclusion]
+    result: Expr = e
+    return k_renamed_binders(result, cert.values, kb)
+
 def k_rule_dependencies(e: Expr, f: Formula, kb: KbReader) -> dict[str, str]:
     # the dependent variables of a rule: only of a postulated one, and not those of its outer `∀`s
     # (see `POSTULATED`; `e` is `f`'s `simplified_expr`, or one direction of it, an `iff`)
@@ -21092,15 +21748,20 @@ def k_rule_dependencies(e: Expr, f: Formula, kb: KbReader) -> dict[str, str]:
         return {}
     return {v: b for v, b in k_dependencies(e, kb).items() if v not in f.first_order}
 
-def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader, bound: frozenset[str] = frozenset()) -> Expr:
+def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader, bound: frozenset[str] = frozenset(),
+                  scopes: Optional[dict[str, frozenset[str]]] = None) -> Expr:
     # fill in the values of the variables -- without renaming, so a value may contain a variable
-    # that is bound where the variable occurs only if that is meant: a statement variable `%A` may (as in
-    # "forall-elim"), a term variable `$T` only its own bound variable (see `k_dependencies`)
+    # that is bound where the variable occurs only if that is meant: a statement variable `%A` may, if every
+    # occurrence of it is in the scope of that variable (as in "forall-elim", see `k_statement_scopes`;
+    # `scopes` are those of the whole rule, when `e` is a part of it), a term variable `$T` only its own bound
+    # variable (see `k_dependencies`)
+    if scopes is None:
+        scopes = k_statement_scopes(e, kb)
     match e:
         case Token(label='SYMBOL', value=v) if isinstance(v, str) and v not in bound and v in values:
             value = values[v]
             captured = k_free(value, kb) & bound
-            allowed = bound if kb.is_bool(v) else ({deps[v]} if v in deps else set())
+            allowed = (bound & scopes.get(v, frozenset())) if kb.is_bool(v) else ({deps[v]} if v in deps else set())
             if not captured <= allowed:
                 raise KernelReject(f'the value `{expr_str(value, kb)}` of `{v}` would capture {sorted(captured - allowed)}')
             return deepcopy_expr(value)
@@ -21108,11 +21769,11 @@ def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: Kb
             return e
         case [Token(label='SYMBOL', value=op), cond, *body] if isinstance(op, str) and kb.is_binder(op):
             bv = k_bound(cond, kb)
-            return [e[0], k_instantiate(cond, values, deps, kb, bound | {bv}),
-                    *(k_instantiate(c, values, deps, kb, bound) for c in body[:-1]),          # outside the scope
-                    *(k_instantiate(c, values, deps, kb, bound | {bv}) for c in body[-1:])]
+            return [e[0], k_instantiate(cond, values, deps, kb, bound | {bv}, scopes),
+                    *(k_instantiate(c, values, deps, kb, bound, scopes) for c in body[:-1]),          # outside the scope
+                    *(k_instantiate(c, values, deps, kb, bound | {bv}, scopes) for c in body[-1:])]
         case [*children]:
-            return [k_instantiate(c, values, deps, kb, bound) for c in children]
+            return [k_instantiate(c, values, deps, kb, bound, scopes) for c in children]
     raise KernelReject(f'unexpected expression `{e}`')
 
 def k_replace(A: Expr, x: str, t: Expr, kb: KbReader) -> Expr:
@@ -21150,6 +21811,9 @@ def k_evaluate(e: Expr, kb: KbReader) -> Expr:
                 for sort in kb.variable_sorts(x):
                     if not k_has_sort(t, sort, kb):
                         raise KernelReject(f'`{expr_str(t, kb)}` does not have the sort `{sort}` of `{x}`, which it replaces')
+                for sort in kb.value_sorts(x):
+                    if not k_has_value_sort(t, sort, kb):
+                        raise KernelReject(f'`{expr_str(t, kb)}` is no mapping object whose values have the sort `{sort}` of the values of `{x}`')
             return k_replace(A, x, t, kb)
         case [Token(label='SYMBOL', value=op), cond, *_] if isinstance(op, str) and kb.is_binder(op) and is_sub(cond):
             # a binder with any condition, `∀ (sub $x $v C)`: `C` must not contain `$v` itself
@@ -21261,7 +21925,8 @@ def k_poly_sorts(rule: Expr, values: dict[str, Expr], kb: KbReader,
     return found
 
 def k_instance(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader,
-               relativizable: 'set[str] | frozenset[str]' = frozenset()) -> Expr:
+               relativizable: 'set[str] | frozenset[str]' = frozenset(),
+               scopes: Optional[dict[str, frozenset[str]]] = None) -> Expr:
     # a bound variable of the rule with a variable as its value: every occurrence of it is that
     # variable. With another sort than its own (todo 34) only one of `relativizable`
     # (`k_parametric_binders`), and only a smaller sort: the binder over all objects (or over
@@ -21278,7 +21943,9 @@ def k_instance(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbRea
                     raise KernelReject(f'the bound variable `{v}` of the rule has the sort {sorted(own) or "of everything"}, its value `{value.value}` {sorted(new) or "of everything"}')
             e = k_rename(e, v, value.value)       # (every occurrence, bound or free)
             deps = {d: (value.value if b == v else b) for d, b in deps.items()}   # (a `$T` may depend on it as before)
-    return normalize_expr(k_evaluate(k_instantiate(e, values, deps, kb), kb), kb)
+    if scopes is None:
+        scopes = k_statement_scopes(e, kb)     # (of `e` with its binders renamed: see `k_renamed_binders`)
+    return normalize_expr(k_evaluate(k_instantiate(e, values, deps, kb, frozenset(), scopes), kb), kb)
 
 def k_sort_fits(value_sort: str, required: str, kb: KbReader) -> bool:
     # the kernel's own reading of the subsorts: `value_sort` is `required` or below it, by the
@@ -21308,6 +21975,10 @@ def k_value_sorts(e: Expr, kb: KbReader) -> set[str]:
             return {sort} if sort is not None else set()
         case [Token(label='SYMBOL', value=op), _, _, body] if op == SUB_SYMBOL:
             return k_value_sorts(body, kb)
+        case [Token(label='SYMBOL', value=op), _, _] if kb.has_role(op, 'description'):
+            return set(k_binder_sorts(e, kb))           # `the x P(x)`: the sort of `x` (todo 95, doc/kurt-kernel.md §8)
+        case [Token(label='SYMBOL', value=op), _, *_] if isinstance(op, str) and k_is_object_application(op, kb):
+            return set(kb.value_sorts(op))              # `f a` of an object `f`: no sort, or the declared one of its values (`set f(_)`; todo 103, doc/kurt-kernel.md §8.1)
         case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str):
             if kb.is_var(op):
                 return set(kb.variable_sorts(op))
@@ -21328,6 +21999,12 @@ def k_overload_result(op: str, args: list[Expr], profiles: frozenset[str], kb: K
     if candidates:
         return next((p for p in sorted(candidates) if all(k_sort_fits(p, o, kb) for o in candidates)), sorted(candidates)[0])
     return next((p for p in sorted(profiles) if all(k_sort_fits(o, p, kb) for o in profiles)), sorted(profiles)[0])
+
+def k_has_value_sort(e: Expr, sort: str, kb: KbReader) -> bool:
+    # whether the instance `e` of a variable with a declared sort of its values (`set h(_)`, todo 103) has it too: a
+    # symbol whose values have that sort or a subsort of it -- only then is every value `e a` in it (doc/kurt-kernel.md §8.1)
+    return (isinstance(e, Token) and e.label == 'SYMBOL' and isinstance(e.value, str)
+            and any(k_sort_fits(found, sort, kb) for found in kb.value_sorts(e.value)))
 
 def k_has_sort(e: Expr, sort: str, kb: KbReader) -> bool:
     """Kernel-side check of an optional result sort, independent of the search type checker:
@@ -21476,6 +22153,8 @@ class KbReader(Protocol):
     def all_flat(self) -> Iterator[str]: ...
     def get_builtins(self, symbol: str) -> Sequence[str]: ...
     def has_role(self, symbol: object, role: str) -> bool: ...
+    def is_defined(self, symbol: str) -> bool: ...
+    def value_sorts(self, symbol: str) -> frozenset[str]: ...
     def role_symbol(self, role: str) -> Optional[str]: ...
     def calculate(self, e: Expr) -> Expr: ...
     def is_operator(self, s: str) -> bool: ...
@@ -21613,6 +22292,10 @@ class KernelEnv:
         return self._call('get_builtins', self._kb.get_builtins, symbol)
     def has_role(self, symbol: object, role: str) -> bool:
         return self._call('has_role', self._kb.has_role, symbol, role)
+    def is_defined(self, symbol: str) -> bool:
+        return self._call('is_defined', self._kb.is_defined, symbol)
+    def value_sorts(self, symbol: str) -> frozenset[str]:
+        return self._call('value_sorts', self._kb.value_sorts, symbol)
     def role_symbol(self, role: str) -> Optional[str]:
         return self._call('role_symbol', self._kb.role_symbol, role)
     def calculate(self, e: Expr) -> Expr:
@@ -21885,12 +22568,18 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
         if bad_sorts:
             v, sort = bad_sorts[0]
             return f'the value of `{v}` does not have its declared sort `{sort}`'
+        bad_values = [(v, sort) for v, value in cert.values.items()
+                      for sort in kb.value_sorts(v) if not k_has_value_sort(value, sort, kb)]
+        if bad_values:
+            v, sort = bad_values[0]
+            return f'the value of `{v}` is no mapping object whose values have the sort `{sort}` (`{sort} {v}(_)`)'
         bad_kinds = sorted(v for v, value in cert.values.items() if not k_has_kind(v, value, kb))
         if bad_kinds:
             v = bad_kinds[0]
             kind = ('an operator with a statement as its result' if kb.is_bool(v) else 'an operator with a term as its result') if k_is_operator_variable(v, kb) else ('a formula' if kb.is_bool(v) else 'a term')
             return f'the value `{expr_str(cert.values[v], kb)}` of `{v}` is not {kind}'
         deps = k_rule_dependencies(cert.expr, cert.rule, kb)
+        scopes = k_statement_scopes(k_scope_form(cert, kb), kb)   # (of the whole rule: the premise and the conclusion are instantiated apart)
         relativizable = k_parametric_binders(cert.expr, kb)
         mixed = k_poly_sorts(cert.expr, cert.values, kb, k_stripped_names(cert, kb))
         if len(mixed) > 1:
@@ -21940,7 +22629,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
             if v in cert.values and k_free(cert.values[v], kb) & eigen:
                 return f'the value of `{v}` depends on the fresh variables {sorted(k_free(cert.values[v], kb) & eigen)} of a `∀` premise'
         # (the conclusion's binders that are a fresh copy of a polymorphic one of the premise's `∀`, `∀ $$x %A` of "forall-iff")
-        instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb))
+        instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb), scopes)
         if not k_equal(instance, goal, kb):
             return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal'
         facts = [k_instance(f.simplified_expr, cert.values, k_rule_dependencies(f.simplified_expr, f, kb), kb,
@@ -21992,7 +22681,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
                         if len(remaining) < len(parts) and not any(r is first for r in remaining) and covered_all(remaining, strips):
                             return True
             return False
-        premise_instance = k_instance(premise, cert.values, deps, kb, relativizable)
+        premise_instance = k_instance(premise, cert.values, deps, kb, relativizable, scopes)
         if not covered(premise_instance, list(cert.fact_fresh)):
             return f'the premise `{expr_str(premise_instance, kb)}` does not follow from the facts'
         return None
@@ -22016,16 +22705,112 @@ def resolved_values(s: State) -> dict[str, Expr]:
         assert False, f'BUG: did not match `{e}` in `resolved_values`'
     return {v: resolve(t, frozenset({v})) for v, t in s.subst.items()}
 
+def without_binders(e: Expr, s: Optional[State], kb: KbReader) -> bool:
+    # whether `e` (with the values of `s`) has no binder and no `sub` (see `sub_solutions`)
+    if s is not None:
+        e = s.walk(e)
+    if isinstance(e, Token):
+        return True
+    if e and isinstance(e[0], Token) and isinstance(e[0].value, str):
+        head = s.walk(e[0]) if s is not None else e[0]
+        if isinstance(head, Token) and isinstance(head.value, str) and (head.value == SUB_SYMBOL or kb.is_binder(head.value)):
+            return False
+    return all(without_binders(c, s, kb) for c in e)
+
+def may_compute(x: Expr, kb: 'KnowledgeBase', s: Optional[State] = None) -> bool:
+    # with `calc on`: whether `x` is a term with an operation of the calculator at its top (`+`, `*`,
+    # not a comparison), which may compute to another term (`computes_to`: `$a * $b` with `$a := 2`,
+    # `$b := 3` matches `6`; `0 + x` is `x`) -- for the quick checks that two terms can't unify
+    # (`cannot_unify`, `heads_clash`, `HeadsFilter`, the index of the theory), such a term of the
+    # pattern may unify with any term, like a variable. Only the pattern computes (the expression is
+    # computed already, as typed or stored, see `computes_to` and `sub_holds`), and only at such a
+    # term: elsewhere the checks hold as without `calc on` (before 2026-12-11, `calc on` turned them
+    # all off, and the theories that say `calc on` at their top got slow, natural.kurt 4.5 s -> 27 s).
+    # With the state `s` of the match: not if `x` has nothing to compute with, whatever values its
+    # variables get (`could_compute`)
+    if not (kb.calc and isinstance(x, list) and len(x) > 0 and isinstance(x[0], Token) and isinstance(x[0].value, str)):
+        return False
+    if not any(op in CALCULATOR_OPERATIONS for op in kb.get_builtins(x[0].value)):
+        return False
+    return s is None or could_compute(x, s, kb)
+
+def could_compute(e: Expr, s: State, kb: 'KnowledgeBase') -> bool:
+    # whether the calculator may compute something in `e` with the values of `s` (`apply_subst`), now
+    # or once more variables have values: everything it computes needs a number (`has_computation`;
+    # `0 + x`, `1 * x`), or a symbol of its own (`i`, the brackets of a matrix) -- so not if `e` has none
+    # of them and no variable that may still get a value (one without a value that is not blocked: a
+    # variable of the goal is, it stays itself, `contains_unbound_var`), e.g. the goal's `($d * $a) / ($d * $b)`
+    # against the premise `$a = $b` of a rule (a bound variable counts as one that may get a value).
+    # And not if no such variable is left and there is nothing to compute as it is (`computes_to`
+    # computes only where `has_computation` finds an operation with numbers): `-(2 * a * b)`; a bound
+    # variable or the hole of a `sub` (blocked as a range too) may still become a number here, by a
+    # substitution: `1 / $i` in `sub $i 1 (1 / $i)` is `1 / 1`, which is 1.
+    # Remembered with `s` (immutable), which `match_all_theory` asks again for each formula
+    memory: Optional[dict[int, tuple[Expr, bool]]] = s.__dict__.get('_could_compute')
+    if memory is None:
+        memory = {}
+        object.__setattr__(s, '_could_compute', memory)      # (not a field: `State` is frozen, compared by its fields)
+    known = memory.get(id(e))
+    if known is not None and known[0] is e:
+        return known[1]
+    answer = (could_compute_now(e, s, kb)
+              and (has_open_variable(e, s, kb) or has_computation(apply_subst(e, s, kb), kb)))
+    memory[id(e)] = (e, answer)
+    return answer
+
+def could_compute_now(e: Expr, s: State, kb: 'KnowledgeBase') -> bool:
+    # (the first part of `could_compute`, not remembered)
+    e = s.walk(e)
+    if isinstance(e, Token):
+        if e.label == 'INT' or e.label == 'FLOAT':
+            return True
+        if e.label != 'SYMBOL' or not isinstance(e.value, str):
+            return False
+        if kb.is_var(e.value):
+            return not s.is_blocked_as_domain(e.value)
+        return bool(kb.get_builtins(e.value))
+    if not e:
+        return False
+    head = e[0]
+    if isinstance(head, Token) and head.label == 'SYMBOL' and isinstance(head.value, str):
+        if kb.is_var(head.value) and not s.is_blocked_as_domain(head.value):
+            return True                 # (an operator variable)
+        if any(op not in CALCULATOR_OPERATIONS for op in kb.get_builtins(head.value)):
+            return True                 # (a matrix, a comparison, ...)
+    elif could_compute_now(head, s, kb):
+        return True
+    return any(could_compute_now(c, s, kb) for c in e[1:])
+
+def has_open_variable(e: Expr, s: State, kb: KbReader) -> bool:
+    # whether `e` with the values of `s` has a variable (also an operator variable) that may still
+    # get a value: one without a value that is not blocked, or a bound variable or the hole of a
+    # `sub`, blocked as a range too, which a substitution replaces (see `could_compute`)
+    e = s.walk(e)
+    if isinstance(e, Token):
+        return (e.label == 'SYMBOL' and isinstance(e.value, str) and kb.is_var(e.value)
+                and (not s.is_blocked_as_domain(e.value) or s.is_blocked_as_range(e.value)))
+    return any(has_open_variable(c, s, kb) for c in e)
+
 # unify a list of expression with the theory
-def cannot_unify(e: Expr, p: Expr, kb: 'KnowledgeBase') -> bool:
+def cannot_unify(e: Expr, p: Expr, kb: 'KnowledgeBase', e_computes: bool = False, s: Optional[State] = None) -> bool:
     # a quick check that `e` and `p` never unify, without trying: different constants, or different
     # operators (also in the arguments of an operator that isn't `flat`, `sym` or binding; a
     # constant symbol or a number against a term with a constant operator) -- a variable (also an
     # operator variable, `var ∘`) or a `sub` may match anything, so `False` then. For a `sym`
     # operator that isn't `flat` (`=`, `⇔`), the arguments are matched in some order
     # (`unify_in_any_order`), so each argument of one side needs a partner on the other that it
-    # may unify with (since 2026-10-16; before, nothing below a `sym` operator was checked). Only
-    # without `calc on` (a term may compute to a number, `computes_to`)
+    # may unify with (since 2026-10-16; before, nothing below a `sym` operator was checked). With
+    # `calc on`, a term of the pattern `p` with an operation of the calculator at its top may unify
+    # with anything (`may_compute`: it may compute to a number, `computes_to`) -- of `e` instead with
+    # `e_computes` (`cannot_conclude`: the rule's conclusion is the pattern there); `s`: the state of
+    # the match, if known (only for `may_compute`, asked last: only if the terms can't unify otherwise)
+    computing = e if e_computes else p
+    if may_compute(computing, kb):
+        return s is not None and cannot_unify_as_written(e, p, kb, e_computes, s) and not could_compute(computing, s, kb)
+    return cannot_unify_as_written(e, p, kb, e_computes, s)
+
+def cannot_unify_as_written(e: Expr, p: Expr, kb: 'KnowledgeBase', e_computes: bool, s: Optional[State]) -> bool:
+    # `cannot_unify` without the calculator at the top (in the arguments, `cannot_unify` asks again)
     if isinstance(e, Token) or isinstance(p, Token):
         if not (isinstance(e, Token) and isinstance(p, Token)):
             if isinstance(e, Token):
@@ -22073,20 +22858,22 @@ def cannot_unify(e: Expr, p: Expr, kb: 'KnowledgeBase') -> bool:
         def flat_args(x: list[Expr]) -> list[Expr]:
             return [b for a in x[1:] for b in (flat_args(a) if isinstance(a, list) and a and isinstance(a[0], Token) and a[0].value == op_e else [a])]
         es, ps = flat_args(e), flat_args(p)
-        if not (all(rigid(a) for a in es) and all(rigid(a) for a in ps)):
+        # (a part of the pattern that may compute may stand for a group, as in `rigid_part`)
+        if not (all(rigid(a) for a in es) and all(rigid(a) for a in ps)
+                and not any(may_compute(a, kb, s) for a in (es if e_computes else ps))):
             return False
         if len(es) != len(ps):
             return True
         if kb.is_sym(op_e):
-            return no_partner(es, ps, kb)
-        return any(cannot_unify(a, b, kb) for a, b in zip(es, ps))
+            return no_partner(es, ps, kb, e_computes, s)
+        return any(cannot_unify(a, b, kb, e_computes, s) for a, b in zip(es, ps))
     if len(e) != len(p) or kb.is_binder(op_e):
         return False
     if kb.is_sym(op_e):
-        return no_partner(e[1:], p[1:], kb)
-    return any(cannot_unify(a, b, kb) for a, b in zip(e[1:], p[1:]))
+        return no_partner(e[1:], p[1:], kb, e_computes, s)
+    return any(cannot_unify(a, b, kb, e_computes, s) for a, b in zip(e[1:], p[1:]))
 
-def no_partner(es: list[Expr], ps: list[Expr], kb: 'KnowledgeBase') -> bool:
+def no_partner(es: list[Expr], ps: list[Expr], kb: 'KnowledgeBase', e_computes: bool = False, s: Optional[State] = None) -> bool:
     # whether an argument of `es` can't unify with any of `ps`, or one of `ps` with any of `es`
     # (`cannot_unify` below a `sym` operator) -- each pair asked once (before, the second half asked
     # the pairs of the first again: 0.5 s of 25 in 28-self-adjoint.kurt under the profiler, todo 50)
@@ -22094,7 +22881,7 @@ def no_partner(es: list[Expr], ps: list[Expr], kb: 'KnowledgeBase') -> bool:
     def clash(i: int, j: int) -> bool:
         answer = answers.get((i, j))
         if answer is None:
-            answer = answers[i, j] = cannot_unify(es[i], ps[j], kb)
+            answer = answers[i, j] = cannot_unify(es[i], ps[j], kb, e_computes, s)
         return answer
     return (any(all(clash(i, j) for j in range(len(ps))) for i in range(len(es)))
             or any(all(clash(i, j) for i in range(len(es))) for j in range(len(ps))))
@@ -22134,12 +22921,25 @@ def cannot_conclude(formula: Expr, goal: Expr, kb: 'KnowledgeBase') -> bool:
         if isinstance(conclusion, list) and conclusion and isinstance(conclusion[0], Token) \
                 and isinstance(conclusion[0].value, str) and kb.is_binder(conclusion[0].value):
             return False
-        return cannot_unify(conclusion, goal, kb)
+        return cannot_unify(conclusion, goal, kb, e_computes=True)     # (the goal is matched against it, `impl_elim`)
     if is_implication(formula):
         return no(formula[2]) and no(formula)           # (the whole: a restatement)
     if is_iff(formula, kb):     # (an implication as the goal: one of its directions, as a whole)
         return not is_implication(goal) and no(formula[1]) and no(formula[2]) and no(formula)
     return no(formula)
+
+def cannot_conclude_stripped(goal: Expr, formula: Expr, premise: Optional[Expr], conclusion: Expr,
+                             readings: list[tuple[Expr, tuple[str, ...]]], s: State, kb: 'KnowledgeBase') -> bool:
+    # `cannot_conclude` inside `impl_elim`, with `calc on` (where `cannot_conclude` says nothing): the
+    # conclusion, as stripped of its `∀`s, its other readings, and the whole formula (a restatement)
+    # can't unify with `goal` -- asked after the stripping, which names fresh variables: skipping
+    # `impl_elim` before it would change the names of all later ones (in the certificates)
+    if is_sub(conclusion):
+        return False            # (`fact_guided_matches`)
+    if not all(cannot_unify(c, goal, kb, e_computes=True, s=s) for c in [conclusion, *(r for r, _ in readings)]):
+        return False
+    return not ((is_implication(formula) or (premise is not None and is_implication(goal)))
+                and not cannot_unify(formula, goal, kb, e_computes=True, s=s))
 
 def flat_of_bool_vars(e: Expr, kb: KnowledgeBase) -> TypeGuard[list[Expr]]:
     # `%A ∨ %B ∨ %C`: a flat operator, all its arguments statement variables (see `match_all_theory`)
@@ -22304,18 +23104,22 @@ class HeadsFilter:
     # which formulas can't unify with `pattern` by the tops of their arguments (`arg_heads`, remembered
     # per formula) -- only formulas that `cannot_unify` rejects too, quicker: a rigid top of an argument
     # of `pattern` needs the same top in that place of the formula (for a `sym` operator, in some place),
-    # unless the formula has a variable or the like there. Not for a binder, a `flat` operator, `calc on`
-    def __init__(self, pattern: Expr, kb: KnowledgeBase) -> None:
+    # unless the formula has a variable or the like there. Not for a binder, a `flat` operator, and with
+    # `calc on` not for an operation of the calculator (`may_compute`)
+    def __init__(self, pattern: Expr, kb: KnowledgeBase, s: Optional[State] = None) -> None:
         self.kb = kb
         self.pattern_expr = pattern
-        heads = None if kb.calc else arg_heads(pattern)
+        self.state = s
+        heads = None if may_compute(pattern, kb, s) else arg_heads(pattern)
         self.op: Optional[str] = None
         self.sym = False
         self.pattern: list[Optional[tuple]] = []
         if heads is not None and not kb.is_binder(heads[0]) and not kb.is_flat(heads[0]):
             self.op = heads[0]
             self.sym = kb.is_sym(heads[0])
-            self.pattern = [rigid_head(h, kb) for h in heads[1]]
+            # (with `calc on`, a place of the pattern with an operation of the calculator may compute, `may_compute`)
+            assert isinstance(pattern, list)        # (`arg_heads` of a term)
+            self.pattern = [None if may_compute(a, kb, s) else rigid_head(h, kb) for h, a in zip(heads[1], pattern[1:])]
         self.rigid: dict[tuple, Optional[tuple]] = {}
 
     def rejects(self, f: Formula) -> bool:
@@ -22380,11 +23184,9 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase, calc_state:
             only_ground = splitting and len(expr_walked) >= 4
             # a quick look at the tops of the arguments first, before `cannot_unify` (which would say the
             # same of the formulas it rejects; 58 % of the candidates in 28-self-adjoint.kurt, todo 50)
-            quick = HeadsFilter(expr_walked, kb)
-            for candidate in kb.theory_candidates(expr_walked):
-                if quick.rejects(candidate):
-                    continue
-                if not kb.calc and cannot_unify(candidate.simplified_expr, expr_walked, kb):
+            quick = HeadsFilter(expr_walked, kb, s)
+            for candidate in kb.theory_candidates(expr_walked, s):
+                if quick.rejects(candidate) or cannot_unify(candidate.simplified_expr, expr_walked, kb, s=s):
                     continue
                 if only_ground and contains_unbound_var(candidate.simplified_expr, State.empty(), kb):
                     continue
@@ -22541,6 +23343,8 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
     # however, we must not change bound variables, so we block the free variables of `expr` since they are universally quantified
     blocked_as_domain = frozenset(s.blocked_as_domain | expr_free_vars)
     s = State(s.subst, blocked_as_domain, s.blocked_as_range, s.eigen)   # (a new use: no `poly_sort` yet)
+    if kb.calc and cannot_conclude_stripped(expr, formula_expr, premise, conclusion, readings, s, kb):
+        return None, State.empty()      # (the same answer as below, without trying)
     if premise is not None and is_implication(expr):
         # an implication that is an instance of the whole formula is a restatement, before the
         # premise search below (which also ends with this match when it fails): a conclusion that
@@ -22571,9 +23375,9 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
         for part in conjuncts:
             if not (is_forall(part, kb) and isinstance(part, list) and isinstance(part[-1], Token) and part[-1].value == body.value):
                 continue
-            quick = HeadsFilter(part, kb)
-            for candidate in kb.theory_candidates(part):
-                if quick.rejects(candidate) or (not kb.calc and cannot_unify(candidate.simplified_expr, part, kb)):
+            quick = HeadsFilter(part, kb, s)
+            for candidate in kb.theory_candidates(part, s):
+                if quick.rejects(candidate) or cannot_unify(candidate.simplified_expr, part, kb, s=s):
                     continue
                 for s_fact in unify_exprs_with_patterns([(candidate.simplified_expr, part)], s, kb):
                     for s_m in unify_exprs_with_patterns([(expr, conclusion)], s_fact, kb):
@@ -22664,6 +23468,33 @@ def get_column(e: Expr) -> int:
             return get_column(children[0])
     return 0
 
+def computed_top(e: Expr, kb: KnowledgeBase, unknown_if_computing: bool) -> Optional[tuple]:
+    # what is at the top of `e`, which `calculate_normalized` keeps: a token stays itself, a term keeps
+    # its operator -- unless it is an operation of the calculator (`may_compute`), then `None` (with
+    # `unknown_if_computing`; `0 + x` is `x`)
+    if isinstance(e, Token):
+        return ('T', e.label, e.value)
+    if not (e and isinstance(e[0], Token)):
+        return None
+    if unknown_if_computing and may_compute(e, kb):
+        return None
+    return ('L', e[0].label, e[0].value)
+
+def computed_fact(f: 'Formula', kb: KnowledgeBase) -> Expr:
+    # `calculate_normalized(f.expr, kb)`, remembered: "calc-fact" (`derive_expr_as_given`) computes
+    # every formula of the theory for each goal, 65,000 times in natural.kurt. The answer depends on
+    # the formula and on the symbols of `kb` (`builtin`, `flat`, `sym`, `var`: the order of `sym`), so
+    # it is kept for one level `kb` until a symbol or a `builtin` changes (`symbol_version`)
+    memory = run_state.computed_facts
+    if memory is None or memory[0] is not kb or memory[1] != symbol_version[0] or memory[2] is not kb.all_builtins:
+        memory = run_state.computed_facts = (kb, symbol_version[0], kb.all_builtins, {})
+    known = memory[3].get(id(f))
+    if known is not None and known[0] is f and known[1] is f.expr:
+        return known[2]
+    computed = calculate_normalized(f.expr, kb)
+    memory[3][id(f)] = (f, f.expr, computed)
+    return computed
+
 def calculate_normalized(expr: Expr, kb: KbReader) -> Expr:
     # compute all literal arithmetic in `expr` and bring the result into normal form again
     # (flattened before and after: `1 + (1 + k)` must become `2 + k`)
@@ -22735,6 +23566,13 @@ def nary_case_elim(goal: Expr, kb: KnowledgeBase) -> Optional[Certificate]:
                                                   facts=[split, *chosen]), kb)
     return None
 
+def complex_comparable(a: Expr, b: Expr, kb: KbReader) -> bool:
+    # two sides that `numeric_comparison_holds` compares as complex numbers: both with a value, one not real.
+    # The negation asks this too, so that "computable" and "holds" are decided by the same evaluator
+    # (they were not: GitHub kurt-lang issue 1, `¬(0 ^ 0 = 0 ^ 0)` by calc, and from it false)
+    ga, gb = gaussian_value(a, kb), gaussian_value(b, kb)
+    return ga is not None and gb is not None and (ga[1] != 0 or gb[1] != 0)
+
 def numeric_comparison_holds(expr: Expr, kb: KbReader) -> bool:
     # e.g. `3 <= 4` holds, while `2 = 3` and `x < 4` do not -- for a relation bound to the calculator;
     # and `3 ∈ Nat` for a set bound to it (`CALCULATOR_SETS`)
@@ -22755,7 +23593,7 @@ def numeric_comparison_holds(expr: Expr, kb: KbReader) -> bool:
             elif any(r in CALCULATOR_RELATIONS for r in ops):
                 computable = ((number_value(inner[1], kb) is not None and number_value(inner[2], kb) is not None)
                               or (matrix_value(inner[1], kb) is not None and matrix_value(inner[2], kb) is not None)
-                              or ('eq' in ops and gaussian_value(inner[1], kb) is not None and gaussian_value(inner[2], kb) is not None))
+                              or ('eq' in ops and complex_comparable(inner[1], inner[2], kb)))
             else:
                 computable = False
             return computable and not numeric_comparison_holds(inner, kb)
@@ -22770,8 +23608,8 @@ def numeric_comparison_holds(expr: Expr, kb: KbReader) -> bool:
             if ma is not None and mb is not None:              # vectors and matrices: equal or not
                 ops = kb.get_builtins(op)
                 return ('eq' in ops and ma == mb) or ('ne' in ops and ma != mb)
-            ga, gb = gaussian_value(a, kb), gaussian_value(b, kb)
-            if ga is not None and gb is not None and (ga[1] != 0 or gb[1] != 0):    # complex numbers: equal or not
+            if complex_comparable(a, b, kb):                    # complex numbers: equal or not
+                ga, gb = gaussian_value(a, kb), gaussian_value(b, kb)
                 ops = kb.get_builtins(op)
                 return ('eq' in ops and ga == gb) or ('ne' in ops and ga != gb)
             va, vb = number_value(a, kb), number_value(b, kb)
@@ -23436,17 +24274,21 @@ def derive_expr(expr: Expr, filename: str, s: State, kb: KnowledgeBase) -> tuple
     # computed when it was read). The kernel computes both sides of what it compares, as before.
     if not kb.calc or run_state.calc_written_pass:
         return derive_expr_as_given(expr, filename, s, kb)
-    run_state.calc_written_pass = True          # (the first pass fails quickly, without an explanation)
-    run_state.calc_view = True
-    try:
-        return derive_expr_as_given(calculate_normalized(expr, kb), filename, s, kb)   # computed, as before
-    except ResourceError:
-        raise                           # (the budget of the line: no second pass)
-    except KurtException:
-        pass
-    finally:
-        run_state.calc_written_pass = False
-        run_state.calc_view = False
+    replayed = replay_as_written(expr, s, kb)
+    if replayed is not None:
+        return replayed
+    if not restates_a_fact(expr, kb):
+        run_state.calc_written_pass = True          # (the first pass fails quickly, without an explanation)
+        run_state.calc_view = True
+        try:
+            return derive_expr_as_given(calculate_normalized(expr, kb), filename, s, kb)   # computed, as before
+        except ResourceError:
+            raise                           # (the budget of the line: no second pass)
+        except KurtException:
+            pass
+        finally:
+            run_state.calc_written_pass = False
+            run_state.calc_view = False
     kb.calc = False
     run_state.calc_as_written = True
     try:
@@ -23454,6 +24296,37 @@ def derive_expr(expr: Expr, filename: str, s: State, kb: KnowledgeBase) -> tuple
     finally:
         kb.calc = True
         run_state.calc_as_written = False
+
+def restates_a_fact(expr: Expr, kb: KnowledgeBase) -> bool:
+    # with `calc on`: a line without variables that is a fact as written (a conjunct of an assumption, `11b`) is cited
+    # as such, `by 11b`, not computed, `by calc(11b)` (todo 94): the plain citation where both work
+    if free_bound_vars(expr, kb)[0] or (isinstance(expr, Token) and expr.value == TRUE_SYMBOL):
+        return False
+    return any(equal_expr(f.simplified_expr, expr, kb) for f in kb.all_theory())
+
+def replay_as_written(expr: Expr, s: State, kb: KnowledgeBase) -> Optional[tuple[list[Certificate], State]]:
+    # with `calc on`, a line whose stored certificates (`.kurtc`) were all found as written: the
+    # computed pass found nothing for it when they were made, so its certificate is replayed as the
+    # second pass would (the kernel checks it) -- without searching the first pass again, which fails
+    # (2.2 s of 15 s for `load natural`, 2026-12-11). Nothing replayed: both passes, as without it
+    key = run_state.current_line[0]
+    hints = run_state.replay_hints.get(key[0], {}).get(key[1]) if key is not None else None
+    if not hints or any(h.get('computed') for h in hints):
+        return None
+    if run_state.qed_preferred is not None or (kb.theory and isinstance(kb.theory[-1].expr, Token) and kb.theory[-1].expr.label == 'TODO'):
+        return None             # (the first pass would try these first, see `derive_expr_as_given`)
+    goal, _ = remove_outer_forall_quantifiers(expr, kb)
+    goal = rename_all_vars(goal, kb)
+    if isinstance(goal, Token) and goal.label == 'SYMBOL' and goal.value == TRUE_SYMBOL:
+        return None
+    kb.calc = False
+    run_state.calc_as_written = True
+    try:
+        cert, _ = replay_certificate(goal, frozenset(free_bound_vars(goal, kb)[0]), kb)
+    finally:
+        kb.calc = True
+        run_state.calc_as_written = False
+    return ([cert], s) if cert is not None else None
 
 def derive_expr_as_given(expr: Expr, filename: str, s: State, kb: KnowledgeBase) -> tuple[list[Certificate], State]:
     # the certificates of the steps (one, or one per conjunct), see `Certificate.short` for the reasons
@@ -23479,8 +24352,12 @@ def derive_expr_as_given(expr: Expr, filename: str, s: State, kb: KnowledgeBase)
         if numeric_comparison_holds(expr, kb) or numeric_comparison_holds(calculate_normalized(expr, kb), kb):
             return [record_certificate(Certificate('calc', expr, frozenset()), kb)], s     # (`1 + 1 = 2`: computed)
         calc_expr = calculate_normalized(expr, kb)
+        calc_top = computed_top(calc_expr, kb, False)
         for f in kb.all_theory():
-            if equal_expr(calculate_normalized(f.expr, kb), calc_expr, kb):
+            f_top = computed_top(f.expr, kb, True)
+            if f_top is not None and f_top != calc_top:
+                continue            # (computing keeps the top, unless it is an operation of the calculator)
+            if equal_expr(computed_fact(f, kb), calc_expr, kb):
                 return [record_certificate(Certificate('calc-fact', expr, frozenset(), f), kb)], s
 
     # computed once here since `expr` is fixed for the whole loop below -- `impl_elim` used to
@@ -23505,6 +24382,11 @@ def derive_expr_as_given(expr: Expr, filename: str, s: State, kb: KnowledgeBase)
     # the line has certificates, but none for this goal (e.g. for a conjunction proven clause by
     # clause), the search for it is only tried when nothing else works
     replayed, has_hints = replay_certificate(expr, expr_free_vars, kb)
+    if replayed is None and has_hints and stripped and stored_with_outer_forall(kb):
+        # ... or one for the line with its outer `∀`s, as the search finds it last (see `whole` below: `∀ x ∀ y (...)`
+        # by "and-elim" from a conjunction with it) -- else the whole search ran again before it (set.kurt 373-374)
+        whole = rename_all_vars(written, kb)
+        replayed, _ = replay_certificate(whole, frozenset(free_bound_vars(whole, kb)[0]), kb)
     if replayed is not None:
         return [replayed], s
     # (only a conjunction changes the order below, its clauses may have certificates: for any
@@ -24515,9 +25397,9 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
                 # another shape of the token was a constant before the line (`-_`, when `_-_` is used first): nothing new to say
                 return any(other != symbol and other not in run_state.implicit_constants and line_kb.is_const(other)
                            for other in line_kb.operator_shapes(op_token_of(symbol)))
-            shown_constants = [run_state.written_names.get(symbol, out_symbol(symbol, line_kb)) for symbol in run_state.implicit_constants
+            shown_constants = [declared_name(symbol, line_kb, run_state.written_names.get(symbol)) for symbol in run_state.implicit_constants
                                if not known_by_name(symbol)]
-            for shown in dict.fromkeys(shown_constants):       # (`-` once, for `_-_` and `-_`)
+            for shown in dict.fromkeys(shown_constants):       # (by its shape, as `const` prints it, todo 113: `_-_` and `-_` each)
                 log(line_kb, f'const {shown}', Reason('', 'added constant', 'declaration'), line_kb.level)
             for symbol, positions, how in sorted_now:
                 # `real x ; sort inferred`, `real + 1 2 ; sort by default`: what the line gave a sort (todo 34)
@@ -25029,8 +25911,9 @@ def foundation_report(fname: str, entries: list[dict]) -> str:
     return '\n'.join(lines)
 
 def error_event(e: KurtException) -> dict:
-    # an error as an event (`--json`, the editors)
-    event = {'line': error_line_of(e), 'id': None, 'kind': 'error', 'level': 0,
+    # an error as an event (`--json`, the editors); a line stopped by its budget or by a cancel is no
+    # verdict, an event of its own kind (`undecided`, todo 70 c): neither proved nor refuted
+    event = {'line': error_line_of(e), 'id': None, 'kind': 'undecided' if isinstance(e, ResourceError) else 'error', 'level': 0,
              'text': e.msg.strip(), 'reason': '', 'error_kind': e.kind}
     if e.details is not None:
         event['failure'] = e.details
@@ -25144,7 +26027,7 @@ def bundle_variables_are_new(bundle: ExportBundle) -> bool:
     # variables (`$$07`, `%%03`) must not be names this run has given out already -- then this run's
     # counters continue after them (found 2026-10-15: the cache made a clean file fail)
     def numbers(prefix: str) -> list[int]:
-        return [int(v[2:]) for v in {*bundle.origin_names, *bundle.variable_sorts, *bundle.dependent_vars,
+        return [int(v[2:]) for v in {*bundle.origin_names, *bundle.variable_sorts, *bundle.dependent_vars, *bundle.statement_scopes,
                                      *(t.value for f in bundle.theory for t in get_token_set(f.simplified_expr) if isinstance(t.value, str))}
                 if v.startswith(prefix) and v[2:].isdigit()]
     vars_, bools = numbers('$$'), numbers('%%')
@@ -25289,8 +26172,13 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
             raise KurtException(f'EvalError: `{sym}` is declared in `{os.path.basename(there)}` and in `{os.path.basename(origin)}` -- a symbol is declared by one file only, so these two can\'t be loaded together (see doc/kurt-ref.md `load`)')
     # a symbol of the file that is an `alias` here: `alias Nat ∅`, then `load natural` made every
     # fact about `Nat` one about `∅` (accepted, also with --strict, until 2026-10-14; the soundness hunt)
+    # (a fixed token of a shape of the file is no symbol of its own: the `|` of set.kurt's `{_|_}`, after
+    # divisibility.kurt's `alias | divides`, todo 104)
+    def shape_part(sym: str) -> bool:
+        return (any(sym in parts for parts, *_ in bundle.mixfix.values())
+                and not any(sym in table for table in (bundle.infix, bundle.prefix, bundle.postfix, bundle.nud, bundle.arity)))
     aliased = sorted(sym for sym in bundle.symbols if any(sym in node.alias for node in loader.levels())
-                     and sym not in bundle.alias)
+                     and sym not in bundle.alias and not shape_part(sym))
     if aliased:
         sym = aliased[0]
         target = next(node.alias[sym] for node in loader.levels() if sym in node.alias)
@@ -25299,8 +26187,10 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
     # and the mirror image: an `alias` of the file whose name is a symbol of its own here (`const foo`
     # and facts about it, then a `load` of a file with `alias foo bar`: the facts would be about `bar`;
     # found 2026-10-15) -- the same alias on both sides (a theory loaded twice) is fine
+    # (a fixed token of a shape is no symbol of its own: `load set, divisibility`, whose `alias | divides`
+    # names the `|` of `{_|_}`, todo 104)
     retargeted = sorted(name for name, target in bundle.alias.items()
-                        if loader.is_known(name) and loader.get_alias(name) != target)
+                        if loader.is_known(name) and loader.get_alias(name) != target and not loader.is_shape_part(name))
     if retargeted:
         name = retargeted[0]
         raise KurtException(f'EvalError: `{name}` is a symbol of its own here, but an alias of `{bundle.alias[name]}` in `{os.path.basename(fname)}` -- '
@@ -25333,6 +26223,7 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
     scratch = KnowledgeBase(parent=loader, mode=('sandbox', []), tmp=True)
     scratch.infix, scratch.prefix, scratch.postfix, scratch.mixfix = dict(bundle.infix), dict(bundle.prefix), dict(bundle.postfix), dict(bundle.mixfix)
     scratch.lbp = dict(bundle.lbp)
+    scratch.brackets = dict(bundle.brackets)        # (`{_|_}` is read with its brackets, todo 104)
     symbols_changed()
     scratch.check_shape_forest(f' (`load {os.path.basename(fname)}`)')
 
@@ -26027,8 +26918,9 @@ class LanguageServer:
                 at = re.search(r'line (\d+):', error['message'])
                 message = f'in {os.path.basename(error["file"])}' + (f', line {at.group(1)}' if at else '') + f': {message}'
             end = lsp_python_to_utf16(lines[line], len(lines[line])) if line < len(lines) else 0
+            # (a line stopped by its budget is no verdict, todo 70 c: a warning, not an error)
             diagnostic = {'range': {'start': {'line': line, 'character': 0}, 'end': {'line': line, 'character': end}},
-                          'severity': 1, 'source': 'kurt', 'message': message}
+                          'severity': 2 if error['kind'] == 'ResourceError' else 1, 'source': 'kurt', 'message': message}
             if error['failure'] is not None:
                 diagnostic['data'] = {'failure': error['failure']}
             diagnostics.append(diagnostic)
@@ -27704,7 +28596,7 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
         source = []
     with session._active():
         for ev in result.events:
-            if ev.get('kind') in ('error',) or not ev.get('text') or ev['text'].startswith(('Proof checked', 'Proof not', 'Proof almost')):
+            if ev.get('kind') in ('error', 'undecided') or not ev.get('text') or ev['text'].startswith(('Proof checked', 'Proof not', 'Proof almost')):
                 continue                                        # (the status is above the lines)
             if '\n' in ev['text']:
                 continue                                        # (the listing of `theory`, `infix`, `cert`, ...: not a line of the proof)
@@ -27984,6 +28876,7 @@ class LeanTranslator:
         self.laws: dict[str, str] = {}              # Lean name -> declaration: what `flat`/`sym` assert (associativity, commutativity)
         self.binders: dict[str, tuple[str, str]] = {}   # a binder's shape -> its Lean name and type (a higher-order constant)
         self.defined: set[str] = set()              # the Lean names of `def`s (a `def`, not an `axiom`)
+        self.sub_terms: dict[str, dict[str, Expr]] = {}   # `sub $p T %F` of a rule: `T` for `%F` and `$p` (see `value`)
         self.mixed: set[str] = set()                # symbols used as a function and as an object (`f a`, `f : A → B`): `Obj`, applied with `k_apply`
         self.missing: list[str] = []                # what wasn't translated
         self.members: dict[str, str] = {}           # a set constant -> the declarations that say what membership in it means (`lean Nat member ...`)
@@ -28292,6 +29185,8 @@ class LeanTranslator:
             raise LeanUnsupported(f'`{name}` with {nargs} arguments')
         key = name if arity == self.declared_arity(name, kb) else f'{name}/{arity}'
         lean = lean_ident(name) if key == name else f'{lean_ident(name)}_{arity}'
+        if key != name and lean_ident(name) in self.defined and len(self.signatures.get(lean_ident(name), ((),))[0]) == arity:
+            return lean_ident(name)          # (a `def` of a symbol without a declared arity, `def replacement(%F) ⇔ ...`: it, todo 125)
         if key == name and shape_kind_token(name)[0] not in ('', 'infix') and kb.is_shape(name) \
                 and len(kb.operator_shapes(op_token_of(name))) > 1:
             lean = f'{lean_ident(name)}_{arity}'     # (`-_` besides `_-_`: `k_u2d_1` besides `k_u2d`)
@@ -28479,6 +29374,9 @@ class LeanTranslator:
                     return LEAN_NATIVE_CONST[v], 'Prop'
                 if v == '_':
                     return '_', None
+                if v in schema and schema[v] and not all(p in bound for p in schema[v]):
+                    # a predicate passed as such, `replacement(%F)` (todo 125): the function itself
+                    return lean_ident(v), ' → '.join([types.get(p) or self.var_type(p, kb) for p in schema[v]] + ['Prop'])
                 if v in schema:
                     params = schema[v]
                     text = f"({lean_ident(v)} {' '.join(lean_ident(p) for p in params)})" if params else lean_ident(v)
@@ -28549,6 +29447,9 @@ class LeanTranslator:
                     return self.set_builder(e, x, t, condition, body, kb, schema, bound, types)
                 lam = lambda b: f'(fun ({lean_ident(x)} : {t}) => {sub_term(b, (x,))[0]})'
                 result = 'Prop' if 0 in kb.bool_sig(op) else (self.position_type(op, 0, kb) or 'Obj')
+                description = kb.has_role(op, 'description')
+                if description:
+                    result = t           # (`the x P(x)`: of the type of its variable, todo 95 -- `Classical.epsilon` there)
                 if (template := self.binder_template(op, condition is not None, body[:-1])) is not None:
                     # a theory's `lean` for the binder (`lean lim (limUnder (nhdsWithin $1 {$1}ᶜ) $2)`):
                     # the condition and the body as functions, the arguments between, the parts of a
@@ -28563,7 +29464,8 @@ class LeanTranslator:
                                  for (t, have), want in zip(texts, wants)]
                     places = ([lam(condition)] if condition is not None else []) + \
                              [t for t, _ in texts] + [lam(body[-1])]
-                    return self.apply_template(op, template, places, kb), result
+                    text = self.apply_template(op, template, places, kb)
+                    return (f'({text} : {result})' if description else text), result
                 middle_parts = [sub_term(m) for m in body[:-1]]
                 middle = [p[0] for p in middle_parts]
                 middle_types = ['Prop' if bool_expr(m, kb) else (p[1] if self.is_number_type(p[1]) else 'Obj') for m, p in zip(body[:-1], middle_parts)]
@@ -28696,6 +29598,31 @@ class LeanTranslator:
 
     # the schema variables of a formula, as Lean binders --------------------------------------------
 
+    def def_predicate_params(self, h: str, i: int, kb: KnowledgeBase) -> list[str]:
+        # the variable that the body of the `def` of `h` substitutes into its `i`-th parameter, a statement variable
+        # (`def replacement(%F) ⇔ ... sub $p (x, y) %F ...`: `$p`) -- [] if it takes a plain statement there
+        cache = self.__dict__.setdefault('_def_predicate_params', {})
+        if (h, i) not in cache:
+            found: list[str] = []
+            g = next((g for g in kb.all_theory() if g.keyword == 'def' and g.def_symbol == h), None)
+            e = g.simplified_expr if g is not None else None
+            lhs = e[1] if isinstance(e, list) and len(e) == 3 else None
+            param_token = lhs[i] if isinstance(lhs, list) and len(lhs) > i and isinstance(lhs[0], Token) and lhs[0].value == h else None
+            if isinstance(e, list) and isinstance(param_token, Token):
+                param = param_token.value
+                def collect(t) -> None:
+                    match t:
+                        case [Token(label='SYMBOL', value=op), Token(label='SYMBOL', value=x), _, Token(label='SYMBOL', value=q)] \
+                                if op == SUB_SYMBOL and q == param and isinstance(x, str):
+                            if x not in found:
+                                found.append(x)
+                        case [*children]:
+                            for c in children:
+                                collect(c)
+                collect(e[2])
+            cache[(h, i)] = found if len(found) == 1 else []
+        return cache[(h, i)]
+
     def schema_of(self, e, kb: KnowledgeBase) -> tuple[list[str], dict[str, list[str]]]:
         # the free variables of `e` in the order of their first occurrence, and those that may
         # depend on bound variables: their parameters -- for a `%A`, the bound variables in whose
@@ -28704,8 +29631,18 @@ class LeanTranslator:
         order: list[str] = []
         scopes: dict[str, list[tuple[str, ...]]] = {}
         self.function_arity: dict[str, int] = getattr(self, 'function_arity', {})
+        passed: dict[str, list[str]] = {}       # a statement variable passed to a `def` that takes a predicate: its parameters
         def walk(t, bound: tuple[str, ...]) -> None:
             match t:
+                case [Token(label='SYMBOL', value=v), *args] if args and isinstance(v, str) and kb.is_var(v) and v not in bound and self.zfset \
+                        and k_is_object_application(v, kb):
+                    # with the sets of Mathlib, a variable applied as an object (`$m x` in finite.kurt's `injective($m, $A)`:
+                    # no function symbol) is an `Obj`, applied with set.kurt's `k_apply`, also where it is never written alone:
+                    # else `$m : Obj → Obj` there, and the mapping `bijection` passes to it is ill-typed (todo 124)
+                    self.mixed.add(v)
+                    walk(t[0], bound)
+                    for a in args:
+                        walk(a, bound)
                 case [Token(label='SYMBOL', value=v), *args] if args and isinstance(v, str) and kb.is_var(v) and v not in bound and v not in self.mixed:
                     self.function_arity[v] = len(args)      # e.g. `$a ∘ $b` with the variable `∘`
                     walk(t[0], bound)
@@ -28718,8 +29655,23 @@ class LeanTranslator:
                 case Token():
                     pass
                 case [Token(label='SYMBOL', value=op), Token(label='SYMBOL', value=x), a, A] if op == SUB_SYMBOL and isinstance(x, str):
+                    if isinstance(A, Token) and isinstance(A.value, str) and isinstance(a, list):
+                        self.sub_terms.setdefault(A.value, {})[x] = a     # (`sub $p (x, y) %F`: see `value`)
                     walk(a, bound)
                     walk(A, bound + (x,))
+                case [Token(label='SYMBOL', value=h), *args] if args and isinstance(h, str) and not kb.is_var(h) \
+                        and any(self.def_predicate_params(h, i, kb) for i in range(1, len(args) + 1)):
+                    # a statement variable passed to a `def` whose body substitutes into that parameter, `replacement(%F)`
+                    # (`sub $p (x, y) %F`): a predicate of the variable it substitutes (todo 125)
+                    walk(t[0], bound)
+                    for i, a in enumerate(args, start=1):
+                        if isinstance(a, Token) and isinstance(a.value, str) and kb.is_var(a.value) and self.is_bool(a.value) \
+                                and self.def_predicate_params(h, i, kb):
+                            if a.value not in order:
+                                order.append(a.value)
+                            passed.setdefault(a.value, self.def_predicate_params(h, i, kb))
+                        else:
+                            walk(a, bound)
                 case [Token(label='SYMBOL', value=op), cond, *body] if isinstance(op, str) and kb.is_binder(op) and body:
                     x, condition = self.binder(cond, kb)
                     if condition is not None:
@@ -28739,7 +29691,9 @@ class LeanTranslator:
         for v in order:
             if v in self.function_arity:
                 continue                     # an operator variable: a function already
-            if self.is_bool(v):
+            if self.is_bool(v) and v in passed:
+                schema[v] = passed[v]       # (the predicate a `def` takes, see above)
+            elif self.is_bool(v):
                 common = [x for x in scopes[v][0] if all(x in s for s in scopes[v])]
                 if common:
                     schema[v] = list(dict.fromkeys(common))
@@ -28759,7 +29713,9 @@ class LeanTranslator:
                 stmt, order, schema, types = self.statement_with_types(e, kb)
                 if any(LEAN_GENERIC in t for t in types.values()):
                     self.infos[id(e)] = (order, schema, types, True)
-                    return '∀ {α : Type u}, ' + stmt, order, schema
+                    # (a description, `Classical.epsilon` at `α`, needs a value of `α`: every sort is inhabited, todo 95)
+                    inhabited = ' [Nonempty α]' if 'Classical.epsilon' in stmt else ''
+                    return '∀ {α : Type u}' + inhabited + ', ' + stmt, order, schema
             except LeanGeneric:
                 pass
             finally:
@@ -28838,6 +29794,13 @@ class LeanTranslator:
             given = (values or {}).get(p)
             if isinstance(given, Token) and given.label == 'SYMBOL' and isinstance(given.value, str) and given.value != p and kb.is_var(given.value):
                 value = replace_token_value(value, given.value, Token('SYMBOL', p))
+        for p in params:
+            # a value that speaks of the rule's term `T` of `sub $p T %F` instead of `$p` (`snd $p = g(fst (x2, y2))`
+            # for `sub $p (x2, y2) %F`, x2 and y2 the rule's bound variables): the same predicate with `$p` for `T`
+            # (todo 125) -- Lean has no x2, y2 there
+            term = self.sub_terms.get(v, {}).get(p)
+            if term is not None:
+                value = replace_subterm(value, term, Token('SYMBOL', p), kb)
         value = self.holes(value, kb, set(params) | set(scope))
         want = types.get(v) or self.var_type(v, kb)
         if params:
@@ -29359,12 +30322,14 @@ class LeanWriter:
         saved = set(self.scope)
         self.scope |= set(goal_vars)
         try:
-            return self.block_lines(cert, block, block_id, intros, indent, self.goal_after(f.simplified_expr, goal_vars, parent))
+            return self.block_lines(cert, block, block_id, intros, indent, self.goal_after(f.simplified_expr, goal_vars, parent),
+                                    f.simplified_expr)
         finally:
             self.scope = saved
 
-    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str, result: Optional[Expr] = None) -> list[str]:
-        # (`result`: the block's formula as Lean has it after `intro intros`, if known)
+    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str, result: Optional[Expr] = None,
+                    stored: Optional[Expr] = None) -> list[str]:
+        # (`result`: the block's formula as Lean has it after `intro intros`, if known; `stored`: as Kurt stores it)
         lines = [f"{indent}intro {' '.join(intros)}"] if intros else []
         hyps = [g for g in self.formulas[block_id] if g.id not in self.justification and g.keyword != 'def']   # (a `def` of the block: see `body`)
         given, goal = None, None                 # (the assumption and the last goal, as Lean has them)
@@ -29383,7 +30348,7 @@ class LeanWriter:
                 # `let x, y`: `intro x y`; a condition (`let x ∈ A`: `∀ x, x ∈ A → ...`) is an
                 # assumption, one of the block's facts, in the order of the `let`
                 conditions = list(hyps)          # (`eval_let` adds each condition as a `use`, labelled `let`)
-                for condition, v in zip(block.mode_args, block.let_names):
+                for condition, v in self.let_order(cert, block, stored):
                     if is_bool_var_token(condition, block.parent):
                         continue             # (a statement variable stays free in the result, without `∀`: introduced above already)
                     if lean_ident(v) not in intros:
@@ -29403,6 +30368,34 @@ class LeanWriter:
         last = cert.rule
         lines.append(f'{indent}{self.exact_or(self.require(last, block), last.simplified_expr if last.direction_of is None else None, goal, block)}')
         return lines
+
+    def let_order(self, cert, block, stored: Optional[Expr]) -> list[tuple[Expr, str]]:
+        # the conditions and names of a `let` in the order in which Lean's statement of the block's result has its
+        # variables: Kurt stores `∀ n ∀ f (P(f, n))` with the variables in the order of their first occurrence,
+        # `P($$1, $$2)`, so `let n, f` must be introduced as `intro f n` (in the written order the names were
+        # swapped). Without conditions only (a condition is introduced after its variable); else the written order
+        pairs = list(zip(block.mode_args, block.let_names))
+        if stored is None or any(isinstance(c, list) for c, _ in pairs):
+            return pairs
+        names, body = set(block.let_names), cert.goal
+        while is_forall(body, block.parent) and len(body) == 3 and isinstance(body[1], Token) and body[1].value in names:
+            body = body[2]
+        found: dict[str, str] = {}          # a variable of the result -> the name of the `let` at its place
+        def walk(r: Expr, g: Expr) -> bool:
+            if isinstance(r, Token) or isinstance(g, Token):
+                if isinstance(r, Token) and isinstance(g, Token) and isinstance(r.value, str) and isinstance(g.value, str) \
+                        and g.value in names and r.value != g.value:
+                    if found.setdefault(r.value, g.value) != g.value:
+                        return False
+                return True
+            return len(r) == len(g) and all(walk(x, y) for x, y in zip(r, g))
+        if not walk(stored, body):
+            return pairs
+        order = [found[v] for v in self.t.schema_of(stored, block.parent)[0] if v in found]
+        if sorted(order) != sorted(block.let_names):
+            return pairs
+        position = {name: k for k, name in enumerate(order)}
+        return sorted(pairs, key=lambda p: position[p[1]])
 
     def restate(self, f, kb, indent: str, introduced: str | None = None, given: Optional[Expr] = None) -> list[str]:
         # an assumption (introduced by `intro`, or by `obtain` as `introduced`), stated again as Kurt
@@ -29556,11 +30549,14 @@ class LeanWriter:
         lean = lean_ident(f.def_symbol)
         # the types of the parameters by their sorts (`def even $m`: a number), of the result the
         # right side's (`def $a ∩ $b = {...}`: a set)
-        order, _ = self.t.schema_of(e, kb)
+        order, schema = self.t.schema_of(e, kb)
         types = self.t.formula_types(e, kb, order)
-        param_types = [self.t.var_type(p, kb, types) for p in param_names]
+        # (a statement parameter that the body substitutes into, `sub $p (x, y) %F`: a predicate, todo 125)
+        param_types = [' → '.join([types.get(q) or self.t.var_type(q, kb) for q in schema[p]] + ['Prop'])
+                       if schema.get(p) and self.t.is_bool(p) else self.t.var_type(p, kb, types) for p in param_names]
         binders = ' '.join(f'({lean_ident(p)} : {t})' for p, t in zip(param_names, param_types))
-        value, result = self.t.term(rhs, kb, bound=tuple(param_names), types=types)
+        value, result = self.t.term(rhs, kb, schema=schema,
+                                    bound=tuple(param_names), types={**types, **{p: t for p, t in zip(param_names, param_types) if '→' in t}})
         result = 'Prop' if is_prop else (result if result is not None and (result == 'Obj' or self.t.is_number_type(result)) else 'Obj')
         self.t.defined.add(lean)
         self.t.signatures[lean] = (param_types, result)
@@ -29748,6 +30744,10 @@ class LeanWriter:
         footer = []
         if self.t.missing:
             footer = ['', '/- not translated:'] + [f'   - {m}' for m in self.t.missing] + ['-/']
+        if self.t.carrier is None and any('Classical.epsilon' in line for line in [*symbols, *self.decls, *out]):
+            # (a choice of Lean's, logic.kurt's `the`, needs an element: Kurt's sorts are inhabited, doc/kurt-spec.md §2.2)
+            header += ['axiom Obj_nonempty : Nonempty Obj   -- every sort of Kurt is inhabited (doc/kurt-spec.md §2.2)',
+                       'instance : Nonempty Obj := Obj_nonempty', '']
         return '\n'.join(header + symbols + [''] + inductives + self.decls + [''] + out + ['end Kurt'] + footer) + '\n'
 
     def inductives(self) -> list[str]:

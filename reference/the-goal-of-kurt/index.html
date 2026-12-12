@@ -27,7 +27,7 @@
     
     
       
-        <title>0. The goal of Kurt - Kurt 0.14.0 Reference</title>
+        <title>0. The goal of Kurt - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -833,7 +833,8 @@ cannot be quantified over (no "for every group"; one writes a rule per theory); 
 <em>Alternative:</em> quantifying over operations (second-order logic), or a theory parametrized by its operations
 and instantiated per structure (Isabelle's locales, Lean's structures and type classes).</p>
 <p><strong>Statements are not terms (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>).</strong> Statement places are declared (<code>prop</code>); a statement is not an
-object; binders range over terms; there is no choice or description operator. <em>Use:</em> the logic stays
+object; binders range over terms; there is no choice operator (ε), and the one description operator, logic.kurt's
+<code>the x P(x)</code>, says something only where exactly one x has P(x) (<a href="../building-the-grammar/#sec-4-4">§4.4</a>). <em>Use:</em> the logic stays
 first-order. <em>Pro:</em> every step is a fact about objects, and the soundness argument stays short. <em>Con:</em>
 no <code>Prop</code>-valued functions, no <code>if P then a else b</code>, no <code>ε</code>; some proofs of the lecture need a theory
 (the characteristic function by cases). <em>Alternative:</em> the higher-order encodings (<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/logic-encodings"><code>proofs/logic-encodings/</code></a>).</p>

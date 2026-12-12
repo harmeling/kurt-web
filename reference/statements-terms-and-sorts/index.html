@@ -27,7 +27,7 @@
     
     
       
-        <title>5. Statements, terms and sorts - Kurt 0.14.0 Reference</title>
+        <title>5. Statements, terms and sorts - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -976,7 +976,18 @@ short for result position 0, so <code>nat a</code> means <code>nat a 0</code> --
 <code>arity f 1</code> (or <code>prefix</code>, <code>infix</code>, <code>postfix</code>) is an error, and after <code>arity f 1</code> the sort of <code>f</code>'s
 values is written with its place, <code>set f 0</code> (<code>set f</code> alone is an error). A function symbol whose
 values are sets is <code>arity f 1</code> followed by <code>set f 0</code>; <code>f</code> itself is not an object then (<code>f = g</code> is a
-type error), unlike a mapping of set.kurt, <code>set f</code> with <code>f : A → B</code>. Unmentioned positions remain
+type error), unlike a mapping of set.kurt, <code>set f</code> with <code>f : A → B</code>. The value <code>f(a)</code> of such an object has
+no sort, whatever the sort of <code>f</code> and wherever it stands (todo 103): it is fixed by <code>f</code> and <code>a</code>, so neither
+<code>set f</code> nor a sorted place may claim one for it, and no sort is inferred for <code>f</code> from the place of its
+values. <code>f(1) + 1</code> is a type error that says so; a number equal to <code>f(1)</code> comes from number.kurt's
+"real-number" (<code>$x ∈ Real ⇒ ∃ $k ($k = $x)</code>, <code>$k</code> a number): <code>f(1) ∈ Real</code> by "apply-in", then
+<code>pick y with y = f(1)</code> for a <code>real y</code> (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/value-of-a-mapping-has-no-sort.kurt">proofs/debug/value-of-a-mapping-has-no-sort.kurt</a>). Where the
+values of <code>f</code> all have one sort, say so before anything is said about <code>f</code>: <code>set f(_)</code> (after <code>const f</code> or
+<code>var f</code>), and <code>f(S) ⊂ f(T)</code> is a statement (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/knaster-tarski.kurt">proofs/classics/knaster-tarski.kurt</a>). It is a claim about <code>f</code>, like
+its sort (that such an object exists is assumed, so <code>--strict</code> refuses the declaration, as <code>flat</code>; in the
+ZF model of the Lean export every object is a set): a fact about a variable <code>h</code> with <code>set h(_)</code> is used only
+for an <code>h</code> whose values are sets too, and a bound variable has no such sort (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/sort-of-the-values-of-a-mapping.kurt">proofs/soundness/sort-of-the-values-of-a-mapping.kurt</a>). A symbol defined
+by a <code>def</code> (<code>def coset($a) = {...}</code>) has the sort of its definition without it. Unmentioned positions remain
 unconstrained. Different sorts may describe different positions of one operator, but one position
 cannot have two sorts. A sorted variable remains constrained when Kurt instantiates it as part of
 a rule, including after the rule crosses a <code>load</code>; proof search and the certificate kernel both
@@ -1056,6 +1067,14 @@ group.kurt, field.kurt and vectorspace.kurt have none (their symbols are over al
 symbol that has no other sort is a number. "No other sort" includes what the line itself says: in
 <code>use A = {n ∈ Nat | n &gt; 2}</code> the other side of <code>=</code> is a set, so a new <code>A</code> is a set there, not a
 number (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/default-yields-to-equality.kurt"><code>proofs/soundness/default-yields-to-equality.kurt</code></a>).</p>
+<p>Without a <code>default</code>, the variable place of a binder of the file gets the sort of its variable at the
+binder's first use, from the variable's places in the binder -- or, where the body is a schema, from
+what the <code>sub</code>s of the line put in for it: after <code>binder lam</code>, <code>use ap (lam $x M) N = sub $x N M</code>
+with <code>N</code> a <code>tm</code> says <code>tm lam 0 1 ; sort inferred</code>, so the rule is about <code>lam</code> over the <code>tm</code>s, like
+the <code>lam x (ap x x)</code> it is used for (its <code>x</code> is a <code>tm</code> by its places). Without that place the
+rule's <code>$x</code> has no sort, its binder is over all objects, and a binder over all objects is not one over
+<code>tm</code> (<a href="#sec-5-2">§5.2</a>; only a <code>$$x</code> stands for a binder of a smaller sort).
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/logic-encodings/hol-lambda-schema.kurt"><code>proofs/logic-encodings/hol-lambda-schema.kurt</code></a>.</p>
 <p>Variables (<code>$x</code>, a <code>var</code>, a bound variable) get their sorts per formula, from all their places in
 it -- the same formula always reads the same; a constant of a block keeps the sort it got there
 when the block closes: <code>let x</code>, then <code>x + 1 &gt; x</code>, gives <code>∀ x (...)</code> over the numbers, also if the
@@ -1167,32 +1186,63 @@ check (<code>bare_operator_as_value</code>, <code>operator_parameters</code>) ag
 <h2 id="sec-5-4">5.4 Operator variables: <code>var ⋆</code> with <code>notation _⋆_ 70 70</code><a class="headerlink" href="#sec-5-4" title="Permanent link">&para;</a></h2>
 <p>An operator is not an object (<a href="#sec-5-3">§5.3</a>), so a definition or theorem that holds for <em>every</em> operation --
 a group, a field, "associative", "reflexive" -- can't take the operation as an argument. Kurt
-uses an <strong>operator variable</strong> instead: a symbol that stands for an operator, declared in two lines,</p>
-<div class="highlight"><pre><span></span><code><span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>      <span class="c1">; its shape: an infix operator, as `+` is (a relation: `prop R 0`, then `var R`)</span>
-<span class="kd">var</span> <span class="o">⋆</span>              <span class="c1">; ... and a variable: it may stand for any operator of that shape</span>
+uses an <strong>operator variable</strong> instead: a symbol that stands for an operator. It is declared in two
+lines, its shape and <code>var</code>, both before its first use:</p>
+<div class="highlight"><pre><span></span><code><span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>      <span class="c1">; its shape: an infix operator of two arguments, as `+` is</span>
+<span class="kd">var</span> <span class="o">⋆</span>                   <span class="c1">; ... and a variable: it stands for any operator of that shape</span>
+
+<span class="k">notation</span> ι_             <span class="c1">; a function symbol of one argument (§4.3; `arity ι 1` for short)</span>
+<span class="kd">var</span> ι                   <span class="c1">; ... as a variable: it stands for any operator of one argument</span>
+
+<span class="k">notation</span> _R_ <span class="m">20</span> <span class="m">20</span>      <span class="c1">; a relation: an infix operator ...</span>
+<span class="kd">prop</span> _R_ <span class="m">0</span>              <span class="c1">; ... whose value is a statement (place 0, §5.1)</span>
+<span class="kd">var</span> R
 </code></pre></div>
-<p>(<code>group.kurt</code> writes <code>notation _star_ 70 70</code>, <code>alias ⋆ star</code>, <code>var star</code> for its operation, and <code>arity iota 1</code>,
-<code>alias ι iota</code>, <code>var iota</code> for the inverse; the word is the standard name, the symbol its alias.) Its rules:</p>
+<p>Any shape can be a variable: an infix, prefix, postfix or mixfix operator (<code>notation</code>) or a function
+symbol (<code>notation f_</code>, or <code>arity</code>). Without a <code>prop</code>, its arguments and its value are terms. A relation written as a
+function, <code>prop R 0</code>, <code>var R</code>, is applied as <code>R(x, y)</code>. A <code>var</code> of a symbol that is already a constant
+or already used in a formula is an error (<code>symbol `c` is already used as a constant</code>, <code>symbol `_⋆_`
+has been already used in a formula</code>). <code>group.kurt</code> writes <code>notation _star_ 70 70</code>, <code>alias ⋆ star</code>,
+<code>var star</code> for its operation, and <code>notation iota_</code>, <code>alias ι iota</code>, <code>var iota</code> for the inverse: the word
+is the standard name, the symbol its alias, declared before the <code>var</code>: an alias of a symbol that is
+already a variable is an error that says to write the alias first (<code>write the `alias ⋆ star` before the
+`var`</code>). Its rules:</p>
 <ol>
 <li><strong>In a rule, an operator variable matches an operator by itself.</strong> <code>$a ⋆ $b</code> matches <code>x + y</code>
-   and <code>x mix y</code> and <code>a ⋆ b</code>, through the unifier (<code>⋆ := +</code>), not as a hole at a term (<a href="../building-the-theory/#sec-8-1">§8.1</a>).
-   The properties of the operator it stands for (<code>flat</code>, <code>sym</code>) apply as usual.</li>
+   and <code>x mix y</code> and <code>a ⋆ b</code>, through the unifier (<code>⋆ := +</code>), not as a hole at a term (<a href="../building-the-theory/#sec-8-1">§8.1</a>);
+   <code>ι $a</code> matches <code>- x</code> and <code>inv x</code>. The properties of the operator it stands for (<code>flat</code>, <code>sym</code>)
+   apply as usual.</li>
 <li><strong>An operator parameter is a place where a defined predicate takes an operator.</strong> In the
    definition it is written with its holes (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>def selfinverse($A, _⋆_, $e) ⇔ ...</code>, and so at
    a use, <code>selfinverse(R, _mix_, e)</code>, <code>group(R, _+_, 0, -_)</code> (<code>(mix)</code>, <code>(+)</code> is an error). This is the only place where a bare operator is allowed.</li>
 <li><strong>A definition with an operator parameter is a schema.</strong> <code>use selfinverse(R, _mix_, e)</code> unfolds
    into the first-order formula <code>e ∈ R ∧ ∀ a ∈ R (a mix a = e)</code> about the actual <code>mix</code>: no
    operator is ever a value, so the soundness argument stays first-order.</li>
-<li><strong>Everything else with an operator is refused.</strong> An infix operator without brackets at an
-   argument is a parse error (<code>token `+` cannot start an expression</code>); a prefix function with an
-   arity (<code>inv</code>) is a symbol with a meaning of its own, so it is accepted bare at an operator
-   parameter, <code>group(R, _+_, 0, inv)</code> (or <code>inv_</code> with one argument; with more arguments, <code>g_</code> is an error that says
-to pass it by its name, <code>g</code>). <code>_mix_ = _mix_</code> is a type error (an operator is no
-   object), and so is quantifying over it (<code>∀ ⋆ (x ⋆ x = x)</code>).</li>
-<li><strong>The <code>var</code> stays in its file.</strong> Only the <code>notation _⋆_</code> is exported by <code>load</code>, not the <code>var</code>: a
-   file that loads <code>group.kurt</code> can use <code>⋆</code> as an operation of its own (tutorial 24).</li>
-<li><strong>It replaces namespaces</strong> (<a href="../known-gaps/#sec-11-2">§11.2</a>): "which <code>+</code>" is something you pass in, not something you look up.</li>
+<li><strong>The operator passed must fit the parameter.</strong> The declarations of the operator variable fix the
+   signature of the parameter: its number of arguments and its statement places
+   (<code>prop</code>). The operator passed must have the same number of arguments and the same statement places,
+   whatever its shape: prefix, postfix, infix, mixfix or a function symbol. So <code>ι</code> takes <code>-_</code>, <code>_!</code> and <code>inv_</code>
+   (<code>group(R, _+_, 0, inv_)</code>; an instance is a tree, nothing in it is parsed again, and each node prints
+   in the shape of its own symbol; the bare name <code>inv</code> is an error that says to write <code>inv_</code>). Where a side has no declared shape, that is not compared, nor the statement places
+   of an operator passed that is new (unused, no <code>prop</code>: its first use decides them, <a href="#sec-5-1">§5.1</a>). A mismatch is a type error at the argument
+   (with group.kurt and number.kurt, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/errors/operator-argument-fits-parameter.kurt"><code>proofs/errors/operator-argument-fits-parameter.kurt</code></a>):</li>
 </ol>
+<div class="highlight"><pre><span></span><code>   <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> _and_<span class="p">)</span>     <span class="c1">; TypeError: `_and_` takes statements, but the parameter `_⋆_` of `closed` takes terms</span>
+   <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> _<span class="o">&lt;</span>_<span class="p">)</span>       <span class="c1">; TypeError: `_&lt;_` is a relation (its value is a statement), but the parameter</span>
+                            <span class="c1">; `_⋆_` of `closed` is an operation (its value is a term)</span>
+   <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> <span class="o">-</span>_<span class="p">)</span>        <span class="c1">; TypeError: `-_` is a prefix operator of one argument, but the parameter</span>
+                            <span class="c1">; `_⋆_` of `closed` is an infix operator of two arguments</span>
+</code></pre></div>
+<p>The binding powers are not compared, nor the sorts: the definition is parsed once, with the
+   powers of the parameter, and its instance is a tree in which nothing is parsed again (<code>a ⋆ (b ⋆ c)</code>
+   with <code>⋆ := +</code> is <code>a + (b + c)</code>, whatever the powers of <code>+</code>). A line written by hand, such as the
+   unfolding in the example below, is read with the powers of the actual operator.
+5. <strong>Everything else with an operator is refused.</strong> An infix operator without brackets at an
+   argument is a parse error (<code>token `+` cannot start an expression</code>). <code>_mix_ = _mix_</code> is a type
+   error (an operator is no object), and so is quantifying over it (<code>∀ ⋆ (x ⋆ x = x)</code>).
+6. <strong>The <code>var</code> stays in its file.</strong> Only the <code>notation _⋆_</code> is exported by <code>load</code>, not the <code>var</code>: a
+   file that loads <code>group.kurt</code> can use <code>⋆</code> as an operation of its own (tutorial 24).
+7. <strong>It replaces namespaces</strong> (<a href="../known-gaps/#sec-11-2">§11.2</a>): "which <code>+</code>" is something you pass in, not something you look up.</p>
 <p>Example (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/operator-variable.kurt"><code>proofs/debug/operator-variable.kurt</code></a>):</p>
 <div class="highlight"><pre><span></span><code><span class="k">load</span> propositional<span class="p">,</span> equality<span class="p">,</span> logic<span class="p">,</span> set
 <span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>
@@ -1208,8 +1258,9 @@ e <span class="o">∈</span> R <span class="o">∧</span> <span class="o">∀</s
 <span class="o">∀</span> a <span class="o">∈</span> R <span class="p">(</span>a mix a <span class="o">=</span> e<span class="p">)</span>
 x mix x <span class="o">=</span> e
 </code></pre></div>
-<p>A <strong>relation</strong> is a parameter in the same way: <code>prop R 0</code>, <code>var R</code>, then <code>R(x, y)</code> (or <code>x R y</code>
-with <code>notation _R_ 20 20</code>), e.g. <code>def reflexive(_R_, $A) ⇔ ∀ x ∈ $A (x R x)</code> and <code>reflexive(_&lt;=_, A)</code>.</p>
+<p>A <strong>relation</strong> is a parameter in the same way: with <code>notation _R_ 20 20</code>, <code>prop _R_ 0</code>, <code>var R</code>,
+e.g. <code>def reflexive(_R_, $A) ⇔ ∀ $x ∈ $A ($x R $x)</code> and <code>reflexive(_&lt;=_, A)</code>; <code>reflexive(_+_, A)</code> is a
+type error (<code>_+_</code> is an operation).</p>
 
 
 

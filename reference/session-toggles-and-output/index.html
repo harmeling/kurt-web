@@ -27,7 +27,7 @@
     
     
       
-        <title>10. Session toggles and output - Kurt 0.14.0 Reference</title>
+        <title>10. Session toggles and output - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -741,8 +741,13 @@ theories assign:</p>
 </tr>
 <tr>
 <td><code>setbrackets</code>, <code>setbuilder</code>, <code>emptyset</code></td>
-<td>set.kurt: <code>builtin { } setbrackets, _\|_ setbuilder</code>, <code>builtin emptyset emptyset</code> (<code>∅</code>)</td>
+<td>set.kurt: <code>builtin { } setbrackets, {_\|_} setbuilder</code>, <code>builtin emptyset emptyset</code> (<code>∅</code>)</td>
 <td>sets by their elements and by a property: see below</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>logic.kurt: <code>builtin the description</code></td>
+<td><code>the x P(x)</code> has the sort of its variable <code>x</code> (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), in the type check and the kernel; it needs a binder with two arguments and <code>prop the 2</code></td>
 </tr>
 </tbody>
 </table>
@@ -754,8 +759,7 @@ with <code>--strict</code>). So a file's own <code>iff</code> or <code>or</code>
 relation.</p>
 <p><strong>Sets</strong> (set.kurt): with the roles of sets, braces make three
 kinds of terms -- <code>{a, b, c}</code> by its elements (<code>({} a b c)</code>), <code>{x ∈ A | P}</code>
-by a property (the set-builder, the <code>|</code> term itself; <code>|</code> outside braces is an
-error), and <code>{}</code>, which is <code>∅</code>. So a rule about <code>{$y}</code>, like set.kurt's
+by a property (the set-builder, a term of the shape <code>{_|_}</code>), and <code>{}</code>, which is <code>∅</code>. So a rule about <code>{$y}</code>, like set.kurt's
 "singleton" (<code>$x ∈ {$y} ≡ $x = $y</code>), never reads a set-builder or a list as
 its one element (before, it proved <code>false</code>, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/sets-by-their-elements.kurt"><code>proofs/soundness/sets-by-their-elements.kurt</code></a>),
 and <code>{(a, b)}</code> is the set with one element, the pair. For each set by its
@@ -777,9 +781,14 @@ suggest a pattern, which Kurt can't know, so it refuses them: write a
 set-builder, <code>{p ∈ Nat | prime p}</code>.</p>
 <p><strong>The set-builder is one construct with three parts:</strong> the variable <code>x</code>, the set <code>A</code> it ranges
 over, and the statement <code>F</code> -- "the set of the <code>x</code> in <code>A</code> with <code>F</code>". Kurt writes it with two pieces
-of syntax, the braces and the binder <code>|</code> (it has no operators of three pieces), and reads it as one
-term: the braces are dropped (<code>set_terms</code>), and the <code>|</code> node remains with two arguments, the binding
-condition <code>x ∈ A</code> (the variable and its set together, as in <code>∀ x ∈ A F</code>) and the body <code>F</code>. So the
+of syntax, one shape, <code>{_|_}</code> (a mixfix binder with two holes), and reads it as one
+term with two arguments, the binding
+condition <code>x ∈ A</code> (the variable and its set together, as in <code>∀ x ∈ A F</code>) and the body <code>F</code>. The
+shape is read with the braces <code>{_}</code> and <code>{}</code>: after <code>{</code>, a <code>}</code> ends <code>{}</code>, anything else starts a
+hole, which <code>}</code> ends (<code>{a, b}</code>) or <code>|</code> (the set-builder). The next fixed token of a shape ends a hole
+at its own depth only: inside round brackets, or in the last hole, <code>|</code> is whatever else it is, the
+divisibility of divisibility.kurt (<code>alias | divides</code>): <code>{n ∈ Nat | n | 12}</code> is the set of the
+divisors of 12, and divisibility in the first hole needs brackets, <code>{(a | b), c}</code>. So the
 variable is bound like by any binder (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), the body is a statement (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>), and <code>x</code> ranges over
 the elements of <code>A</code>. Without a set, <code>{x | F}</code> can be written, but set.kurt has no rule for it: unrestricted comprehension
 would allow Russell's paradox (set.kurt's "separation" only carves a part out of a given set;
@@ -836,7 +845,8 @@ facts written with <code>calc on</code> -- or, if not, as written (so <code>(1 +
 <code>7 = 1 + 6</code> follows <code>∃ k (7 = 1 + k)</code>). No symbolic simplification. A comparison of
 numbers (e.g. <code>3 &lt;= 4</code>, <code>2 + 2 &lt; 5</code>) is proven directly "by calc", and a claim
 follows "by calc" from a fact that computes to the same thing (e.g. <code>x = -25</code>
-from <code>x = (-5) * 5</code>). (Before 0.9 each line was computed when it was read.) Results of
+from <code>x = (-5) * 5</code>); a line that is a fact as written is cited as that fact, <code>by 11b</code>, not
+<code>by calc(11b)</code>. (Before 0.9 each line was computed when it was read.) Results of
 substitutions (<code>sub</code>, as in <code>induction</code> or <code>equal-elim</code>) are computed too:
 substituting <code>k + 1</code> into <code>$x + 1</code> gives <code>k + 2</code>, not <code>k + 1 + 1</code>. While
 matching a rule, a part of it is computed as soon as its variables have

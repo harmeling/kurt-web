@@ -27,7 +27,7 @@
     
     
       
-        <title>8. Building the theory: hard-coded core vs. loaded theories - Kurt 0.14.0 Reference</title>
+        <title>8. Building the theory: hard-coded core vs. loaded theories - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -982,8 +982,8 @@ different shapes: lambda.kurt's <code>M : A</code> (<code>_:_</code>) and set.ku
 of <code>_:_</code>; if <code>→</code> follows, the term is <code>f : A → B</code>, else <code>M : A</code>. Shapes that
 can't be read in one way are refused when they meet: a different power before
 the same first token, a shape that ends where another one goes on with an
-argument (<code>_!</code> and <code>_!_</code>), a fixed token inside one shape that is an operator
-of its own in another.</p>
+argument (<code>_!</code> and <code>_!_</code>). (A fixed token inside one shape may be an operator of its own
+in another: it ends a hole of its shape at its own depth only.)</p>
 <div class="highlight"><pre><span></span><code>EvalError: `+` is declared in `number.kurt` and in `field.kurt` -- a symbol
 is declared by one file only, so these two can't be loaded together (see doc/kurt-ref.md `load`)
 </code></pre></div>
@@ -1038,12 +1038,12 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>logic.kurt</code></td>
-<td>aliases <code>∀</code>/<code>∃</code>; forall-elim, exists-intro, the rules for quantifiers with a condition (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), and rewriting under a quantifier ("forall-iff", "exists-iff": from <code>∀ x (A ⇔ B)</code>, <code>(∀ x A) ⇔ (∀ x B)</code>); the quantifiers <code>forall</code>/<code>exists</code> themselves, with their roles (<a href="#sec-8-1">§8.1</a>); unique existence <code>∃! x P(x)</code> (<code>existsunique</code>, below)</td>
+<td>aliases <code>∀</code>/<code>∃</code>; forall-elim, exists-intro, the rules for quantifiers with a condition (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), and rewriting under a quantifier ("forall-iff", "exists-iff": from <code>∀ x (A ⇔ B)</code>, <code>(∀ x A) ⇔ (∀ x B)</code>); the quantifiers <code>forall</code>/<code>exists</code> themselves, with their roles (<a href="#sec-8-1">§8.1</a>); unique existence <code>∃! x P(x)</code> (<code>existsunique</code>, below); the description <code>the x P(x)</code> (<a href="../building-the-grammar/#sec-4-4">§4.4</a>)</td>
 <td><code>propositional</code>, <code>equality</code></td>
 </tr>
 <tr>
 <td><code>set.kurt</code></td>
-<td>the sorts of the objects (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>): <code>sort set real</code> (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: <a href="../building-the-grammar/#sec-4-7">§4.7</a>): <code>in</code>/<code>∈</code>, <code>⊂</code> (<code>A ⊃ B</code> read as <code>B ⊂ A</code>, <code>x ∉ A</code> as <code>¬(x ∈ A)</code>: <code>inline</code>), <code>∪</code>, <code>∩</code>, the difference <code>A ∖ B</code> ("in-setminus"), separation <code>{ x ∈ A \| ... }</code> (no rule for an unrestricted <code>{ x \| ... }</code>, which would allow Russell's paradox; "separation-in": an element of a part of <code>A</code> is in <code>A</code>), sets by their elements <code>{a, b}</code> ("singleton", and generated rules, <a href="../session-toggles-and-output/">§10</a>), <code>∅</code> (also <code>{}</code>), <code>Pow</code>, ordered pairs and tuples (<code>(a, b)</code>, "pair-eq", <code>fst</code>, <code>snd</code>), Cartesian products <code>A × B</code>, mappings as sets of pairs (<code>f : A → B</code>, read as <code>f ∈ map A B</code>: <code>f ⊂ A × B</code> with one pair <code>(a, f a)</code> for each <code>a ∈ A</code>; <code>:</code> and <code>→</code> only in this shape, <a href="../building-the-grammar/#sec-4-3">§4.3</a>), "apply", "apply-in", "function-extensionality", the composition <code>g ∘ f</code> of any two sets of pairs (<code>compose</code>, "in-compose", "compose-pairs": axioms, theorems in Lean; "compose-mapping", "compose-apply")</td>
+<td>the sorts of the objects (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>): <code>sort set real</code> (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: <a href="../building-the-grammar/#sec-4-7">§4.7</a>): <code>in</code>/<code>∈</code>, <code>⊂</code> (<code>A ⊃ B</code> read as <code>B ⊂ A</code>, <code>x ∉ A</code> as <code>¬(x ∈ A)</code>: <code>inline</code>), <code>∪</code>, <code>∩</code>, the difference <code>A ∖ B</code> ("in-setminus"), separation <code>{ x ∈ A \| ... }</code> (no rule for an unrestricted <code>{ x \| ... }</code>, which would allow Russell's paradox; "separation-in": an element of a part of <code>A</code> is in <code>A</code>), sets by their elements <code>{a, b}</code> ("singleton", and generated rules, <a href="../session-toggles-and-output/">§10</a>), <code>∅</code> (also <code>{}</code>), <code>Pow</code>, ordered pairs and tuples (<code>(a, b)</code>, "pair-eq", <code>fst</code>, <code>snd</code>; a triple is a pair, <code>(a, b, c) = (a, (b, c))</code>, "triple"), Cartesian products <code>A × B</code> (right associative: <code>A × B × C</code> is <code>A × (B × C)</code>, so <code>(a, b, c) ∈ A × B × C</code> by "triple" and "product" twice, and a mapping on <code>A × B × C</code> takes <code>f(a, b, c)</code>), mappings as sets of pairs (<code>f : A → B</code>, read as <code>f ∈ map A B</code>: <code>f ⊂ A × B</code> with one pair <code>(a, f a)</code> for each <code>a ∈ A</code>; <code>:</code> and <code>→</code> only in this shape, <a href="../building-the-grammar/#sec-4-3">§4.3</a>), "apply", "apply-in", "function-extensionality", the composition <code>g ∘ f</code> of any two sets of pairs (<code>compose</code>, "in-compose", "compose-pairs": axioms, theorems in Lean; "compose-mapping", "compose-apply"), and two axioms defined but not assumed, <code>AC</code> and the schema <code>replacement(%F)</code> (<code>use AC</code>, <code>use replacement(%F)</code>, <a href="../the-theory/">§6</a>)</td>
 <td><code>propositional</code>, <code>equality</code>, <code>logic</code></td>
 </tr>
 <tr>
@@ -1058,7 +1058,7 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>divisibility.kurt</code></td>
-<td><code>even</code> and <code>odd</code> (every natural number is one of them, none both), the divisibility <code>a divides b</code>, <code>coprime</code>; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering)</td>
+<td><code>even</code> and <code>odd</code> (every natural number is one of them, none both), the divisibility <code>a divides b</code> (also <code>a | b</code>), <code>coprime</code>; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering)</td>
 <td><code>natural</code></td>
 </tr>
 <tr>
@@ -1078,7 +1078,7 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>finite.kurt</code></td>
-<td>finite sets: <code>injective</code>, <code>surjective</code>, <code>bijection(f, A, B)</code> (set.kurt's mappings), their composition set.kurt's <code>g ∘ f</code>, the numbers below n <code>below(n)</code> = {0, ..., n - 1}, <code>hassize(A, n)</code> (A has n elements: a bijection from <code>below(n)</code> onto A) and <code>finite(A)</code>; theorems: ∅ has 0 elements, <code>{a}</code> 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. No <code>card</code> (a <code>def</code> needs a term, and Kurt has no description operator); one axiom, "nat-number" (an element of <code>Nat</code> is a number)</td>
+<td>finite sets: <code>injective</code>, <code>surjective</code>, <code>bijection(f, A, B)</code> (set.kurt's mappings), their composition set.kurt's <code>g ∘ f</code>, the numbers below n <code>below(n)</code> = {0, ..., n - 1}, <code>hassize(A, n)</code> (A has n elements: a bijection from <code>below(n)</code> onto A), <code>finite(A)</code> and <code>size(A)</code> (the n with <code>hassize(A, n)</code>, logic.kurt's <code>the</code>; "size-of"); theorems: ∅ has 0 elements, <code>{a}</code> 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. One axiom, "nat-number" (an element of <code>Nat</code> is a number)</td>
 <td><code>set</code>, <code>natural</code>, <code>interval</code></td>
 </tr>
 <tr>

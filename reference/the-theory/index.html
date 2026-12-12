@@ -27,7 +27,7 @@
     
     
       
-        <title>6. The theory: making and using claims - Kurt 0.14.0 Reference</title>
+        <title>6. The theory: making and using claims - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -1033,6 +1033,14 @@ says so, and <code>--strict</code> rejects <code>use AC</code> like every other 
 adds a name, not a fact about sets. Write the bound variables of such a statement with names the
 theory gives no sort (<code>$h</code>, not <code>set.kurt</code>'s <code>$f</code>, which <code>set $f</code> makes a set): a binder ranges over
 the sort of its variable (<a href="../statements-terms-and-sorts/">§5</a>), and a file that restates the axiom would otherwise get a different one.</p>
+<p>A schema is defined the same way, with a statement parameter: set.kurt's replacement (todo 116),</p>
+<div class="highlight"><pre><span></span><code><span class="kd">prop</span> replacement <span class="m">0</span> <span class="m">1</span>
+<span class="k">def</span> replacement<span class="p">(</span><span class="nv">%F</span><span class="p">)</span>  <span class="o">⇔</span>  <span class="o">∀</span> A <span class="p">((</span><span class="o">∀</span> x <span class="o">∈</span> A <span class="o">∃!</span> y <span class="p">(</span>sub <span class="nv">$p</span> <span class="p">(</span>x<span class="p">,</span> y<span class="p">)</span> <span class="nv">%F</span><span class="p">))</span>  <span class="o">⇒</span>  <span class="o">∃</span> B <span class="o">∀</span> y <span class="p">(</span>y <span class="o">∈</span> B <span class="o">⇔</span> <span class="o">∃</span> x <span class="o">∈</span> A <span class="p">(</span>sub <span class="nv">$p</span> <span class="p">(</span>x<span class="p">,</span> y<span class="p">)</span> <span class="nv">%F</span><span class="p">)))</span>   <span class="s">"replacement"</span>
+</code></pre></div>
+<p>and a file opts in with <code>use replacement(%F)</code>: with <code>%F</code> free, that one <code>use</code> stands for every
+formula, the schema. Its foundation and <code>--strict</code> treat it as <code>use AC</code>. <code>F</code> speaks of the pair
+<code>(x, y)</code> (an instance reads <code>snd (x, y) = g(fst (x, y))</code>, "fst" and "snd" make it <code>y = g(x)</code>); a
+formula of two variables needs nested <code>sub</code> (todo 122). <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/set-theory/replacement-image.kurt">proofs/set-theory/replacement-image.kurt</a>.</p>
 <p><code>use</code> adds <code>EXPR</code> to the theory as an <strong>axiom</strong> — accepted without proof.
 It is only allowed at the top level of a file, or inside a <code>sandbox</code> or
 <code>expect</code> (whose content is discarded anyway) — not inside a <code>proof</code>,

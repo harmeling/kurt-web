@@ -27,7 +27,7 @@
     
     
       
-        <title>3. Terms, symbols, and their roles - Kurt 0.14.0 Reference</title>
+        <title>3. Terms, symbols, and their roles - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -813,9 +813,11 @@ to be a statement (<a href="../statements-terms-and-sorts/">§5</a>).</p>
 <h2 id="sec-3-1">3.1 Function application is just an infix operator<a class="headerlink" href="#sec-3-1" title="Permanent link">&para;</a></h2>
 <p>Space is a built-in infix operator (declared in the hard-coded
 <code>minimal.kurt</code>, see <a href="../building-the-theory/#sec-8-1">§8.1</a>), so <code>f x</code> means "<code>f</code> applied to <code>x</code>". A symbol
-without an <code>arity</code> is curried: <code>f x y</code> is <code>f x</code>, applied to <code>y</code>, and <code>(f x) y</code>
-is the same term -- both are stored as one call, <code>(f x y)</code> (so <code>f x</code> is no
-subterm of it that a rule could rewrite). With a declared <code>arity</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>f</code>
+without an <code>arity</code> is curried: <code>f x y</code> is one call, <code>(f x y)</code> (so <code>f x</code> is no
+subterm of it that a rule could rewrite). <code>(f x) y</code> is another term, <code>f x</code> applied to
+<code>y</code>, and so is <code>f(x)(y)</code>: glued brackets are read left to right, <code>F(h)(a)</code> is <code>(F(h))(a)</code>, a
+functional applied to a function, then to a point (a glued bracket after a space still binds first:
+<code>inv det(A)</code> is <code>inv (det(A))</code>). So a rule about <code>$g($x)</code> takes <code>f(x)</code> for <code>$g</code> in <code>f(x)(y)</code>. With a declared <code>arity</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>f</code>
 takes exactly that many arguments, and further ones apply to the result: with
 <code>arity f 2</code>, <code>f x y z</code> is <code>(f x y) z</code>, and <code>(f x) y</code> is an error, <code>f x</code> lacks an
 argument -- a forgotten argument or a misplaced bracket is caught. <code>f(x, y)</code> is
@@ -831,8 +833,8 @@ difference: a bracket written directly after a symbol, without a space, makes
 one term that binds more tightly still. So <code>inv det(A)</code> is <code>inv (det A)</code> (while
 <code>inv det (A)</code> is <code>inv det A</code>, <code>inv</code> with the two arguments <code>det</code> and <code>A</code>), and in the
 condition of a binder,
-<code>∀ $x ∈ Perp(M) Q($x)</code> reads <code>Perp(M)</code> as one term. A trap: <code>f(a)(b)</code> is <code>f (a b)</code>, not <code>(f a) b</code>; for a mapping that
-returns a mapping write <code>(F f) a</code> (or <code>(F(f)) a</code>). <code>f(a, b)</code> is <code>f</code> applied to the pair <code>(a, b)</code> (a mapping on <code>A × B</code>),
+<code>∀ $x ∈ Perp(M) Q($x)</code> reads <code>Perp(M)</code> as one term. Glued brackets one after the other are read left to
+right: <code>f(a)(b)</code> is <code>(f(a))(b)</code>, as for a mapping that returns a mapping (<a href="#sec-3-1">§3.1</a>). <code>f(a, b)</code> is <code>f</code> applied to the pair <code>(a, b)</code> (a mapping on <code>A × B</code>),
 while <code>f a b</code> is a symbol with two arguments (<code>arity f 2</code>).</p>
 <h2 id="sec-3-2">3.2 Constants vs. variables<a class="headerlink" href="#sec-3-2" title="Permanent link">&para;</a></h2>
 <p>Every symbol in a formula is exactly one of (before its first use, a symbol with only a shape
@@ -968,7 +970,7 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
 </tr>
 <tr>
 <td><code>var x</code></td>
-<td>a variable (also an operator: <code>notation _⋆_ 50 50</code> and then <code>var ⋆</code>)</td>
+<td>a variable (also an operator: <code>notation _⋆_ 50 50</code> and then <code>var ⋆</code>, or <code>var _⋆_</code> by its shape, which a token of two shapes needs; a function symbol: <code>arity ι 1</code>, <code>var ι</code>; <a href="../statements-terms-and-sorts/#sec-5-4">§5.4</a>)</td>
 </tr>
 <tr>
 <td><code>const x</code></td>

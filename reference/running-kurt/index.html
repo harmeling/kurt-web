@@ -27,7 +27,7 @@
     
     
       
-        <title>1. Running Kurt - Kurt 0.14.0 Reference</title>
+        <title>1. Running Kurt - Kurt 0.14.1 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.14.0 Reference
+            Kurt 0.14.1 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.1 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.14.0 Reference
+    Kurt 0.14.1 Reference
   </label>
   
     <div class="md-nav__source">
@@ -776,7 +776,10 @@ also in the files a proof loads.</p>
 <p>From Python: <code>kurt.RunConfig(time_limit=10)</code> (seconds; the default is the command line's 60 s, <code>time_limit=None</code> for no budget), <code>kurt.RunConfig(step_limit=5000)</code> (steps
 of the search: a goal against one fact, or a premise against the facts -- about 1000 to 4000 a
 second, the same on every machine), or both; <code>CheckResult.exhausted</code> says that a line's budget was
-used up (its <code>errors</code> entry has the kind <code>ResourceError</code>), and so does the JSON of <code>--json</code>.
+used up (its <code>errors</code> entry has the kind <code>ResourceError</code>), and so does the JSON of <code>--json</code>. A line
+without a verdict is a result of its own: in the events of <code>--json</code> it is an <code>undecided</code> event, not
+an <code>error</code>; the editors show it as a warning, not an error; and the grader's outcome is <code>NOT DECIDED</code>
+(exit code 2) when nothing else is wrong.
 <code>kurt.RunConfig(cancel=f)</code> asks <code>f()</code> at every step and every line, and stops the check with a
 <code>ResourceError</code> at the current line when it returns true (<code>CheckResult.cancelled</code>; the lines after
 it are not checked, also with <code>all_errors</code>) -- e.g. <code>cancel=event.is_set</code> for a <code>threading.Event</code>
@@ -824,10 +827,10 @@ failed, <a href="../the-theory/#sec-6-1">§6.1</a>), <code>errors</code> (each w
 and <code>cancelled</code> (a budget was used up, the check was cancelled; see above), <code>todos</code>,
 <code>loaded</code> (the files it loaded, also through other files), <code>foundations</code> and <code>profile</code> (see <code>--foundation</code> and <code>--profile</code>), the text <code>output</code>, and <code>events</code>, each printed line as a record -- the
 source <code>line</code>, its <code>id</code> (<code>5</code>, <code>5a</code>, <code>11-13</code>), its <code>kind</code> (<code>step</code>, <code>claim</code>, <code>open</code>, <code>close</code>,
-<code>assumed</code>, <code>load</code>, <code>declaration</code>, <code>expect</code>, <code>error</code>, <code>text</code>, <code>other</code>), <code>level</code>, <code>text</code>, its <code>reason</code> as printed, the
+<code>assumed</code>, <code>load</code>, <code>declaration</code>, <code>expect</code>, <code>error</code>, <code>undecided</code> (a <code>ResourceError</code>: no verdict), <code>text</code>, <code>other</code>), <code>level</code>, <code>text</code>, its <code>reason</code> as printed, the
 <code>rule</code> and the lines it <code>uses</code>, its <code>label</code>, the user's <code>comment</code>, and where they apply its
 <code>steps</code> and <code>schema</code>, <code>cites</code> (everything a step by an instance of a rule cites) and <code>chain</code> (for a line
-that continues a chain: the line of its left side); an <code>error</code> event has its <code>error_kind</code> and <code>failure</code>:</p>
+that continues a chain: the line of its left side); an <code>error</code> (or <code>undecided</code>) event has its <code>error_kind</code> and <code>failure</code>:</p>
 <div class="highlight"><pre><span></span><code>{"line": 5, "id": "5", "kind": "step", "level": 0, "text": "B", "reason": "5 by rule(4)",
  "comment": "modus ponens", "rule": "rule", "uses": ["4"]}
 </code></pre></div>
@@ -964,7 +967,7 @@ before a completion or hint do not shift it.</p>
 <p>The initialization options are <code>theoryPaths</code> (additional trusted theory
 directories), <code>strict</code>, <code>allErrors</code> (all errors of a file, the default; <code>false</code>:
 only the first, as <code>kurt</code> without <code>-a</code>), <code>budget</code> (seconds of search per line, 30 by
-default; 0 for none; a line that takes longer gets a <code>ResourceError</code> diagnostic, see
+default; 0 for none; a line that takes longer gets a <code>ResourceError</code> diagnostic, a warning (no verdict), see
 "Budgets" above), <code>checkOnChange</code> (also accepted as
 <code>checkOnType</code>; off by default), <code>checkOnChangeDelay</code> in seconds (0.3 by default), and <code>heat</code> (the
 notifications <code>kurt/progress</code> and <code>kurt/profile</code>, above). A check of a text that is edited while it
