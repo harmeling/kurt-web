@@ -27,7 +27,7 @@
     
     
       
-        <title>6. The theory: making and using claims - Kurt 0.13.1 Reference</title>
+        <title>6. The theory: making and using claims - Kurt 0.14.0 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -911,17 +911,21 @@ size of the theory their premises are searched in: a theory with many rules for 
 conclusion (or rules whose conclusion is a mere schema, like "equal-elim") makes every line
 that reaches them slower. The lessons and most proofs of this repository check in a second or
 two, the larger theories (natural.kurt, field.kurt) in several seconds; <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/bench.py"><code>scripts/bench.py</code></a>
-measures a set of representative files (before and after a change to the search;
-dev/dev-notes.md, "speed", has the history). A <code>.kurtc</code> file (<a href="../running-kurt/">§1</a>) makes a file that is checked
+measures a set of representative files (before and after a change to the search). A <code>.kurtc</code> file (<a href="../running-kurt/">§1</a>) makes a file that is checked
 again much faster, since each step first tries its stored certificate.</p>
 <p>One exception, for rewriting: a rewriting step (a chain <code>X = A</code> / <code>= B</code>, or a
 claim that changes one place of a recent fact) may use a rule with
 conditions, e.g. <code>$a ∈ K ⇒ 1 · $a = $a</code>, if the conditions are facts. Kurt
-then derives the instance (<code>1 · b = b</code>, with the fact <code>b ∈ K</code>) as a step of
-its own, shown as line <code>17a</code> before line 17, and rewrites with it. Both steps
-have their certificates, which the kernel checks.</p>
+then derives the instance (<code>1 · b = b</code>, with the fact <code>b ∈ K</code> of line 12) as
+a step of its own (<code>17a</code>, not printed) and rewrites with it; the reason names
+the rule with the lines of its conditions, <code>by equal-elim(K7(12), 16)</code>. Both
+steps have their certificates, which the kernel checks (<code>cert 17</code> and the
+editors' hover show both). With <code>calc on</code>, an equation without conditions is
+used the same way where the line has the instance computed: <code>A(0, A(0, 1))</code> to
+<code>A(0, 2)</code> with <code>A(0, $n) = $n + 1</code> "A-zero" (the instance <code>A(0, 1) = 2</code>), <code>by
+equal-elim(A-zero, 16)</code>; a condition the calculator gives (<code>1 &gt; 0</code>) isn't named.</p>
 <p>The first line of a chain, <code>L = R</code>, is rewritten like the later ones, as if
-<code>L = L</code> (equal-intro) were the line before it: <code>a ∘ e = a ∘ (inv(a) ∘ a)</code>
+<code>L = L</code> (equal-intro) were the line before it: <code>a ⋆ e = a ⋆ (inv(a) ⋆ a)</code>
 follows by "left-inverse" inside the term. And a line that changes up to four
 places at once, <code>x + y = 0 + 0</code> from <code>x = 0</code> and <code>y = 0</code>, is checked place by
 place: Kurt adds the lines in between as steps of their own (<code>17a</code>, <code>17b</code>,
@@ -952,6 +956,15 @@ comment of its own, the comment stays on the line, and the reason goes on the ne
 <div class="highlight"><pre><span></span><code>   <span class="m">4</span>  B                                         <span class="c1">; modus ponens</span>
                                                 <span class="c1">; by 2(3)</span>
 </code></pre></div>
+<p>(A comment that ends with the line's reason, as <code>kurt --annotate</code> writes it, <a href="../running-kurt/">§1</a>, shows the reason
+once.) With <code>kurt --all-lines</code>, an empty line and a line with only a comment are printed too, as
+written, with their numbers, so that the output reads like the file (by default they are not):</p>
+<div class="highlight"><pre><span></span><code>   <span class="m">1</span>  <span class="c1">; modus ponens</span>
+   <span class="m">2</span>
+   <span class="m">3</span>  <span class="k">use</span> A implies B                           <span class="c1">; without proof</span>
+</code></pre></div>
+<p>A file that is loaded prints nothing, and the events of <code>--json</code> and the editors are only the
+lines that are checked.</p>
 <p>Labelling (<a href="#sec-6-2">§6.2</a>) isn't specific to <code>use</code>/<code>def</code> — it's the same mechanism
 for <em>every</em> statement, keyworded or not, since they're all parsed through
 the same <code>check_expr_label</code>. A bare claim can be labelled, and marked
@@ -998,7 +1011,28 @@ as explicit defining axioms:</p>
 has conditions. <code>use</code> is the honest spelling: Kurt accepts the formula without proving existence,
 uniqueness, termination, consistency, or conservativity. Such defining axioms can add genuine
 mathematical strength and can make a theory inconsistent if they are wrong. Their necessary domain
-conditions therefore belong in the formula.</p>
+conditions therefore belong in the formula. Kurt checks steps, not axioms: <code>use 2 = 3</code> is accepted
+also with <code>calc on</code>, the calculator then gives <code>¬(2 = 3)</code>, and <code>false</code> follows by "bottom-intro":</p>
+<div class="highlight"><pre><span></span><code><span class="k">load</span> number
+<span class="kd">calc</span> on
+<span class="k">use</span> <span class="m">2</span> <span class="o">=</span> <span class="m">3</span>            <span class="c1">; without proof</span>
+<span class="o">¬</span><span class="p">(</span><span class="m">2</span> <span class="o">=</span> <span class="m">3</span><span class="p">)</span>             <span class="c1">; by calc</span>
+<span class="kc">false</span>                <span class="c1">; by bottom-intro(4, 3)</span>
+</code></pre></div>
+<p><code>load propositional</code> and <code>use false</code> is as short. <code>kurt --foundation</code> names the <code>use</code> that a result rests
+on, and <code>--strict</code> rejects every <code>use</code> outside the theories.</p>
+<p><strong>An axiom to opt into.</strong> A theory can name an axiom without assuming it: a <code>def</code> of a statement
+without parameters names it, and a file that wants it says <code>use</code> with that name. <code>set.kurt</code> does
+this for the axiom of choice:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span> AC  <span class="o">⇔</span>  <span class="o">∀</span> <span class="nv">$F</span> <span class="p">((</span><span class="o">∀</span> <span class="nv">$A</span> <span class="o">∈</span> <span class="nv">$F</span> <span class="o">∃</span> <span class="nv">$x</span> <span class="p">(</span><span class="nv">$x</span> <span class="o">∈</span> <span class="nv">$A</span><span class="p">))</span>  <span class="o">⇒</span>  <span class="o">∃</span> <span class="nv">$B</span> <span class="o">∃</span> <span class="nv">$h</span> <span class="p">(</span><span class="nv">$h</span> <span class="o">:</span> <span class="nv">$F</span> <span class="o">→</span> <span class="nv">$B</span> <span class="o">∧</span> <span class="o">∀</span> <span class="nv">$A</span> <span class="o">∈</span> <span class="nv">$F</span> <span class="p">(</span><span class="nv">$h</span><span class="p">(</span><span class="nv">$A</span><span class="p">)</span> <span class="o">∈</span> <span class="nv">$A</span><span class="p">)))</span>   <span class="s">"axiom-of-choice"</span>
+</code></pre></div>
+<p>A file that loads <code>set</code> gets the name <code>AC</code>, not the axiom. <code>use AC</code> assumes it, and a line that
+needs it unfolds the definition (<code>by axiom-of-choice(2)</code>, with <code>use AC</code> on line 2). Every result
+that rests on it lists <code>use AC</code> in its foundation (<code>kurt --foundation</code>), so a proof that uses choice
+says so, and <code>--strict</code> rejects <code>use AC</code> like every other <code>use</code>. The <code>def</code> itself is conservative: it
+adds a name, not a fact about sets. Write the bound variables of such a statement with names the
+theory gives no sort (<code>$h</code>, not <code>set.kurt</code>'s <code>$f</code>, which <code>set $f</code> makes a set): a binder ranges over
+the sort of its variable (<a href="../statements-terms-and-sorts/">§5</a>), and a file that restates the axiom would otherwise get a different one.</p>
 <p><code>use</code> adds <code>EXPR</code> to the theory as an <strong>axiom</strong> — accepted without proof.
 It is only allowed at the top level of a file, or inside a <code>sandbox</code> or
 <code>expect</code> (whose content is discarded anyway) — not inside a <code>proof</code>,
@@ -1016,16 +1050,16 @@ wherever that formula is visible, so it was never actually scoped to the block i
 is shown on the <code>use</code> output line and on later references and error messages instead of a bare
 line number. When the axiom contains declared named variables, normal output also shows the
 stored schematic form in a <code>; schema:</code> comment. For example:</p>
-<div class="highlight"><pre><span></span><code><span class="kd">var</span> x<span class="p">,</span> y<span class="p">,</span> <span class="o">∘</span>
-<span class="kd">infix</span> <span class="o">∘</span> <span class="m">70</span> <span class="m">70</span>
-<span class="k">use</span> x <span class="o">∘</span> y <span class="o">=</span> y <span class="o">∘</span> x <span class="s">"comm"</span>
+<div class="highlight"><pre><span></span><code><span class="kd">var</span> x<span class="p">,</span> y<span class="p">,</span> <span class="o">⋆</span>
+<span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>
+<span class="k">use</span> x <span class="o">⋆</span> y <span class="o">=</span> y <span class="o">⋆</span> x <span class="s">"comm"</span>
 <span class="c1">; schema: $x $op $y = $y $op $x</span>
 </code></pre></div>
 <p>Statement variables use <code>%</code> names, term and function variables use <code>$</code> names, and a symbolic
 operator variable gets a readable name such as <code>$op</code>. These generated names are stable display
 names; they are not declarations and are not written into saved Kurt source. <code>format source</code>
 continues to show the input line exactly, without the generated annotation. Formula listings
-(<code>use</code> with no arguments, <code>theory</code>, and <code>list theory FILE</code>) repeat the annotation. The label also
+(<code>use</code> with no arguments and <code>theory</code>) repeat the annotation. The label also
 controls whether
 <code>EXPR</code> is <em>exported</em> when this file is <code>load</code>ed elsewhere — see <a href="../building-the-theory/#sec-8-2">§8.2</a> —
 unless it's marked <code>local</code>, in which case the label is still used for
@@ -1033,8 +1067,8 @@ display but the fact stays private to this file. <code>show</code>/<code>proof</
 and <code>def</code> follow the exact same rule: <code>def</code>'s label controls whether the
 symbol it introduces is (indirectly) exportable, and a proved theorem's
 <code>show</code> label carries forward to the final proved formula.</p>
-<p><strong>Names of rules in the theories</strong> (a convention, kept by new rules; older ones keep theirs, since a rename touches every proof that cites them):
-<code>OPERATOR-PROPERTY</code> for a law of an operator (<code>add-identity</code>, <code>mul-commutative</code>), <code>-refl</code>, <code>-sym</code>, <code>-trans</code> for a relation,
+<p><strong>Names of rules in the theories</strong> (a convention; some rules keep other names, since a rename touches every proof that cites them):
+<code>OPERATOR-PROPERTY</code> for a law of an operator (<code>add-identity</code>, <code>times-commutative</code>), <code>-refl</code>, <code>-sym</code>, <code>-trans</code> for a relation,
 <code>-intro</code> and <code>-elim</code> for the rules of a connective, quantifier or structure (<code>and-intro</code>, <code>exists-elim</code>, <code>group-inverse-in</code>); words
 joined by hyphens, in lower case, the theory's own prefix only where two theories have the same law (<code>complex-</code>).</p>
 <p>Since a bare <code>%</code>/<code>$</code> schema variable in a <code>use</code>/<code>def</code> axiom means "for any
@@ -1078,7 +1112,7 @@ safe to admit is different: the checked extension is conservative rather than an
 mathematical assumption. Both <code>use</code> and <code>def</code>, called with no
 arguments, print everything <code>use</code>d/<code>def</code>ined so far.</p>
 <p><strong><code>def</code> inside a block.</strong> A <code>def</code> may also be written inside a <code>proof</code>, <code>assume</code>, <code>case</code>, <code>let</code> or
-<code>pick</code> (since 2026-10-27; also with <code>--strict</code>, it is conservative by its form). There it is local
+<code>pick</code> (also with <code>--strict</code>, it is conservative by its form). There it is local
 to the block: the new symbol is a constant of the block, and the symbol and its defining fact are
 gone when the block closes. The right side may mention the block's own constants -- a name for a
 term about the <code>let</code> constant or the <code>pick</code> witness (with <code>calc on</code>, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/def-in-a-block.kurt">proofs/debug/def-in-a-block.kurt</a>):</p>
@@ -1112,7 +1146,7 @@ new symbol by what it is read as:</p>
 variables, so it is in no stored term: <code>x &gt; 0</code> <em>is</em> <code>0 &lt; x</code>, a rule written
 with <code>&lt;</code> applies to a line written with <code>&gt;</code>, and nothing is to be switched.
 Kurt prints the stored term (<code>0 &lt; x</code>). The checks are those of <code>def</code>: the left
-side is a new symbol (used nowhere yet; its syntax, <code>infix &gt;</code>, may be declared
+side is a new symbol (used nowhere yet; its syntax, <code>notation _&gt;_</code>, may be declared
 before), alone or applied to distinct variables; the right side has only these
 variables, not the symbol itself, and no binder (an argument could be captured
 by it -- use <code>def</code> there). <code>=</code> for a term, <code>iff</code> for a formula. A parameter may
@@ -1122,14 +1156,14 @@ the inline definitions; they are exported with <code>load</code>.</p>
 <p><strong>Why not every <code>def</code> is an <code>inline</code>.</strong> <code>inline</code> is for notation: the same
 thing written differently -- a converse relation (<code>&gt;</code>, <code>⊃</code>, <code>child</code>), a negation
 (<code>≠</code>, <code>∉</code>), a short abbreviation of a term. A <code>def</code> gives a concept a name that
-one reasons with: <code>subspace(U)</code>, <code>even n</code>, <code>group(G, (∘), e, inv)</code>, <code>orthogonal(x, y)</code>.
+one reasons with: <code>subspace(U)</code>, <code>even n</code>, <code>group(G, _⋆_, e, ι_)</code>, <code>orthogonal(x, y)</code>.
 Inlined, such a name would disappear from every line and from Kurt's output
 (which prints the stored term), the formulas would grow, the search would get
 slower (more places where rules fit), and the step "by definition", which a
 reader of a proof wants to see, would be gone. Most definitions also contain a
 binder (<code>even n ⇔ ∃ k ...</code>), which <code>inline</code> refuses. So: <code>def</code> for what has a
 name of its own in mathematics and theorems about it, <code>inline</code> for another way
-to write the same thing (<a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/47-inline.kurt">keywords/47-inline.kurt</a>).</p>
+to write the same thing (<a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/48-inline.kurt">keywords/48-inline.kurt</a>).</p>
 <h2 id="sec-6-3">6.3 <code>todo</code><a class="headerlink" href="#sec-6-3" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="kp">todo</span>          <span class="c1">; admit the next step (a claim, or the goal at `qed`)</span>
 <span class="kp">todo</span> EXPR      <span class="c1">; admit EXPR specifically, and add it to the theory</span>
@@ -1210,7 +1244,8 @@ the facts that match the premise -- or, for closing a block, the block and its l
 kernel checks every step; should it ever reject one that the search found (a bug in Kurt), that
 is a <code>KernelError</code>, which stops the file and can't be caught by <code>expect</code>. Variables are shown with the names they were written with (<code>$a</code>, <code>%A</code>, <code>x</code>), numbered where
 several of them have the same name (<code>$x1</code>, <code>$x2</code>). A line that failed has no certificate; a line
-that closes blocks by dedenting also has the certificates of the closings.</p>
+that closes blocks by dedenting also has the certificates of the closings. In a file, the output shows the line <code>cert ...</code> itself with its number, as every line,
+and the certificates below it.</p>
 
 
 

@@ -27,7 +27,7 @@
     
     
       
-        <title>9. Blocks and natural deduction - Kurt 0.13.1 Reference</title>
+        <title>9. Blocks and natural deduction - Kurt 0.14.0 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -855,8 +855,8 @@ new <strong>level</strong> onto the knowledge base. <code>summary</code> prints 
 the open blocks with what opened them (<code>; open: case A</code>), the claims of open
 <code>show</code>s still to prove, the latest facts, and what could come next -- the same
 view that <code>breakpoint</code> and <code>kurt -i</code> show after stopping (<a href="../session-toggles-and-output/">§10</a>), and that the
-playground and the editors use. <code>list</code> has a different job: it inspects declarations and facts
-retained from loaded theories. A
+playground and the editors use. <code>syntax</code> and <code>theory</code> have a different job: they inspect declarations and facts
+(<a href="../building-the-grammar/#sec-4-8">§4.8</a>, <a href="../building-the-grammar/#sec-4-9">§4.9</a>). A
 block's own <code>const</code>/<code>var</code> declarations and any axioms <code>use</code>d inside it
 disappear again once the block closes; only the formula the block's
 closing produces survives, on the <em>parent</em> level.</p>
@@ -910,8 +910,7 @@ n-premise rule or searching a Cartesian product of facts. The disjunction itself
 derivable/<code>use</code>d, and every branch must have the same goal. Forgetting a branch, the disjunction
 fact, or the final explicit claim is the most common way a <code>case</code> proof silently doesn't finish — it fails with an
 ordinary "can not derive" on that final line, not a <code>case</code>-specific error.</p>
-<p>The running time of <code>case</code> (measured with <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/bench_case.py"><code>scripts/bench_case.py</code></a>, 2026-10-09, see
-dev/lab-notes.md): the final <code>case-elim</code> step itself is cheap and grows about
+<p>The running time of <code>case</code> (measured with <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/bench_case.py"><code>scripts/bench_case.py</code></a>): the final <code>case-elim</code> step itself is cheap and grows about
 quadratically with the number n of alternatives -- about 50 ms for n = 128 -- and it is always
 <code>case-elim</code>, never a combination the general search finds. The blocks are ordinary lines,
 though: if every block derives the goal with one of n rules that all have the goal as their
@@ -947,7 +946,8 @@ x" (∀-introduction); <code>pick</code> needs a known <code>∃</code> and give
 substituting the new <code>SYMBOL</code> for <code>$x</code> in <code>P</code> gives exactly <code>FACT</code> -- or one
 that follows in one step, which Kurt then shows as a derived line <code>13a</code> before
 the <code>pick</code> (e.g. from <code>P(c)</code> and a rule <code>P($x) ⇒ ∃ y (Q y)</code>, <code>pick b with Q(b)</code>
-derives <code>∃ b (Q b)</code> first). If found, it opens a block with <code>SYMBOL</code> as a new constant and <code>FACT</code> as a local
+derives <code>∃ b (Q b)</code> first). The reason of the <code>pick</code> line names the fact it picks from
+(<code>... new constant `b`, by 13a</code>), and the closing line cites it (<code>exists-elim(13a)</code>). If found, it opens a block with <code>SYMBOL</code> as a new constant and <code>FACT</code> as a local
 axiom. Closing the block derives "exists-elim": the last formula proven
 inside must not mention <code>SYMBOL</code> (checked, and also not mention any other
 constant introduced on the block's own level) — with that check passed, it
@@ -1051,15 +1051,14 @@ in <code>kurt.py</code>.) If something inside the block
 raises exactly that kind, the whole block (including anything it did) is
 discarded and checking simply continues with the next statement, the same
 way <code>break</code> discards a <code>sandbox</code>. If the block closes normally with nothing
-having raised, <em>that itself</em> is now the failure
+having raised, <em>that itself</em> is the failure
 (<code>ExpectationError: this `expect "KIND"` block finished without raising a `KIND`</code>); if something
 raises but of the <em>wrong</em> kind, that's also a failure, reported with both
 kinds shown.</p>
 <p>This exists so a proof file (or a lesson, see <a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/16-expect.kurt"><code>keywords/16-expect.kurt</code></a>) can
 demonstrate a mistake and have Kurt itself confirm it still fails the
 expected way, rather than relying on a comment nobody re-checks, or on a
-separate test harness matching exact (and therefore fragile — see
-<code>dev/todo-claude.md</code>, in git history) error text.</p>
+separate test harness matching exact (and therefore fragile) error text.</p>
 <p>The expected error may come from anywhere inside the block: from a
 statement directly inside it, from inside a nested block (<code>assume</code>,
 <code>proof</code>, another <code>expect</code>, ...), or while such a nested block closes (a

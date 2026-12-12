@@ -27,7 +27,7 @@
     
     
       
-        <title>3. Terms, symbols, and their roles - Kurt 0.13.1 Reference</title>
+        <title>3. Terms, symbols, and their roles - Kurt 0.14.0 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -863,7 +863,7 @@ fresh object, <a href="../blocks-and-natural-deduction/#sec-9-2">§9.2</a>). Aft
 <p><strong>A sort with the names.</strong> <code>var real x, y, z</code> declares the variables <code>x</code>, <code>y</code>, <code>z</code> and gives them the sort <code>real</code>: it is
 <code>var x, y, z</code> followed by <code>real x, y, z</code> (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>); <code>const real c, d</code> is <code>const c, d</code> and <code>real c, d</code> the same way. Only the plain
 form: a sort in front of the list, no places (<code>real x 0</code> is the sort line of <a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a> itself).</p>
-<p><strong>How Kurt handles variables</strong> (the design, kept as it is on 2026-10-15):</p>
+<p><strong>How Kurt handles variables:</strong></p>
 <ul>
 <li>A variable stands for anything: a <code>use</code>, <code>def</code> or <code>todo</code> with a variable
   in it is a <em>schema</em>, which the search instantiates by matching -- <code>use $a
@@ -871,7 +871,7 @@ form: a sort in front of the list, no places (<code>real x 0</code> is the sort 
   <code>$x</code> for a term and <code>%A</code> for a formula -- or as a plain name declared with
   <code>var x</code>, which is the same thing in nicer clothes: the theories write <code>var
   n, m</code> and then <code>use n + 0 = n</code>, as a textbook would. Kurt shows the schema
-  it reads (<code>; schema: ∃ z (R z $x)</code>), and warns when a <code>use</code> only relates
+  it reads from such names (<code>var x</code>, then <code>use ∃ z (R z x)</code> gives <code>; schema: ∃ z (R z $x)</code>), and warns when a <code>use</code> only relates
   declared variables (<code>use a &lt;= b</code> with <code>var a, b</code> says every number is
   below every number).</li>
 <li>A constant stands for one object. <code>const c</code> declares it; <code>let x</code>, <code>pick c</code>
@@ -920,15 +920,14 @@ everywhere, without a declaration:</p>
 </tr>
 </tbody>
 </table>
-<p>There are two kinds, <code>$</code> and <code>%</code>, because a statement is no object (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>; decision 17 of
-dev/todo-sorts.md): a term and a statement are never a value of the same variable, so the sigil
+<p>There are two kinds, <code>$</code> and <code>%</code>, because a statement is not an object (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>): a term and a statement are never a value of the same variable, so the sigil
 says which a variable stands for. <code>$$</code> is a <code>$</code> that isn't tied to one sort.</p>
 <p><em>A sigil and the sorts</em> (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>). A term variable has a sort like every symbol: <code>$x</code> ranges over the
 objects of its sort and of the smaller sorts, and the sigil doesn't say which. The sort comes from
 a declaration (<code>real $x</code> or <code>var real x</code>, <code>set $A</code>), from a place of an operator where it is used
 (<code>$x + 1</code> is a number, <code>$x ∈ $A</code> takes an element of any sort on the left, a set on the right) or
 from <code>default real</code> of the file; without any of them it is <code>any</code>, the sort of all objects, so
-<code>$x</code> is any object. A statement variable <code>%A</code> has no sort: it is no object. <code>$$x</code> is the one
+<code>$x</code> is any object. A statement variable <code>%A</code> has no sort: it is not an object. <code>$$x</code> is the one
 exception, a variable that has no sort of its own: a rule with a binder <code>∀ $$x ...</code> is
 <em>polymorphic</em> (polysorted): each use of the rule takes the sort of the binder it is matched with
 (<code>∀ n (...)</code> over the numbers, <code>∀ A (...)</code> over the sets), once per use (the rule can't mix two
@@ -944,7 +943,7 @@ and <code>%A</code> stands for an arbitrary statement (e.g. <code>use %A and %B
 implies %A</code>); mixing them up is a type error (<code>$A implies $A</code>), and no
 step gives a <code>$</code>-variable a formula or a <code>%</code>-variable a term as its value
 (the search refuses it, the kernel checks it again). <code>let</code> fixes a term
-only (<code>let %A</code> is a type error since 2026-10-20): a statement variable needs
+only (<code>let %A</code> is a type error): a statement variable needs
 no <code>let</code>, in a proof it stays the same statement, and an <code>assume</code> holds it
 fixed in its block (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>). You'll see <code>$</code>-variables and <code>%</code>-variables throughout every
 <code>.kurt</code> theory file under <a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a>.</p>
@@ -969,14 +968,14 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
 </tr>
 <tr>
 <td><code>var x</code></td>
-<td>a variable (also an operator: <code>infix ∘ 50 50</code> and then <code>var ∘</code>)</td>
+<td>a variable (also an operator: <code>notation _⋆_ 50 50</code> and then <code>var ⋆</code>)</td>
 </tr>
 <tr>
 <td><code>const x</code></td>
 <td>a constant</td>
 </tr>
 <tr>
-<td><code>brackets ⟨ ⟩</code></td>
+<td><code>notation ⟨_⟩</code></td>
 <td>both brackets constants</td>
 </tr>
 <tr>
@@ -1009,7 +1008,7 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
 </tr>
 <tr>
 <td><code>builtin x operation</code></td>
-<td><code>x</code> a constant with the fixed calculator meaning (a bracket binding applies to the bracket expression); with a role of the engine (<code>builtin iff equivalence</code>), <code>x</code> keeps what it is</td>
+<td><code>x</code> a constant with the fixed calculator meaning (a bracket binding applies to the bracket expression); with a role of the engine (<code>builtin _iff_ equivalence</code>; an operator by its shape), <code>x</code> keeps what it is</td>
 </tr>
 <tr>
 <td><code>alias new old</code></td>
@@ -1026,7 +1025,8 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
 <li><strong>The prop signature comes from the first use</strong> (<a href="../statements-terms-and-sorts/">§5</a>), unless declared with <code>prop</code>: a symbol
   at a statement place is a statement (<code>use P a</code> makes <code>P</code> one, <code>a</code> not), an operator whose
   arguments are statements gets these places. Each inferred signature is reported as a valid
-  declaration, for example <code>prop P 0 ; added statement places</code>.</li>
+  declaration, for example <code>prop P 0 ; added statement places</code>, before the line that uses the
+  symbol first: written there in the file, these lines declare the same.</li>
 <li><strong>Declare before the first use.</strong> After it, <code>const</code>, <code>var</code>, <code>prop</code>, a user sort, <code>arity</code>, <code>infix</code>,
   <code>prefix</code>, <code>postfix</code> for that symbol are errors ("already used in a formula"): the formula was
   read with what was known then.</li>
@@ -1034,7 +1034,7 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
   typed; they deliberately do not decide whether it is a constant or a variable. <code>binder</code>,
   <code>flat</code>, <code>sym</code>, <code>chain</code> and calculator bindings do decide: their behavior belongs to one fixed
   operator, so Kurt makes it a constant and prints the implied declaration. A variable operator
-  may still have fixity, arity and a prop signature, as <code>group.kurt</code>'s schematic <code>∘</code> does.</li>
+  may still have fixity, arity and a prop signature, as <code>group.kurt</code>'s schematic <code>⋆</code> does.</li>
 <li><strong>The variable of a binder.</strong> Without a condition, <code>∀ x (...)</code> binds <code>x</code> (a new name or a
   variable; it doesn't become a constant). The bound variable is written as a plain name, <code>∀ x (x = x)</code>,
   <code>∃ x &gt; 0 P(x)</code>: it needs no declaration and no sigil, and a <code>$</code> on it (<code>∀ $x ($x = $x)</code>) is accepted but
@@ -1050,10 +1050,10 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
   its top level without <code>local</code> (<a href="../building-the-theory/#sec-8-2">§8.2</a>), with their declarations.</li>
 <li><strong><code>--strict</code></strong> (<a href="../running-kurt/">§1</a>) keeps all these rules but one: the first use of a symbol that wasn't
   declared at all (neither by a line of the table nor by an earlier use) is an error, not a new
-  constant. A declaration like <code>prop Q</code> or <code>infix ∘ 50 50</code> counts. (It also refuses <code>use</code>,
+  constant. A declaration like <code>prop Q</code> or <code>notation _⋆_ 50 50</code> counts. (It also refuses <code>use</code>,
   <code>todo</code>, <code>flat</code>, <code>sym</code> and <code>builtin</code> outside the trusted theories, and a <code>chain</code> there needs its rules proved, <a href="../building-the-grammar/#sec-4-6">§4.6</a>.)</li>
 </ul>
-<p><strong>Variables, constants and binders in one place</strong> (the four rules, checked 2026-10-30):</p>
+<p><strong>Variables, constants and binders in one place</strong> (the four rules):</p>
 <ol>
 <li><strong>A variable is ad hoc or declared.</strong> <code>$x</code> (a term), <code>%A</code> (a statement) and <code>$$x</code> are variables by
    their name and need no declaration; a plain name is a variable after <code>var x</code>. A plain name that

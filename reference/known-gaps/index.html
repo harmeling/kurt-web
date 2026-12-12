@@ -25,7 +25,7 @@
     
     
       
-        <title>11. Known gaps (so you don't mistake them for bugs in your proof) - Kurt 0.13.1 Reference</title>
+        <title>11. Known gaps (so you don't mistake them for bugs in your proof) - Kurt 0.14.0 Reference</title>
       
     
     
@@ -86,7 +86,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -100,7 +100,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -224,13 +224,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -652,7 +652,7 @@
   <a href="#sec-11-2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        11.2 Why no namespaces (yet)
+        11.2 Why no namespaces
       
     </span>
   </a>
@@ -735,7 +735,7 @@
   <a href="#sec-11-2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        11.2 Why no namespaces (yet)
+        11.2 Why no namespaces
       
     </span>
   </a>
@@ -803,58 +803,58 @@
   value of e.g. <code>fact(3)</code> by repeatedly applying a function's own axioms
   ("factorial-base", "factorial-step" in number.kurt) until none apply, instead of
   only folding the small set of built-in arithmetic operations <code>calc on</code>
-  already folds. On purpose, for now: those built-ins are hand-coded,
+  already folds. On purpose: those built-ins are hand-coded,
   trusted, and provably terminating; a user's recursive axioms carry no
   termination or confluence check, so an automatic "reduce until done" loop
   over them is a different, riskier kind of automation -- it could loop
   forever on a badly-stated recursion, and printing a trusted answer instead
   of a checked proof would break the rule that every claim gets a reason the
-  kernel can check (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>). Until constructors and
-  structural recursion (above) make <code>def fact</code> a real definition, write the
+  kernel can check (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>). Write the
   unfolding as an explicit one-step-at-a-time chain instead.</p>
 </li>
 <li>
-<p><strong>Sort parameters</strong> (deferred, 2026-10-20): a structure over a carrier of a sort of its own, e.g.
-  the integers as a group, <code>group(Int, (+), 0, (-))</code>. group.kurt's rules are over all objects
+<p><strong>Sort parameters</strong> (not there): a structure over a carrier of a sort of its own, e.g.
+  the integers as a group, <code>group(Int, _+_, 0, -_)</code>. group.kurt's rules are over all objects
   (<code>$a ∈ $G</code>), and <code>+</code> takes numbers, so the instance doesn't fit the sorts. The operator could bring
   the sort along (polymorphic elements <code>$$a</code>, the sort of the use fixed by <code>+</code>), but group.kurt is full
   of <code>$a ∈ $G</code>, which a polymorphic variable may not be in (extensionality over the numbers alone
   would give <code>∅ = {∅}</code>), and its definitions would have to be families, one per sort: real sort
-  parameters for <code>def</code>s and rules, with a soundness argument of their own. Until a course needs it: a
-  file about the integers as a group states the group facts it needs for <code>+</code> itself (dev/todo.md 46).</p>
+  parameters for <code>def</code>s and rules, with a soundness argument of their own. A
+  file about the integers as a group states the group facts it needs for <code>+</code> itself.</p>
 </li>
-<li><strong>Two substitutions in one formula</strong> (not wanted, 2026-10-20): <code>sub $x $T (sub $y $N M)</code> is refused,
+<li><strong>Two substitutions in one formula</strong> (not wanted): <code>sub $x $T (sub $y $N M)</code> is refused,
   and so is a <code>sub</code> in a goal. The search finds the value and the hole of a <code>sub</code> from the goal
   (<code>sub_solutions</code>), for one hole; two would make the matching higher-order unification. Only "the
   substitutions commute" needs it, for an older proof strategy -- preservation and Church-Rosser by
   parallel reduction need one <code>sub</code> per step (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-current-limits.md">doc/kurt-current-limits.md</a> §2.3).</li>
-<li><strong>A rule with a hypothetical premise for Kurt's own binder</strong> (not wanted, 2026-10-20): the typing
+<li><strong>A rule with a hypothetical premise for Kurt's own binder</strong> (not wanted): the typing
   rule of a <em>named</em> <code>λ</code>, <code>has (extendx Γ x A) M B ⇒ has Γ (λ x M) (fun A B)</code>, is accepted but can't be
   used -- <code>x</code> is the binder of <code>λ x M</code> and an ordinary argument in the premise, and when the binder
   matches the goal's name, the other occurrence keeps the rule's own. Making it work would let the
   goal's bound name leave its binder, free in the premise -- the area of capture and eigen variables
   where the worst soundness bugs were -- and it would need a freshness condition Kurt can't state.
   The de Bruijn presentation of lambda.kurt has the general rule without the problem.</li>
-<li><strong>A second quantifier symbol for <code>let</code></strong> (not wanted, 2026-10-20): <code>let</code> closes a block with the one
+<li><strong>A second quantifier symbol for <code>let</code></strong> (not wanted): <code>let</code> closes a block with the one
   universal quantifier, <code>pick</code> opens one from the one existential. The sort of a binder distinguishes
   the ranges already (<code>∀ X</code> over sets, <code>∀ n</code> over numbers; second order as <code>let X ∈ ℘(Obj)</code>); a second
   symbol would be a second spelling, and its dispatch by sort would enter the kernel's block rules. A
   different display is notation (<code>tex</code>, <code>inline</code>).</li>
 </ul>
-<h2 id="sec-11-2">11.2 Why no namespaces (yet)<a class="headerlink" href="#sec-11-2" title="Permanent link">&para;</a></h2>
+<h2 id="sec-11-2">11.2 Why no namespaces<a class="headerlink" href="#sec-11-2" title="Permanent link">&para;</a></h2>
 <p>Two theories loading symbols with the same name can't collide the way <code>import</code> does in most
 languages: "a symbol is declared by one file only" (<a href="../building-the-theory/#sec-8-2">§8.2</a>) -- <code>load number, field</code> simply can't
 both declare <code>+</code>. Where you would expect to need a namespace -- a group's operation, <code>+</code> in one
 group and <code>·</code> in another -- <code>group.kurt</code> uses an <strong>operator variable</strong> instead: its theorems are
-stated over a schematic <code>$op</code> (<code>var ∘</code>, <code>infix ∘</code>), instantiated at a concrete operator as an
-argument (<code>group(R, (+), 0, (-))</code>, <code>tutorial/24</code>), not as a qualified name. (<code>field.kurt</code> and
+stated over an operator variable <code>⋆</code> (<code>var star</code>, <code>notation _star_</code>, alias <code>⋆</code>), instantiated at a concrete operator as an
+argument (<code>group(R, _+_, 0, -_)</code>, <code>tutorial/24</code>), not as a qualified name. (<code>field.kurt</code> and
 <code>vectorspace.kurt</code> still declare their own <code>+</code>, so they are not loaded together with number.kurt.) "Which
 <code>+</code>" is something you pass in, not something you look up.</p>
 <p>Besides the theories that declare their own <code>+</code> (number.kurt, field.kurt, matrix.kurt, <a href="../building-the-theory/#sec-8-2">§8.2</a>) and
-<code>modal.kurt</code>, whose formula constructors <code>∧</code>, <code>∨</code>, <code>¬</code> collide with propositional.kurt's (<a href="../building-the-theory/#sec-8-2">§8.2</a>), a
+<code>modal.kurt</code>, whose formula constructors <code>∧</code>, <code>∨</code>, <code>¬</code> collide with propositional.kurt's (<a href="../building-the-theory/#sec-8-2">§8.2</a>), the
 collision in the bundled theories is <code>⊢</code>: <code>modal.kurt</code>'s "A is a theorem" and
-<code>lambda.kurt</code>'s typing judgment <code>Γ ⊢ M : A</code> are genuinely unrelated notations that happen to share
-a glyph, and only matter if one file loads both. A general lexically-scoped namespace ("open a
+<code>lambda.kurt</code>'s typing judgment <code>Γ ⊢ M : A</code> are unrelated notations that happen to share
+the glyph <code>⊢</code> (both the shape <code>_⊢_</code>). It only matters if one file loads both. (A token shared by
+different shapes is no collision: lambda.kurt's <code>_:_</code> and set.kurt's <code>_:_→_</code>, <a href="../building-the-theory/#sec-8-2">§8.2</a>.) A general lexically-scoped namespace ("open a
 block, use a theory's notation inside it, close it, the notation is gone") sounds like the fix,
 and the <em>infrastructure</em> for it already exists: <code>KnowledgeBase</code> is a stack of levels, and a
 declaration (<code>infix</code>, <code>binder</code>, <code>arity</code>, ...) is visible only from the level that made it and its
@@ -869,21 +869,16 @@ formula" (parent-chain aware, like the lookups above) and permanently refuses to
 differently anywhere reachable from that point on (<code>EvalError: symbol \</code>...` has been already
 used in a formula, declaring it now would change what that formula means`) -- on purpose, since
 silently changing what an existing fact means would be unsound. So "open a namespace, use
-conflicting notation, close it, reuse the symbol differently later" does not actually work today
+conflicting notation, close it, reuse the symbol differently later" does not work
 if anything inside the block survives it: the two meanings would need to be two different symbols
 internally, not two lexical scopes of the same one.</p>
-<p>The smaller fix that's actually in scope is not a general namespace system, but a <code>load</code>-site
-rename for the rare real collision, so the common case stays exactly as readable as it is now and
-only the colliding pair needs one explicit line -- see <code>dev/todo.md</code> #21.</p>
-<p>Since a grammar declaration inside <code>assume</code>/<code>case</code>/<code>let</code>/<code>pick</code>/<code>proof</code> was never actually scoped
-to the block for the reason above, it is now rejected there outright (<a href="../building-the-grammar/#sec-4-1">§4.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>), the same way
-<code>use</code>/<code>load</code>/<code>chain</code>/<code>inline</code> already were (a <code>def</code> is allowed in a block since 2026-10-27: its
+<p>A grammar declaration inside <code>assume</code>/<code>case</code>/<code>let</code>/<code>pick</code>/<code>proof</code> would not be scoped
+to the block, for the reason above, so it is rejected there (<a href="../building-the-grammar/#sec-4-1">§4.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>), as
+<code>use</code>/<code>load</code>/<code>chain</code>/<code>inline</code> are (a <code>def</code> is allowed in a block: its
 symbol is a constant of the block, gone when it closes, and no result may mention it -- so nothing
 of it escapes, <a href="../the-theory/#sec-6-2">§6.2</a>): <code>infix</code>, <code>prefix</code>, <code>postfix</code>, <code>brackets</code>,
-<code>arity</code>, <code>binder</code>, <code>flat</code>, <code>sym</code>, <code>alias</code> and <code>sort</code> must be declared at the top level, or inside a
-<code>sandbox</code>/<code>expect</code> whose content is discarded anyway. This closes the one case that used to look
-like it worked (nothing escaped the block in the test files that tried it) but was never actually
-safe in general.</p>
+<code>arity</code>, <code>binder</code>, <code>nested</code>, <code>flat</code>, <code>sym</code>, <code>alias</code>, <code>sort</code> and <code>default</code> must be declared at the top level, or inside a
+<code>sandbox</code>/<code>expect</code> whose content is discarded anyway.</p>
 
 
 

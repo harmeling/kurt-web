@@ -27,7 +27,7 @@
     
     
       
-        <title>10. Session toggles and output - Kurt 0.13.1 Reference</title>
+        <title>10. Session toggles and output - Kurt 0.14.0 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -675,7 +675,8 @@
 <h1 id="sec-10">10. Session toggles and output<a class="headerlink" href="#sec-10" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code><span class="k">format</span> sexpr <span class="o">|</span> normal <span class="o">|</span> source     <span class="c1">; stored tree, readable normal form, or source spelling</span>
 <span class="k">hint</span> on <span class="o">|</span> off                  <span class="c1">; in the shell: before each prompt, what could come next</span>
-<span class="kd">calc</span> on <span class="o">|</span> off       <span class="c1">; a step may follow by computing with numbers (the symbols bound with `builtin`)</span>
+<span class="kd">calc</span> on             <span class="c1">; from here to the end of the file, a step may follow by computing with numbers</span>
+                    <span class="c1">; (the symbols bound with `builtin`) -- once, at the top level, see below</span>
 </code></pre></div>
 <p>Each, called with no argument, reports its current setting instead of
 changing it (<code>format</code> also names the other options).</p>
@@ -686,17 +687,18 @@ was generated internally and has no independent source spelling uses normal form
 should use structured API/LSP data when they need positions rather than parsing any display.</p>
 <p><strong>What <code>calc</code> computes</strong> is said by the theories: they bind their symbols to
 Kurt's built-in calculator, whose operations are <code>add</code>, <code>subtract</code>, <code>negate</code>,
-<code>multiply</code>, <code>divide</code>, <code>power</code> and the comparisons <code>eq</code>, <code>ne</code>, <code>lt</code>, <code>le</code>, <code>gt</code>,
+<code>multiply</code>, <code>divide</code>, <code>power</code> (and <code>transpose</code>, <code>determinant</code> for matrices, below) and the comparisons <code>eq</code>, <code>ne</code>, <code>lt</code>, <code>le</code>, <code>gt</code>,
 <code>ge</code>. number.kurt does</p>
-<div class="highlight"><pre><span></span><code><span class="kd">builtin</span> <span class="o">+</span> add<span class="p">,</span> <span class="o">-</span> subtract<span class="p">,</span> <span class="o">-</span> negate<span class="p">,</span> <span class="o">*</span> multiply<span class="p">,</span> <span class="o">/</span> divide<span class="p">,</span> <span class="o">^</span> power
-<span class="kd">builtin</span> <span class="o">=</span> eq<span class="p">,</span> <span class="o">&lt;</span> lt<span class="p">,</span> <span class="o">&lt;=</span> le
+<div class="highlight"><pre><span></span><code><span class="kd">builtin</span> _<span class="o">+</span>_ add<span class="p">,</span> _<span class="o">-</span>_ subtract<span class="p">,</span> <span class="o">-</span>_ negate<span class="p">,</span> _<span class="o">*</span>_ multiply<span class="p">,</span> _<span class="o">/</span>_ divide<span class="p">,</span> _<span class="o">^</span>_ power
+<span class="kd">builtin</span> _<span class="o">=</span>_ eq<span class="p">,</span> _<span class="o">&lt;</span>_ lt<span class="p">,</span> _<span class="o">&lt;=</span>_ le
 </code></pre></div>
 <p>(<code>&gt;</code>, <code>&gt;=</code> and <code>≠</code> are read as <code>&lt;</code>, <code>&lt;=</code> and <code>¬(… = …)</code>, <code>inline</code> <a href="../the-theory/#sec-6-2">§6.2</a>; the
 negation of a computed comparison holds by calc, <code>¬(2 = 3)</code>)</p>
-<p>and a symbol that isn't bound is never computed. Sets of numbers, too: the
+<p>and a symbol that isn't bound is never computed. The calculator checks steps, not axioms: it
+does not refuse <code>use 2 = 3</code>, it contradicts it (<a href="../the-theory/#sec-6-2">§6.2</a>). Sets of numbers, too: the
 calculator knows <code>naturals</code>, <code>integers</code> and <code>rationals</code>, natural.kurt does
 <code>builtin Nat naturals</code> (number.kurt likewise for <code>Int</code> and
-<code>Rat</code>), and set.kurt <code>builtin in element</code>; then <code>calc on</code> proves <code>3 ∈ Nat</code> and
+<code>Rat</code>), and set.kurt <code>builtin _in_ element</code>; then <code>calc on</code> proves <code>3 ∈ Nat</code> and
 <code>-3 ∈ Int</code>, but not <code>-3 ∈ Nat</code>. complex.kurt binds <code>i</code> to <code>imaginary</code>: an expression of numbers, <code>i</code> and the operations is
 computed exactly with rational real and imaginary parts, <code>calc on</code> proves <code>(1 + 2 * i) * (3 - i) = 5 + 5 * i</code>, <code>i * i = -1</code>, <code>(1 + i) ^ 2 = 2 * i</code> (a power with a natural-number exponent up to 64) and <code>i ≠ 0</code>.</p>
 <p><strong><code>builtin</code></strong> gives a symbol a meaning that Kurt itself implements: a
@@ -714,22 +716,22 @@ theories assign:</p>
 <tbody>
 <tr>
 <td><code>equivalence</code></td>
-<td>propositional.kurt: <code>builtin iff equivalence</code></td>
+<td>propositional.kurt: <code>builtin _iff_ equivalence</code></td>
 <td>a fact <code>A iff B</code> is used as <code>A implies B</code> and as <code>B implies A</code>; <code>def</code> may define with it</td>
 </tr>
 <tr>
 <td><code>disjunction</code></td>
-<td>propositional.kurt: <code>builtin or disjunction</code></td>
+<td>propositional.kurt: <code>builtin _or_ disjunction</code></td>
 <td><code>case</code> blocks for the alternatives of a fact <code>A or B or ...</code> close by "case-elim" (with propositional's "or-elim")</td>
 </tr>
 <tr>
 <td><code>negation</code>, <code>falsum</code></td>
-<td>propositional.kurt: <code>builtin not negation, false falsum</code></td>
+<td>propositional.kurt: <code>builtin not_ negation, false falsum</code></td>
 <td>an <code>assume A</code> block whose last line is <code>false</code> also gives <code>not A</code> ("not-intro")</td>
 </tr>
 <tr>
 <td><code>equality</code></td>
-<td>equality.kurt: <code>builtin = equality</code></td>
+<td>equality.kurt: <code>builtin _=_ equality</code></td>
 <td><code>def</code> may define with it</td>
 </tr>
 <tr>
@@ -739,18 +741,18 @@ theories assign:</p>
 </tr>
 <tr>
 <td><code>setbrackets</code>, <code>setbuilder</code>, <code>emptyset</code></td>
-<td>set.kurt: <code>builtin { } setbrackets, \| setbuilder</code>, <code>builtin emptyset emptyset</code> (<code>∅</code>)</td>
+<td>set.kurt: <code>builtin { } setbrackets, _\|_ setbuilder</code>, <code>builtin emptyset emptyset</code> (<code>∅</code>)</td>
 <td>sets by their elements and by a property: see below</td>
 </tr>
 </tbody>
 </table>
-<p>A role needs the matching <code>prop</code> signature (<code>prop iff 0 1 2</code>), a role has
+<p>A role needs the matching <code>prop</code> signature (<code>prop _iff_ 0 1 2</code>), a role has
 one symbol, and only a trusted theory -- one that comes with Kurt, or one
 from a <code>-p</code> directory -- can assign a role, since it changes what the engine
 derives (a calculator operation, like an axiom, also in other files, but not
 with <code>--strict</code>). So a file's own <code>iff</code> or <code>or</code>, without propositional.kurt, is just a
 relation.</p>
-<p><strong>Sets</strong> (set.kurt, since 0.9): with the roles of sets, braces make three
+<p><strong>Sets</strong> (set.kurt): with the roles of sets, braces make three
 kinds of terms -- <code>{a, b, c}</code> by its elements (<code>({} a b c)</code>), <code>{x ∈ A | P}</code>
 by a property (the set-builder, the <code>|</code> term itself; <code>|</code> outside braces is an
 error), and <code>{}</code>, which is <code>∅</code>. So a rule about <code>{$y}</code>, like set.kurt's
@@ -765,7 +767,7 @@ which <code>case</code> splits -- for a set of constants of the file this rule i
 set itself, otherwise of its length ("enumeration-n"). The order of the elements
 counts for the terms, <code>{a, b} = {b, a}</code> follows from "extensionality". About
 15 elements take a second or two; a disjunction of twenty or more is slow to
-find (dev/todo.md, speed).</p>
+find.</p>
 <p>With interval.kurt, <code>...</code> lists numbers: <code>{a, ..., c}</code> in steps of one
 ("range"), <code>{a, b, ..., c}</code> and <code>{a, b, ...}</code> in steps of <code>b - a</code>, for <code>a &lt; b</code>
 ("progression", "progression-intro", "progression-infinite", ...) -- each
@@ -779,11 +781,12 @@ of syntax, the braces and the binder <code>|</code> (it has no operators of thre
 term: the braces are dropped (<code>set_terms</code>), and the <code>|</code> node remains with two arguments, the binding
 condition <code>x ∈ A</code> (the variable and its set together, as in <code>∀ x ∈ A F</code>) and the body <code>F</code>. So the
 variable is bound like by any binder (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), the body is a statement (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>), and <code>x</code> ranges over
-the elements of <code>A</code>. Without a set, <code>{x | F}</code> is refused: unrestricted comprehension would allow
-Russell's paradox (set.kurt's "separation" only carves a part out of a given set).</p>
+the elements of <code>A</code>. Without a set, <code>{x | F}</code> can be written, but set.kurt has no rule for it: unrestricted comprehension
+would allow Russell's paradox (set.kurt's "separation" only carves a part out of a given set;
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/paradoxes/russell.kurt">proofs/paradoxes/russell.kurt</a> assumes it as an axiom of its own and derives <code>false</code>).</p>
 <p><strong>Vectors and matrices</strong> (matrix.kurt, <code>load matrix</code>): a bracket pair bound
 to <code>matrixbrackets</code> (<code>builtin [ ] matrixbrackets</code>, both brackets of a pair declared with
-<code>brackets [ ]</code>; a bracket pair takes no other role) makes literals of numbers -- <code>[1, 2, 3]</code> a row,
+<code>notation [_]</code>; a bracket pair takes no other role) makes literals of numbers -- <code>[1, 2, 3]</code> a row,
 <code>[[1, 2, 3], [4, 5, 6]]</code> a 2x3 matrix row by row, <code>[[1], [3], [5]]</code> a column (a row
 <code>[1, 2, 3]</code> and the one-row matrix <code>[[1, 2, 3]]</code> are the same value)
 -- and the operations <code>add</code>, <code>subtract</code>, <code>negate</code>, <code>multiply</code> (a number times
@@ -812,7 +815,7 @@ a field). As everywhere with <code>calc on</code>, a name defined as a matrix
 per line.</p>
 <p>A binding is like an axiom
 (<code>1 + 1 = 2</code>, <code>2 + 1 = 3</code>, ...), so <code>--strict</code> rejects it outside the trusted
-theories, and the symbols of a trusted theory can't be bound anew. Numbers
+theories, and the symbols of a trusted theory can't be bound anew. Symbols
 bound to calculator operations are constants: the binding supplies fixed semantics and reports
 <code>const SYMBOL ; added constant</code> if that role was not already known. A variable or binding
 operator cannot also be calculator-bound. Numbers are exact: integers, decimals (<code>0.1</code> is
@@ -838,7 +841,11 @@ substitutions (<code>sub</code>, as in <code>induction</code> or <code>equal-eli
 substituting <code>k + 1</code> into <code>$x + 1</code> gives <code>k + 2</code>, not <code>k + 1 + 1</code>. While
 matching a rule, a part of it is computed as soon as its variables have
 values: with <code>$n := 3</code>, the <code>($n - 1)!</code> of "factorial-step" matches <code>2!</code>, and
-after <code>def f($x) = $x * $x</code>, <code>f(3) = 9</code> follows in one step. But <code>calc</code> doesn't
+after <code>def f($x) = $x * $x</code>, <code>f(3) = 9</code> follows in one step. And a condition
+of a rule whose variables the claim fixed is computed if no fact gives it:
+with <code>$m &gt; 0 ⇒ A($m, 0) = A($m - 1, 1)</code>, <code>A(1, 0) = A(0, 1)</code> follows "by
+A-succ-zero(calc)", without a line <code>1 &gt; 0</code> (a condition with a variable the
+claim leaves open is not computed). But <code>calc</code> doesn't
 <em>solve</em>: the <code>$b / $c</code> of "gt-div-pos" doesn't match <code>0</code> while <code>$b</code> is still
 unknown -- state such steps as their own lines, or use a rule that fits
 (like "div-pos"). Nor does it combine a rewrite with a calculation: <code>x = 6</code>
@@ -846,9 +853,30 @@ doesn't follow in one step from <code>x = 2 * y</code> and <code>y = 3</code> --
 in between, then <code>x = 6</code> follows by calc. <strong>Not implemented on purpose:</strong> solving for an
 unknown while matching, or several steps at once, doesn't fit the idea that
 each line is one step a reader can check (<a href="../the-theory/#sec-6-1">§6.1</a>); the line in between is the
-step. <code>calc on</code> holds for its block and the blocks in it, and ends with it
-(and with its file): after the <code>qed</code> of a proof that switched it on, it is off
-again (before 0.9 it stayed on). With <code>hint on</code>, the shell prints before each
+step.</p>
+<p><strong><code>calc on</code> is like a <code>use</code>.</strong> A step by calc rests on more than the axioms of the
+theories: number.kurt alone does not derive <code>123 * 456 = 56088</code>. So <code>calc on</code> acts as a <code>use</code> of
+every true equation and comparison of numerals (and of the memberships the calculator decides,
+<code>3 ∈ Nat</code>), and it is written like a declaration of the file, as <code>load</code> is: at the top level, once,
+holding from its line to the end of the file, in the blocks too. It is not exported: a file that
+loads one with <code>calc on</code> gets its theorems, not the calculator. There is no <code>calc off</code>: it would
+take back axioms that earlier lines may have used. A file that should not compute -- an
+exercise that asks for the steps -- does not say <code>calc on</code>.</p>
+<p><em>Why this is sound</em>, also for the files that load one with <code>calc on</code>. Every fact the calculator
+gives is true in the numbers the theories describe (it computes exactly, with integers and
+fractions), and so are the axioms of the theories (<code>kurt --lean</code> proves them in Mathlib). So
+there is one model in which every axiom, every calc fact and every theorem holds, and no file
+can derive a contradiction from them -- unless it adds false axioms of its own. In particular, a
+file F that loads a theory T whose theorem <code>A</code> was proved by calc can not derive <code>not A</code>: F's
+facts are T's axioms and theorems (and its own <code>use</code>s), so <code>not A</code> would follow in T as well, and
+T, with <code>A</code> by calc, would be inconsistent already. What this rests on: the trusted theories bind
+the symbols to the calculator (<code>builtin</code> is refused in a file that isn't trusted), and the
+calculator agrees with their axioms -- it once did not: <code>0 ^ 0 = 1</code> (harmless, number.kurt leaves
+it open) and the exponent laws for a negative base (together with calc, <code>1 = -1</code>; both fixed,
+<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §8.16). The calc steps a result rests on are listed by <code>kurt --foundation</code>,
+and <code>kurt --lean</code> proves them with <code>norm_num</code> and other tactics in turn (a step none of them proves
+is a <code>sorry</code>, which Lean reports).</p>
+<p>With <code>hint on</code>, the shell prints before each
 prompt what could come next (<code>; hint: next, e.g. proof</code>): <code>proof</code> after a
 <code>show</code>, in a proof its goal and then <code>qed</code>, in a chain its relation, in a
 <code>case</code> block the other alternatives -- Tab on an empty line writes it.</p>
@@ -859,7 +887,7 @@ the one that works into the file (Ctrl-D ends the shell). Without a terminal
 (the playground, Kurt from Python), it shows that state and checking goes on.
 In a file that another one loads, it is skipped. After an error, <code>kurt -i
 FILE</code> likewise continues in the shell at the failing line, with the state
-there (<a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/43-breakpoint.kurt"><code>keywords/43-breakpoint.kurt</code></a>).</p>
+there (<a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/45-breakpoint.kurt"><code>keywords/45-breakpoint.kurt</code></a>).</p>
 <p><strong>Tab in the shell</strong> (at a terminal) completes: on an empty line the next step (as <code>hint</code>); after <code>=</code> with <code>calc
 on</code> the value (<code>17*42=</code> and Tab gives <code>17*42=714</code>); a LaTeX shortcut its
 symbol (<code>\forall</code> and Tab gives <code>∀</code>); after <code>load</code> a theory or a <code>.kurt</code> file

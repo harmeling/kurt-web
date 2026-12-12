@@ -27,7 +27,7 @@
     
     
       
-        <title>8. Building the theory: hard-coded core vs. loaded theories - Kurt 0.13.1 Reference</title>
+        <title>8. Building the theory: hard-coded core vs. loaded theories - Kurt 0.14.0 Reference</title>
       
     
     
@@ -88,7 +88,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-header__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-header__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -102,7 +102,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Kurt 0.13.1 Reference
+            Kurt 0.14.0 Reference
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,13 +226,13 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="Kurt 0.13.1 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.13.1 Reference" data-md-component="logo">
+    <a href=".." title="Kurt 0.14.0 Reference" class="md-nav__button md-logo" aria-label="Kurt 0.14.0 Reference" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    Kurt 0.13.1 Reference
+    Kurt 0.14.0 Reference
   </label>
   
     <div class="md-nav__source">
@@ -868,7 +868,7 @@ could remove):</p>
 </ul>
 <p><strong>Where the hole of <code>sub</code> may be.</strong> A rule like "equal-elim", <code>($a = $b) ∧ (sub $x $a %A) ⇒
 (sub $x $b %A)</code>, rewrites a formula by cutting a hole <code>$x</code> into it. The hole is a part of the
-formula that is a term or a statement, never an operator on its own. An operator is no object
+formula that is a term or a statement, never an operator on its own. An operator is not an object
 (<a href="../statements-terms-and-sorts/#sec-5-3">§5.3</a>), so no equation names one: <code>use f = g</code> for two function symbols (<code>arity f 1, g 1</code>) is a type
 error, and an equation of their values rewrites <code>f a</code>, the hole being the term <code>f a</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">load</span> equality<span class="p">,</span> logic
@@ -892,8 +892,8 @@ required is a type error -- also an equivalence of two predicates:</p>
                             <span class="c1">; an operator without its arguments -- apply it to its 1 argument, e.g. `P a`</span>
 </code></pre></div>
 <p>State it for the arguments instead: <code>use ∀ x (P x ⇔ Q x)</code> (with <code>load logic</code>), and <code>P a</code> gives <code>Q a</code>.
-A binder (<code>∀</code>, <code>∃</code>) is no hole either. An operator variable (<code>var ∘</code> with <code>infix ∘</code>) is a
-different thing: it matches an operator by itself, through the unifier (<code>∘ := +</code>), not as a hole.</p>
+A binder (<code>∀</code>, <code>∃</code>) is no hole either. An operator variable (<code>var ⋆</code> with <code>notation _⋆_</code>) is a
+different thing: it matches an operator by itself, through the unifier (<code>⋆ := +</code>), not as a hole.</p>
 <p>The quantifiers are declared in <code>logic.kurt</code>, which gives them their roles
 (<code>builtin forall universal, exists existential</code>, <a href="../session-toggles-and-output/">§10</a>): the engine strips,
 closes <code>let</code> with, and opens <code>pick</code> from, only the binders with these roles.
@@ -928,7 +928,8 @@ Kurt's own <code>propositional.kurt</code>, and a file <code>propositional.kurt<
 path is an error (rename it) — <code>def</code>, and the checks built on the packaged
 theories, rely on their exact content. (A name with a directory, <code>load
 ./propositional</code> or <code>load lib/propositional</code>, is your own file, as written — not trusted, so
-under <code>--strict</code> it may not <code>use</code> anything.)</p>
+under <code>--strict</code> it may not <code>use</code> anything.) A text checked through the library (<code>check_text</code>, the
+playground's editor) that is a theory of Kurt word for word is trusted as that theory, under any name.</p>
 <p>The symbols declared by a <em>trusted</em> theory file — one that comes with Kurt,
 or one found via <code>-p DIR</code> — are <strong>frozen</strong>: no other file can declare them
 <code>flat</code> or <code>sym</code>, or put them into a <code>chain</code> in a way that
@@ -963,13 +964,28 @@ both sides -- a <code>def</code> is only conservative for a new symbol, so
 <code>const f</code> / <code>use f = 1</code> here and <code>def f = 2</code> in the loaded file is an error.
 A fact that two loaded files both pass on (from a file both of them load)
 is added once.</p>
+<p><strong>A <code>load</code> can make the file's own axioms contradict.</strong> A loaded theory adds facts about symbols the
+file may already use, and they hold for the file's earlier lines too: after <code>use false</code> and then
+<code>load propositional</code>, the file's <code>false</code> is propositional.kurt's, so its "bottom-elim" proves any
+statement from line 1. This is the same as loading first. The checks above only make sure that a
+symbol means the same on both sides, not that the file's axioms and the theory's agree: the axioms
+of a file are its own responsibility (<code>kurt --foundation</code> lists them).</p>
 <p><strong>A symbol is declared by one file only.</strong> The declarations of a symbol --
-<code>infix</code>, <code>prefix</code>, <code>postfix</code>, <code>arity</code>, <code>brackets</code>, <code>binder</code>, <code>flat</code>, <code>sym</code> --
+<code>notation</code>, <code>arity</code>, <code>binder</code>, <code>flat</code>, <code>sym</code> --
 come from the one file that declares it; Kurt remembers which (it travels
 with the exports). If two different files declare the same symbol, they
-can't be loaded together, in either order, directly or through other files:</p>
+can't be loaded together, in either order, directly or through other files.
+An operator is declared by its shape (<a href="../building-the-grammar/#sec-4-3">§4.3</a>): a file declares <code>_-_</code> or <code>-_</code>,
+<code>_:_</code> or <code>_:_→_</code>, not the token <code>-</code> or <code>:</code>. So two files may share a token by
+different shapes: lambda.kurt's <code>M : A</code> (<code>_:_</code>) and set.kurt's <code>f : A → B</code>
+(<code>_:_→_</code>) are loaded together. After <code>:</code>, the argument is read with the power
+of <code>_:_</code>; if <code>→</code> follows, the term is <code>f : A → B</code>, else <code>M : A</code>. Shapes that
+can't be read in one way are refused when they meet: a different power before
+the same first token, a shape that ends where another one goes on with an
+argument (<code>_!</code> and <code>_!_</code>), a fixed token inside one shape that is an operator
+of its own in another.</p>
 <div class="highlight"><pre><span></span><code>EvalError: `+` is declared in `number.kurt` and in `field.kurt` -- a symbol
-is declared by one file only, so these two can't be loaded together
+is declared by one file only, so these two can't be loaded together (see doc/kurt-ref.md `load`)
 </code></pre></div>
 <p>The reason: a theory's laws hold for everything written with its operators.
 number.kurt says <code>$a * $b = $b * $a</code> for every <code>$a</code>, <code>$b</code>; a theory of
@@ -980,7 +996,7 @@ matrices that declares its own <code>·</code> or <code>+</code> must not get th
 <li>linear algebra: a structure that declares its own operators, like
   <code>field.kurt</code>, <code>vectorspace.kurt</code> (and <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/mafi1/matrices.kurt"><code>proofs/mafi1/matrices.kurt</code></a>) -- not
   together with number.kurt;</li>
-<li><code>group.kurt</code> takes its operation as an argument (<code>group(G, (∘), e, inv)</code>),
+<li><code>group.kurt</code> takes its operation as an argument (<code>group(G, _⋆_, e, ι_)</code>),
   so it goes with either.</li>
 </ul>
 <p><strong>A theory loads what it uses.</strong> A file gets the symbols of the files that
@@ -996,7 +1012,7 @@ theory it doesn't load itself:</p>
 it). For a proof, this isn't noted -- <code>load number</code> and then <code>=</code> is fine --
 but <code>kurt --deps</code> lists such symbols for any file (<a href="../running-kurt/">§1</a>).</p>
 <p>The same file reached twice (two files both load number.kurt) is one
-declaration, not two. (number.kurt used to be called <code>arith.kurt</code>.) In one run of Kurt, a file is checked once and its exports
+declaration, not two. In one run of Kurt, a file is checked once and its exports
 are reused, as long as neither it nor a file it loads changed; only the
 file you check itself is always checked again (it prints its steps).</p>
 <p>The packaged theories (<a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a>), and roughly what each adds,
@@ -1027,7 +1043,7 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>set.kurt</code></td>
-<td>the sorts of the objects (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>): <code>sort set real</code> (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: <a href="../building-the-grammar/#sec-4-7">§4.7</a>): <code>in</code>/<code>∈</code>, <code>⊂</code> (<code>A ⊃ B</code> read as <code>B ⊂ A</code>, <code>x ∉ A</code> as <code>¬(x ∈ A)</code>: <code>inline</code>), <code>∪</code>, <code>∩</code>, separation <code>{ x ∈ A \| ... }</code> (no unrestricted <code>{ x \| ... }</code>, which would allow Russell's paradox; "separation-in": an element of a part of <code>A</code> is in <code>A</code>), sets by their elements <code>{a, b}</code> ("singleton", and generated rules, <a href="../session-toggles-and-output/">§10</a>), <code>∅</code> (also <code>{}</code>), <code>Pow</code>, ordered pairs and tuples (<code>(a, b)</code>, "pair-eq", <code>fst</code>, <code>snd</code>), Cartesian products <code>A × B</code>, mappings as sets of pairs (<code>f ∈ (A → B)</code>: <code>f ⊂ A × B</code> with one pair <code>(a, f a)</code> for each <code>a ∈ A</code>), "apply", "apply-in", "function-extensionality"</td>
+<td>the sorts of the objects (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>): <code>sort set real</code> (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: <a href="../building-the-grammar/#sec-4-7">§4.7</a>): <code>in</code>/<code>∈</code>, <code>⊂</code> (<code>A ⊃ B</code> read as <code>B ⊂ A</code>, <code>x ∉ A</code> as <code>¬(x ∈ A)</code>: <code>inline</code>), <code>∪</code>, <code>∩</code>, the difference <code>A ∖ B</code> ("in-setminus"), separation <code>{ x ∈ A \| ... }</code> (no rule for an unrestricted <code>{ x \| ... }</code>, which would allow Russell's paradox; "separation-in": an element of a part of <code>A</code> is in <code>A</code>), sets by their elements <code>{a, b}</code> ("singleton", and generated rules, <a href="../session-toggles-and-output/">§10</a>), <code>∅</code> (also <code>{}</code>), <code>Pow</code>, ordered pairs and tuples (<code>(a, b)</code>, "pair-eq", <code>fst</code>, <code>snd</code>), Cartesian products <code>A × B</code>, mappings as sets of pairs (<code>f : A → B</code>, read as <code>f ∈ map A B</code>: <code>f ⊂ A × B</code> with one pair <code>(a, f a)</code> for each <code>a ∈ A</code>; <code>:</code> and <code>→</code> only in this shape, <a href="../building-the-grammar/#sec-4-3">§4.3</a>), "apply", "apply-in", "function-extensionality", the composition <code>g ∘ f</code> of any two sets of pairs (<code>compose</code>, "in-compose", "compose-pairs": axioms, theorems in Lean; "compose-mapping", "compose-apply")</td>
 <td><code>propositional</code>, <code>equality</code>, <code>logic</code></td>
 </tr>
 <tr>
@@ -1042,7 +1058,7 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>divisibility.kurt</code></td>
-<td><code>even</code> and <code>odd</code> (every natural number is one of them, none both), the divisibility <code>∣</code> (<code>\mid</code>), <code>coprime</code>; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering)</td>
+<td><code>even</code> and <code>odd</code> (every natural number is one of them, none both), the divisibility <code>a divides b</code>, <code>coprime</code>; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering)</td>
 <td><code>natural</code></td>
 </tr>
 <tr>
@@ -1057,12 +1073,12 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>group.kurt</code></td>
-<td>groups: <code>group(G, (∘), e, inv)</code> defined by <code>closed</code>, <code>associative</code>, <code>identity</code>, <code>inverse</code>; rules for single steps ("group-associative", "group-right-inverse", ...); theorems: the identity and the inverse are unique, <code>inv (inv a) = a</code>. Also <code>abelian(G, (∘))</code> and <code>abeliangroup(G, (∘), e, inv)</code> (<code>group</code> and <code>abelian</code> together), with "abeliangroup-commute". <code>∘</code> is an operator variable, so it all holds for any group, e.g. <code>group(R, (+), 0, (-))</code></td>
+<td>groups: <code>group(G, _⋆_, e, ι_)</code> defined by <code>closed</code>, <code>associative</code>, <code>identity</code>, <code>inverse</code>; rules for single steps ("group-associative", "group-right-inverse", ...); theorems: the identity and the inverse are unique, <code>ι (ι a) = a</code>. Also <code>abelian(G, _⋆_)</code> and <code>abeliangroup(G, _⋆_, e, ι_)</code> (<code>group</code> and <code>abelian</code> together), with "abeliangroup-commute". <code>⋆</code> (<code>star</code>) and <code>ι</code> (<code>iota</code>) are operator variables, so it all holds for any group, e.g. <code>group(R, _+_, 0, -_)</code></td>
 <td><code>set</code></td>
 </tr>
 <tr>
 <td><code>finite.kurt</code></td>
-<td>finite sets: <code>injective</code>, <code>surjective</code>, <code>bijection(f, A, B)</code> (set.kurt's mappings), their composition <code>comp(g, f, A, C)</code>, the difference <code>A ∖ B</code>, the numbers below n <code>below(n)</code> = {0, ..., n - 1}, <code>hassize(A, n)</code> (A has n elements: a bijection from <code>below(n)</code> onto A) and <code>finite(A)</code>; theorems: ∅ has 0 elements, <code>{a}</code> 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. No <code>card</code> (a <code>def</code> needs a term, and Kurt has no description operator); one axiom, "nat-number" (an element of <code>Nat</code> is a number)</td>
+<td>finite sets: <code>injective</code>, <code>surjective</code>, <code>bijection(f, A, B)</code> (set.kurt's mappings), their composition set.kurt's <code>g ∘ f</code>, the numbers below n <code>below(n)</code> = {0, ..., n - 1}, <code>hassize(A, n)</code> (A has n elements: a bijection from <code>below(n)</code> onto A) and <code>finite(A)</code>; theorems: ∅ has 0 elements, <code>{a}</code> 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. No <code>card</code> (a <code>def</code> needs a term, and Kurt has no description operator); one axiom, "nat-number" (an element of <code>Nat</code> is a number)</td>
 <td><code>set</code>, <code>natural</code>, <code>interval</code></td>
 </tr>
 <tr>
@@ -1092,12 +1108,12 @@ declaring their own prerequisites via their own <code>load</code> lines:</p>
 </tr>
 <tr>
 <td><code>sequences.kurt</code></td>
-<td>sequences and series: <code>converges n L T</code> (by ε and N), its value <code>seqlim n T</code>, "converges-unique", the limit laws, "archimedes"; <code>series i a T</code> (the limit of the partial sums, "series-def", "series-intro"), the geometric series ("geometric")</td>
+<td>sequences and series: <code>converges n L T</code> (by ε and N), its value <code>lim n ∈ Nat ∞ T</code> (analysis.kurt's <code>lim</code>, its point widened to <code>ereal</code>; "converges-lim"), "converges-unique", the limit laws, "archimedes"; <code>series i a T</code> (the limit of the partial sums, "series-def", "series-intro"), the geometric series ("geometric"); the limits ∞ and -∞ (sort <code>ereal</code>, the set <code>EReal</code>, ℝ̄): <code>converges n ∞ T</code> ("converges-infinity", "converges-minus-infinity"), "infinity-no-limit", ∞ and -∞ are no numbers ("infinity-not-real")</td>
 <td><code>analysis</code></td>
 </tr>
 <tr>
 <td><code>derivative.kurt</code></td>
-<td>continuity <code>cont x a T</code>, differentiability <code>diff x a T</code> and the derivative <code>deriv x a T</code> (of <code>T</code> in <code>x</code> at <code>a</code>), defined by ε and δ ("cont-def", "diff-def", "deriv-intro"); the rules of differentiation (constant, <code>x</code>, sum, difference, constant factor, product, quotient, natural powers, chain rule), each with the differentiability it needs; differentiable implies continuous; Fermat ("deriv-max", "deriv-min"), the mean value theorem</td>
+<td>continuity <code>cont x a T</code>, differentiability <code>diff x a T</code> and the derivative <code>deriv x a T</code> (of <code>T</code> in <code>x</code> at <code>a</code>), defined by ε and δ in continuity.kurt ("cont-def", "diff-def", "deriv-intro"); the rules of differentiation (constant, <code>x</code>, sum, difference, constant factor, product, quotient, natural powers, chain rule), each with the differentiability it needs; differentiable implies continuous; Fermat ("deriv-max", "deriv-min"), the mean value theorem</td>
 <td><code>continuity</code></td>
 </tr>
 <tr>
@@ -1125,23 +1141,22 @@ ordinary Kurt schema <code>(⊢ $A) implies (⊢ □$A)</code>, while object mod
 <code>⊢ $A</code> and <code>⊢ ($A → $B)</code>. The turnstile is declared both prefix and infix: prefix <code>⊢ A</code> means
 theoremhood, binary <code>G ⊢ A</code> means derivability from a represented context, and two explicit rules
 identify prefix theoremhood with <code>empty ⊢ A</code>. <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/logic-encodings"><code>proofs/logic-encodings/</code></a> contains a small sequent
-calculus and an ordered-resource experiment without exchange, weakening, or contraction.</p>
+calculus, an ordered-resource experiment without exchange, weakening, or contraction, simple type
+theory (<code>hol.kurt</code>) and second-order logic (<code>second-order-leibniz.kurt</code>).</p>
 <p><code>modal.kurt</code> declares the optional sort <code>formula</code> for the formulas of modal logic, so a modal
 formula can't be written as a claim by itself (<code>use □P → P</code> is an error) -- a claim is <code>⊢ A</code>,
 "A is a theorem". The theory owns <code>∧</code>, <code>∨</code>, <code>¬</code>, <code>⇔</code> and <code>→</code> as its formula constructors, so it
 cannot be loaded together with <code>propositional.kurt</code> ("<code>¬</code> is declared in <code>modal.kurt</code> and in
 <code>propositional.kurt</code>") or any theory that loads it, nor with <code>lambda.kurt</code> (both declare <code>⊢</code>),
 without future namespaces.</p>
-<p>The former shallow theory with the same filename could not express sound necessitation because
-its formulas were Kurt statements: <code>%A implies □%A</code> also applied below an assumption. It was
-replaced. Moving the pretty aliases out of the minimal core lets the current <code>modal.kurt</code> own the
-paper symbols <code>∧</code>, <code>∨</code>, and <code>¬</code> as formula constructors without changing their role in
-<code>propositional.kurt</code>.</p>
+<p>Necessitation is sound because a modal formula is a term: as a schema over statements,
+<code>%A implies □%A</code> would also apply below an assumption. The core declares no aliases (<a href="#sec-8-1">§8.1</a>), so
+<code>modal.kurt</code> can own the symbols <code>∧</code>, <code>∨</code>, and <code>¬</code> as formula constructors.</p>
 <p><code>lambda.kurt</code> is another deep embedding. Its <code>type</code>, <code>term</code>, <code>index</code>, <code>ctx</code>, and <code>typing</code> sorts reject
 malformed typing judgments before proof search. De Bruijn terms <code>at zero</code>, <code>at (succ zero)</code>, and
 <code>abs A M</code> give complete variable, weakening, abstraction, and application rules using explicit
-contexts. Those judgments have the conventional surface <code>Γ ⊢ M : A</code>; the older prefix form
-<code>has Γ M A</code> remains available for compatibility. The theory also provides readable named terms:
+contexts. Those judgments have the conventional surface <code>Γ ⊢ M : A</code>; the prefix form
+<code>has Γ M A</code> has the same rules. The theory also provides readable named terms:
 <code>λ</code> is a real Kurt binder, so
 alpha-equivalent terms match, and its <code>beta</code> rule uses <code>sub</code> for capture-avoiding substitution.
 Compatible application rules give weak beta reduction <code>↦</code>; <code>⇝</code> is a deterministic left-to-right
@@ -1151,7 +1166,9 @@ need induction over encoded derivations (and a substitution lemma or parallel re
 the current first-order theory does not supply automatically.
 Pure Kurt currently expresses several sound named typing conveniences rather than the full named
 hypothetical-context abstraction rule; the de Bruijn representation supplies the general rule
-without extending the language. See <a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/27-type-and-reduce-lambda-terms.kurt"><code>tutorial/27-type-and-reduce-lambda-terms.kurt</code></a>.</p>
+without extending the language. See <a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/27-type-and-reduce-lambda-terms.kurt"><code>tutorial/27-type-and-reduce-lambda-terms.kurt</code></a>.
+lambda.kurt is loaded together with set.kurt: its <code>M : A</code> is the shape <code>_:_</code>, set.kurt's <code>f : A → B</code>
+the shape <code>_:_→_</code> (above). It is not loaded with modal.kurt: both declare <code>⊢</code>.</p>
 <p><code>load</code> with no arguments lists every file loaded so far, level by level.</p>
 <h3 id="what-gets-exported">What gets exported<a class="headerlink" href="#what-gets-exported" title="Permanent link">&para;</a></h3>
 <p>Not everything a loaded file declares becomes visible to whoever loads it. In short:</p>
@@ -1172,7 +1189,7 @@ without extending the language. See <a href="https://github.com/harmeling/kurt-l
 <td>a symbol that only local facts mention and the file doesn't declare at its top level (its name is free again for the loader)</td>
 </tr>
 <tr>
-<td>the symbols the file declares at its top level without <code>local</code> (<code>const</code>, <code>prop</code>, <code>infix</code>, <code>prefix</code>, <code>postfix</code>, <code>brackets</code>, <code>arity</code>, <code>binder</code>, <code>flat</code>, <code>sym</code>, <code>alias</code>, <code>chain</code>, a sort's signature): its vocabulary</td>
+<td>the symbols the file declares at its top level without <code>local</code> (<code>const</code>, <code>prop</code>, <code>notation</code>, <code>arity</code>, <code>binder</code>, <code>flat</code>, <code>sym</code>, <code>alias</code>, <code>chain</code>, a sort's signature): its vocabulary</td>
 <td>a declaration with <code>local</code> at its end (<code>const helper local</code>), a declaration inside a block</td>
 </tr>
 <tr>
@@ -1210,7 +1227,7 @@ and isn't declared at the top level (or only with <code>local</code>) is invisib
 from outside, freeing up its name for something else entirely unrelated in
 whatever file loads this one; a symbol that an exported fact needs but that
 is declared <code>local</code> is an error (drop the <code>local</code>, or mark the fact <code>local</code>
-too). (Before 0.9, a declaration alone exported nothing.) A symbol bound to the calculator (<code>builtin + add</code>, <a href="../session-toggles-and-output/">§10</a>) is exported too, even
+too). (Before 0.9, a declaration alone exported nothing.) A symbol bound to the calculator (<code>builtin _+_ add</code>, <a href="../session-toggles-and-output/">§10</a>) is exported too, even
 without a fact that mentions it: the binding is an axiom about it (<code>1 + 1 =
 2</code>, ...) -- e.g. matrix.kurt's literals <code>[ ]</code>, <code>det</code>, <code>transpose</code>. An
 alias (<code>alias</code>) travels automatically with whatever symbol it names, since
@@ -1229,7 +1246,7 @@ the loading file. Therefore a labelled exported formula remains schematic:
 <code>var p, q</code> followed by <code>use p and q "pq"</code> can match <code>A and B</code> after <code>load</code>, even if the loading
 file uses the printed names <code>p</code> and <code>q</code> as constants. This also applies to variables in function,
 infix, prefix and postfix operator position. Parser-facing declarations such as <code>arity f 1</code> and
-<code>infix ∘ 70 70</code> still travel so the notation remains writable, but the variable role does not.
+<code>notation _⋆_ 70 70</code> still travel so the notation remains writable, but the variable role does not.
 The original expression is retained for source and normal display; generated internal names
 never become part of Kurt source. Normal output makes this conversion visible beside the
 original <code>use</code> as <code>; schema: ...</code> (<a href="../the-theory/#sec-6-2">§6.2</a>), using stable <code>$</code>/<code>%</code> names instead of the internal fresh

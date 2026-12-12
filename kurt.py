@@ -51,7 +51,7 @@ from queue import Queue
 import threading   # debounced LSP checks and serialized access to session globals
 import uuid        # the id of a run (`RunState.run_id`)
 from dataclasses import dataclass, field
-from typing import IO, TYPE_CHECKING, AbstractSet, Any, ParamSpec, Protocol, Sequence, TypeAlias, TypeGuard, Literal, Callable, TypeVar, Generic, Iterable, Iterator, Optional, get_args
+from typing import IO, TYPE_CHECKING, AbstractSet, Any, NamedTuple, ParamSpec, Protocol, Sequence, TypeAlias, TypeGuard, Literal, Callable, TypeVar, Generic, Iterable, Iterator, Optional, get_args
 from pathlib import Path
 from fractions import Fraction   # exact numbers for `calc`: `0.1` is 1/10
 from importlib import resources
@@ -64,7 +64,7 @@ except ImportError:      # exotic/stripped-down Python builds lack the C extensi
     hashlib = None
 
 # config: general information
-version        = '0.13.1'     # the only place of the version (pyproject.toml reads it from here)
+version        = '0.14.0'     # the only place of the version (pyproject.toml reads it from here)
 made_by        = 'made by Stefan Harmeling, 2016-2026'
 
 def file_fingerprint() -> str:
@@ -94,14 +94,14 @@ proof_indent   =  4       # how much to indent for a `proof` block
 tab_indent     =  4       # tabs get converted to four spaces
 
 # config: the basic symbols of the kurt language as constants
-AND_SYMBOL   = 'and'         # conjunction (used for premises and conclusions)
-OR_SYMBOL    = 'or'          # disjunction (used by n-ary case elimination)
-IMPL_SYMBOL  = 'implies'     # implication 
+AND_SYMBOL   = '_and_'         # conjunction (used for premises and conclusions)
+OR_SYMBOL    = '_or_'          # disjunction (used by n-ary case elimination)
+IMPL_SYMBOL  = '_implies_'     # implication
 SUB_SYMBOL   = 'sub'         # substitution
 ANY_SORTS: frozenset[str] = frozenset({'any'})   # the sorts of a binder or variable over all objects
 CORE_SORTS = ('prop', 'any')      # the sorts every file knows: `any` the supersort of all, and of every symbol without a sort (todo 35), `prop` the judgment
 BOUND_SYMBOL = 'bound:'      # a binder's condition with its variable, `[bound:, x, x > 0]` (see `mark_bound_variables`)
-NOT_SYMBOL   = 'not'         # negation
+NOT_SYMBOL   = 'not_'         # negation
 TRUE_SYMBOL  = 'true'        # true
 FALSE_SYMBOL = 'false'       # false
 COMMA_SYMBOL = ','           # listing stuff
@@ -115,11 +115,40 @@ def is_ellipsis(e: 'Expr') -> bool:
 SPACE_SYMBOL = ' '           # function application
 LOCAL_SYMBOL = 'local'       # marks a label (and its formula/def) as not exported by `load`
 
+# An operator is stored by its shape (todo 73): `a + b` is `[_+_, a, b]`, `- a` is `[-_, a]`, `n !` is `[_!, n]`, as a
+# mixfix term `f : A → B` is `[_:_→_, f, A, B]`. The parser reads the token (`+`), the term names the shape, so the
+# prefix and the infix `-` are two symbols. Application (the space) and the comma of lists and tuples are no shapes:
+# `f x` is `[f, x]`, `(a, b)` is `[(,), [,, a, b]]`.
+UNSHAPED_INFIXES = (SPACE_SYMBOL, COMMA_SYMBOL)
+
+def infix_shape(op: str) -> str:
+    return op if op in UNSHAPED_INFIXES else f'_{op}_'
+
+def prefix_shape(op: str) -> str:
+    return f'{op}_'
+
+def postfix_shape(op: str) -> str:
+    return f'_{op}'
+
+def op_token_of(symbol: str) -> str:
+    # the token of an operator's shape, `_+_` -> `+` (to write it in Kurt source, in a label); another symbol as it is
+    return shape_kind_token(symbol)[1]
+
+def shape_kind_token(shape: str) -> tuple[str, str]:
+    # the kind and the token of the shape of an operator, `_+_` -> ('infix', '+'), `-_` -> ('prefix', '-'); else ('', shape)
+    if len(shape) >= 3 and shape[0] == '_' and shape[-1] == '_' and '_' not in shape[1:-1]:
+        return 'infix', shape[1:-1]
+    if len(shape) >= 2 and shape[-1] == '_' and shape[0] != '_' and '_' not in shape.rstrip('_'):
+        return 'prefix', shape.rstrip('_')     # (also a function symbol, `g__`)
+    if len(shape) >= 2 and shape[0] == '_' and '_' not in shape[1:]:
+        return 'postfix', shape[1:]
+    return '', shape
+
 # not basic, but still necessary for our implementation of forall-intro and exists-intro
 FORALL_SYMBOL = 'forall'     # universal quantification
 EXISTS_SYMBOL = 'exists'     # existential quantification
-EQUAL_SYMBOL  = '='          # equality
-IFF_SYMBOL    = 'iff'        # equivalence
+EQUAL_SYMBOL  = '_=_'          # equality
+IFF_SYMBOL    = '_iff_'        # equivalence
 
 # symmetric operators whose arguments are never sorted, since `def` requires LHS and RHS to be in
 # a certain order
@@ -136,7 +165,7 @@ CALCULATOR_OPERATIONS = ('add', 'subtract', 'negate', 'multiply', 'divide', 'pow
 # a bracket pair bound to `matrixbrackets` makes literals of vectors and matrices (matrix.kurt's
 # `builtin [ ] matrixbrackets`): `[1, 2, 3]` a row, `[[1, 2], [3, 4]]` rows, `[[1], [3]]` a column --
 # computed exactly by the operations; a role of a bracket pair is given with both brackets of a
-# declared pair (`brackets [ ]`), and a bracket pair takes no other role
+# declared pair (`notation [_]`), and a bracket pair takes no other role
 MATRIX_BRACKETS = 'matrixbrackets'
 CALCULATOR_LITERALS = (MATRIX_BRACKETS,)
 BRACKET_ROLES = CALCULATOR_LITERALS + ('setbrackets',)
@@ -182,7 +211,8 @@ BUILTIN_ROLES = CALCULATOR_ROLES + tuple(ENGINE_ROLES)
 
 def shown_builtin_symbol(symbol: str) -> str:
     # a bracket pair is stored as `[$$$]` (its terms), and written as both brackets, `[ ]`
-    return symbol.replace('$$$', ' ') if '$$$' in symbol else symbol
+    # (an operator by its token, `_+_` as `+`)
+    return symbol.replace('$$$', ' ') if '$$$' in symbol else op_token_of(symbol) if '_' in symbol else symbol
 
 # `_EMBEDDED_THEORIES` is populated (from `theories/*.kurt`) only in the generated single-file
 # bundle produced by `scripts/build_standalone.py` -- empty here, in the real source file. It
@@ -252,8 +282,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; absolute value\n'
                   'const abs\n'
                   'arity abs 1\n'
-                  'tex abs \\left|$1\\right|\n'
-                  'lean abs |$1|\n'
+                  'tex abs_ \\left|$1\\right|\n'
+                  'lean abs_ |$1|\n'
                   'use $a >= 0  ⇒  abs($a) = $a                "abs-nonneg"\n'
                   'use $a < 0  ⇒  abs($a) = -$a                "abs-neg"\n'
                   'use abs($a) >= 0                            "abs-ge-zero"\n'
@@ -265,9 +295,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; finite sums: `sum i (a, b) T` is T(a) + T(a+1) + ... + '
                   'T(b); the empty sum, for `a > b`, is 0\n'
                   'const sum\n'
-                  'arity sum _ (_, _) _      ; the variable, the range `(a, '
+                  'notation sum_(_,_)_ 65   ; the variable, the range `(a, '
                   'b)`, the body\n'
-                  'binder sum 65\n'
+                  'binder sum\n'
                   'tex sum \\sum_{$1=$2}^{$3} $4\n'
                   '; in Lean: `$1`, `$2` the range, `$3` the body (a function) '
                   '-- for `a <= b` the sum of `T(b), T(b - 1), ...,\n'
@@ -287,9 +317,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; maximum and minimum: a value of `T` that is attained, '
                   'and that no other value exceeds\n'
                   'const max, min\n'
-                  'arity max 2\n'
-                  'arity min 2\n'
-                  'binder max 65, min 65\n'
+                  'notation max__ 65\n'
+                  'notation min__ 65\n'
+                  'binder max, min\n'
                   'tex max \\max_{$1} $2\n'
                   'tex min \\min_{$1} $2\n'
                   '; in Lean with a condition: `$1` the condition, `$2` the '
@@ -314,9 +344,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; condition (`sub $x $v %C`), the argmax term would be the '
                   'value of another `sub`, inside it.\n'
                   'const argmax, argmin\n'
-                  'arity argmax 2\n'
-                  'arity argmin 2\n'
-                  'binder argmax 65, argmin 65\n'
+                  'notation argmax__ 65\n'
+                  'notation argmin__ 65\n'
+                  'binder argmax, argmin\n'
                   'tex argmax \\operatorname{arg\\,max}_{$1} $2\n'
                   'tex argmin \\operatorname{arg\\,min}_{$1} $2\n'
                   "; in Lean: a choice (Hilbert's ε) of an element where `T` "
@@ -341,9 +371,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; `T`, for a condition that holds for at least one `$a`, '
                   'and values that are bounded by `$b`\n'
                   'const sup, inf\n'
-                  'arity sup 2\n'
-                  'arity inf 2\n'
-                  'binder sup 65, inf 65\n'
+                  'notation sup__ 65\n'
+                  'notation inf__ 65\n'
+                  'binder sup, inf\n'
                   'tex sup \\sup_{$1} $2\n'
                   'tex inf \\inf_{$1} $2\n'
                   'lean sup (sSup (Set.image $2 {x_ | $1 x_}))\n'
@@ -368,16 +398,25 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; these `v` come arbitrarily close to, otherwise every '
                   'number would be a limit\n'
                   'const lim\n'
-                  'arity lim 3\n'
-                  'binder lim 65\n'
+                  'notation lim___ 65\n'
+                  'binder lim\n'
                   'tex lim \\lim_{$1 \\to $2} $3\n'
                   "; in Lean: Mathlib's limit along the punctured "
                   'neighbourhoods of the point (with a condition: of\n'
                   '; the points with it) -- `$1` the point, `$2` the body; '
-                  'with a condition `$1` the condition\n'
-                  'lean lim (Filter.limUnder (nhdsWithin $1 {$1}ᶜ) $2)\n'
-                  'lean lim (Filter.limUnder (nhdsWithin $2 ({$2}ᶜ ∩ {x_ | $1 '
-                  'x_})) $3)\n'
+                  'with a condition `$1` the condition. The\n'
+                  "; point is one of Mathlib's extended reals `EReal` (a "
+                  "number is cast), so that sequences.kurt's\n"
+                  '; `lim n ∈ Nat ∞ T` is the limit along the natural numbers; '
+                  'for a number `a` the filter is the\n'
+                  '; punctured neighbourhood of `a` in ℝ ("lim-intro" proves '
+                  'it)\n'
+                  'lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ '
+                  ': EReal)) (nhdsWithin (($1 : EReal)) {(($1 : EReal))}ᶜ)) '
+                  '$2)\n'
+                  'lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ '
+                  ': EReal)) (nhdsWithin (($2 : EReal)) {(($2 : EReal))}ᶜ) ⊓ '
+                  'Filter.principal {x_ | $1 x_}) $3)\n'
                   'use (∀ $e > 0 ∃ $d > 0 ∀ $y ((0 < abs($y - $a) ∧ abs($y - '
                   '$a) < $d)  ⇒  abs((sub $v $y $T) - $L) < $e))  ⇒  (lim $v '
                   '$a $T) = $L   "lim-intro"\n'
@@ -399,7 +438,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   'file).\n'
                   'const tends\n'
                   'arity tends 4\n'
-                  'binder tends 90                 ; the variable, the point '
+                  'binder tends                    ; the variable, the point '
                   'and the limit (outside), then the body\n'
                   'prop tends 0\n'
                   'tex tends $4 \\underset{$1 \\to $2}{\\longrightarrow} $3\n'
@@ -574,8 +613,15 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   'lean "tends-def" intros; beta_reduce; first | exact key _ _ '
                   '_ | (rw [key]; simp only [and_comm, and_left_comm, '
                   'and_assoc])\n'
-                  'lean "tends-lim" intros; exact Filter.Tendsto.limUnder_eq '
-                  '‹_›\n'
+                  'lean "tends-lim" have e : ∀ a : ℝ, Filter.comap (fun x_ : ℝ '
+                  '=> (x_ : EReal)) (nhdsWithin ((a : EReal)) {((a : '
+                  'EReal))}ᶜ) = nhdsWithin a {a}ᶜ := by\n'
+                  'lean "tends-lim"   intro a; rw [nhdsWithin, nhdsWithin, '
+                  'Filter.comap_inf, Filter.comap_principal, ← '
+                  'EReal.isEmbedding_coe.isInducing.nhds_eq_comap]; congr 2; '
+                  'ext x; simp\n'
+                  'lean "tends-lim" intros; rw [e]; exact '
+                  'Filter.Tendsto.limUnder_eq ‹_›\n'
                   'lean "tends-unique" intros; casesm* _ ∧ _; exact '
                   'tendsto_nhds_unique ‹_› ‹_›\n'
                   'lean "tends-const" intros; exact tendsto_const_nhds\n'
@@ -591,6 +637,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   'Filter.Tendsto.mul ‹_› ‹_›\n'
                   'lean "tends-div" intros; casesm* _ ∧ _; exact '
                   'Filter.Tendsto.div ‹_› ‹_› ‹_›\n'
+                  'lean "lim-intro" have e : ∀ a : ℝ, Filter.comap (fun x_ : ℝ '
+                  '=> (x_ : EReal)) (nhdsWithin ((a : EReal)) {((a : '
+                  'EReal))}ᶜ) = nhdsWithin a {a}ᶜ := by\n'
+                  'lean "lim-intro"   intro a; rw [nhdsWithin, nhdsWithin, '
+                  'Filter.comap_inf, Filter.comap_principal, ← '
+                  'EReal.isEmbedding_coe.isInducing.nhds_eq_comap]; congr 2; '
+                  'ext x; simp\n'
                   'lean "lim-intro" have key : ∀ (f : ℝ → ℝ) (a L : ℝ), (∀ e, '
                   '0 < e → ∃ d, 0 < d ∧ ∀ y, (0 < |y - a| ∧ |y - a| < d) → |f '
                   'y - L| < e) → Filter.limUnder (nhdsWithin a {a}ᶜ) f = L := '
@@ -602,9 +655,17 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   'lean "lim-intro"   exact ⟨d, hd, fun y hy1 hy2 => H y '
                   '⟨abs_pos.mpr (sub_ne_zero.mpr hy1), by rwa [Real.dist_eq] '
                   'at hy2⟩⟩\n'
-                  'lean "lim-intro" intros; beta_reduce at *; apply key; first '
-                  '| assumption | ((try simp only [and_comm, and_left_comm, '
-                  'and_assoc] at *); assumption)\n'
+                  'lean "lim-intro" intros; beta_reduce at *; rw [e]; apply '
+                  'key; first | assumption | ((try simp only [and_comm, '
+                  'and_left_comm, and_assoc] at *); assumption)\n'
+                  'lean "lim-cond-intro" have e : ∀ (C : ℝ → Prop) (a : ℝ), '
+                  'Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin ((a : '
+                  'EReal)) {((a : EReal))}ᶜ) ⊓ Filter.principal {x_ | C x_} = '
+                  'nhdsWithin a ({a}ᶜ ∩ {x_ | C x_}) := by\n'
+                  'lean "lim-cond-intro"   intro C a; rw [nhdsWithin, '
+                  'nhdsWithin, Filter.comap_inf, Filter.comap_principal, ← '
+                  'EReal.isEmbedding_coe.isInducing.nhds_eq_comap, inf_assoc, '
+                  'Filter.inf_principal]; congr 2; ext x; simp\n'
                   'lean "lim-cond-intro" have key : ∀ (C : ℝ → Prop) (f : ℝ → '
                   'ℝ) (a L : ℝ), (∀ d, 0 < d → ∃ y, C y ∧ 0 < |y - a| ∧ |y - '
                   'a| < d) → (∀ e, 0 < e → ∃ d, 0 < d ∧ ∀ y, (C y ∧ 0 < |y - '
@@ -630,8 +691,43 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   '⟨hy.2, abs_pos.mpr (sub_ne_zero.mpr hy.1), by rwa '
                   '[Real.dist_eq] at hyd⟩⟩\n'
                   'lean "lim-cond-intro" intros; beta_reduce at *; casesm* _ ∧ '
-                  '_; apply key <;> first | assumption | ((try simp only '
-                  '[and_comm, and_left_comm, and_assoc] at *); assumption)\n',
+                  '_; rw [e]; apply key <;> first | assumption | ((try simp '
+                  'only [and_comm, and_left_comm, and_assoc] at *); '
+                  'assumption)\n'
+                  '\n'
+                  ';; absolute value, two theorems\n'
+                  '; a number is at most its absolute value, and so is its '
+                  'negative (proved: three cases; the\n'
+                  "; cases are about a `let x`, since a `case` doesn't close "
+                  'for a schema variable `$a`)\n'
+                  'show abs($a) >= $a     "abs-ge-self"\n'
+                  'proof\n'
+                  '    let x\n'
+                  '        x < 0 ∨ x = 0 ∨ x > 0\n'
+                  '        case x < 0\n'
+                  '            abs(x) >= 0\n'
+                  '            abs(x) > x\n'
+                  '            abs(x) >= x\n'
+                  '        case x = 0\n'
+                  '            abs(x) >= 0\n'
+                  '            abs(x) >= x\n'
+                  '        case x > 0\n'
+                  '            x >= 0\n'
+                  '            abs(x) = x\n'
+                  '            abs(x) >= x\n'
+                  '        abs(x) >= x\n'
+                  '    abs($a) >= $a\n'
+                  'qed\n'
+                  '\n'
+                  'show abs($a) >= -$a     "abs-ge-neg"\n'
+                  'proof\n'
+                  '    abs(-$a) >= -$a\n'
+                  '    abs($a) = abs($a - 0)\n'
+                  '        = abs(0 - $a)\n'
+                  '        = abs(0 + (-$a))\n'
+                  '        = abs(-$a)\n'
+                  '        >= -$a\n'
+                  'qed\n',
  'complex.kurt': '; complex -- the complex numbers, `real ⊂ complex ⊂ set`, '
                  'the laws of a field with the unit `i`\n'
                  ';\n'
@@ -673,11 +769,11 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '; in the reals of number.kurt.\n'
                  'load propositional, equality, set, number, natural\n'
                  'sort set complex real\n'
-                 'complex + 0 1 2\n'
-                 'complex - 0 1 2\n'
-                 'complex * 0 1 2\n'
-                 'complex / 0 1 2\n'
-                 'complex ^ 0 1 2\n'
+                 'complex _+_ 0 1 2\n'
+                 'complex _-_ 0 1 2, -_ 0 1\n'
+                 'complex _*_ 0 1 2\n'
+                 'complex _/_ 0 1 2\n'
+                 'complex _^_ 0 1 2\n'
                  '\n'
                  'complex i\n'
                  'builtin i imaginary                  ; `calc on` computes '
@@ -737,12 +833,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'const re, im\n'
                  'arity re 1\n'
                  'arity im 1\n'
-                 'real re 0\n'
-                 'complex re 1\n'
-                 'real im 0\n'
-                 'complex im 1\n'
-                 'tex re \\operatorname{Re}($1)\n'
-                 'tex im \\operatorname{Im}($1)\n'
+                 'real re_ 0\n'
+                 'complex re_ 1\n'
+                 'real im_ 0\n'
+                 'complex im_ 1\n'
+                 'tex re_ \\operatorname{Re}($1)\n'
+                 'tex im_ \\operatorname{Im}($1)\n'
                  'use re($a) + i * im($a) = $a                 '
                  '"complex-decomp"\n'
                  'use re($a) = re($b) ∧ im($a) = im($b) ⇒ $a = $b   '
@@ -761,8 +857,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  ';; the conjugate\n'
                  'const conj\n'
                  'arity conj 1\n'
-                 'complex conj 0 1\n'
-                 'tex conj \\overline{$1}\n'
+                 'complex conj_ 0 1\n'
+                 'tex conj_ \\overline{$1}\n'
                  'use conj(conj($a)) = $a                      "conj-conj"\n'
                  'use conj($a + $b) = conj($a) + conj($b)      "conj-add"\n'
                  'use conj($a * $b) = conj($a) * conj($b)      "conj-mul"\n'
@@ -773,9 +869,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  ';; the modulus: a non-negative real, `|z|² = Re² + Im²`\n'
                  'const cabs\n'
                  'arity cabs 1\n'
-                 'real cabs 0\n'
-                 'complex cabs 1\n'
-                 'tex cabs \\left|$1\\right|\n'
+                 'real cabs_ 0\n'
+                 'complex cabs_ 1\n'
+                 'tex cabs_ \\left|$1\\right|\n'
                  'use cabs($a) * cabs($a) = re($a) * re($a) + im($a) * '
                  'im($a)   "cabs-sq"\n'
                  'use cabs($a) >= '
@@ -793,13 +889,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '; way), `^` of two complex numbers `k_cpow` (the real power '
                  "on reals, Mathlib's `cpow` otherwise)\n"
                  'lean complex ℂ\n'
-                 'lean complex ^ k_cpow $1 $2\n'
+                 'lean complex _^_ k_cpow $1 $2\n'
                  'lean i Complex.I\n'
                  'lean Complex (ZFSet.range k_embC)\n'
-                 'lean re Complex.re $1\n'
-                 'lean im Complex.im $1\n'
-                 'lean conj (starRingEnd ℂ) $1\n'
-                 'lean cabs ‖$1‖\n'
+                 'lean re_ Complex.re $1\n'
+                 'lean im_ Complex.im $1\n'
+                 'lean conj_ (starRingEnd ℂ) $1\n'
+                 'lean cabs_ ‖$1‖\n'
                  '\n'
                  ';; the rules as theorems of Mathlib (`lean "label" TACTIC`, '
                  'as in number.kurt)\n'
@@ -883,7 +979,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                     ';; syntax\n'
                     'const cont, diff, deriv\n'
                     'arity cont 3, diff 3, deriv 3\n'
-                    'binder cont 90, diff 90, deriv 90 ; the variable, then '
+                    'binder cont, diff, deriv          ; the variable, then '
                     'the point (outside of the scope), then the body\n'
                     'prop cont 0, diff 0\n'
                     'tex cont \\operatorname{cont}_{$1=$2} $3\n'
@@ -1179,11 +1275,11 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                     'lean "mean-value" exact ⟨c, by first | exact ⟨h1, h2, h3⟩ '
                     '| (simp only [and_comm, and_left_comm, and_assoc]; exact '
                     '⟨h1, h2, h3⟩) | tauto⟩\n',
- 'divisibility.kurt': '; divisibility -- even and odd numbers, `∣`, `coprime`, '
-                      'and the lowest terms of a rational\n'
+ 'divisibility.kurt': '; divisibility -- even and odd numbers, `divides`, '
+                      '`coprime`, and the lowest terms of a rational\n'
                       ';\n'
                       '; covers: `even` and `odd` (every natural number is one '
-                      'of them, none is both), the divisibility `∣` (`\\mid`) '
+                      'of them, none is both), the divisibility `a divides b` '
                       'of\n'
                       '; natural numbers and `coprime`; and "lowest-terms": '
                       'every positive rational is m / n with coprime natural '
@@ -1197,6 +1293,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       'load number\n'
                       'load logic\n'
                       'load natural\n'
+                      'calc on\n'
                       'default real              ; every symbol of this file '
                       'is a number, except where said otherwise:\n'
                       '\n'
@@ -1241,13 +1338,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '                        n = 2 * k + 1\n'
                       '                        k ∈ Nat\n'
                       '                        n + 1 = 2 * k + 1 + 1\n'
-                      '                        calc on\n'
                       '                        n + 1 = 2 * k + 2\n'
-                      '                        calc off\n'
                       '                        2 * (k + 1) = 2 * k + 2 * 1\n'
-                      '                        calc on\n'
                       '                        2 * (k + 1) = 2 * k + 2\n'
-                      '                        calc off\n'
                       '                        n + 1 = 2 * (k + 1)\n'
                       '                        k + 1 ∈ Nat\n'
                       '                        k + 1 ∈ Nat ∧ n + 1 = 2 * (k + '
@@ -1270,9 +1363,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '        2 * j ∈ Nat\n'
                       '        2 * j + 1 ≠ 0                                 ; '
                       'nat-succ-ne-zero\n'
-                      '        calc on\n'
                       '        2 * 0 ≠ 2 * j + 1\n'
-                      '        calc off\n'
                       '    ∀ $j ∈ Nat (2 * 0 ≠ 2 * $j + 1)\n'
                       '    ; k → k + 1\n'
                       '    let k ∈ Nat\n'
@@ -1289,9 +1380,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '                                      = 2 * 0 + 1\n'
                       '                        2 * k + 2 * 1 + (- 1) = 2 * 0 + '
                       '1 + (- 1)\n'
-                      '                        calc on\n'
                       '                        2 * k + 1 = 0\n'
-                      '                        calc off\n'
                       '                        2 * k + 1 ≠ '
                       '0                         ; nat-succ-ne-zero\n'
                       '                        ¬(2 * k + 1 = 0)\n'
@@ -1314,9 +1403,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '1 + 1\n'
                       '                            2 * k + 2 * 1 + (- 2) = 2 * '
                       'm + 2 * 1 + 1 + (- 2)\n'
-                      '                            calc on\n'
                       '                            2 * k = 2 * m + 1\n'
-                      '                            calc off\n'
                       '                            2 * k ≠ 2 * m + 1\n'
                       '                            ¬(2 * k = 2 * m + 1)\n'
                       '                            2 * k = 2 * m + 1 ∧ ¬(2 * k '
@@ -1408,36 +1495,37 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       'qed\n'
                       '\n'
                       ';; divisibility\n'
-                      'infix divides 20 20\n'
-                      'prop divides 0\n'
-                      'alias ∣ divides\n'
-                      'def $a ∣ $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * $k)       '
-                      '"divides"\n'
+                      'notation _divides_ 20 20\n'
+                      'prop _divides_ 0\n'
+                      'tex _divides_ $1 \\mid $2\n'
+                      'def $a divides $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * '
+                      '$k)       "divides"\n'
                       '\n'
-                      'show $a ∈ Nat  ⇒  $a ∣ $a     "divides-refl"\n'
+                      'show $a ∈ Nat  ⇒  $a divides $a     "divides-refl"\n'
                       'proof\n'
                       '    assume $a ∈ Nat\n'
                       '        1 ∈ Nat\n'
                       '        $a = $a * 1\n'
                       '        1 ∈ Nat ∧ $a = $a * 1\n'
                       '        ∃ $k ($k ∈ Nat ∧ $a = $a * $k)\n'
-                      '        $a ∣ $a\n'
+                      '        $a divides $a\n'
                       'qed\n'
                       '\n'
-                      'show $a ∈ Nat  ⇒  1 ∣ $a     "one-divides"\n'
+                      'show $a ∈ Nat  ⇒  1 divides $a     "one-divides"\n'
                       'proof\n'
                       '    assume $a ∈ Nat\n'
                       '        $a = 1 * $a\n'
                       '        $a ∈ Nat ∧ $a = 1 * $a\n'
                       '        ∃ $k ($k ∈ Nat ∧ $a = 1 * $k)\n'
-                      '        1 ∣ $a\n'
+                      '        1 divides $a\n'
                       'qed\n'
                       '\n'
-                      'show $a ∣ $b ∧ $b ∣ $c  ⇒  $a ∣ $c     "divides-trans"\n'
+                      'show $a divides $b ∧ $b divides $c  ⇒  $a divides '
+                      '$c     "divides-trans"\n'
                       'proof\n'
-                      '    assume $a ∣ $b ∧ $b ∣ $c\n'
-                      '        $a ∣ $b\n'
-                      '        $b ∣ $c\n'
+                      '    assume $a divides $b ∧ $b divides $c\n'
+                      '        $a divides $b\n'
+                      '        $b divides $c\n'
                       '        ∃ $k ($k ∈ Nat ∧ $b = $a * $k)\n'
                       '        ∃ $k ($k ∈ Nat ∧ $c = $b * $k)\n'
                       '        pick k with k ∈ Nat ∧ $b = $a * k\n'
@@ -1450,43 +1538,42 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '                k * j ∈ Nat\n'
                       '                k * j ∈ Nat ∧ $c = $a * (k * j)\n'
                       '                ∃ $l ($l ∈ Nat ∧ $c = $a * $l)\n'
-                      '                $a ∣ $c\n'
+                      '                $a divides $c\n'
                       'qed\n'
                       '\n'
                       '; even means divisible by 2\n'
-                      'show even $m  ⇔  2 ∣ $m     "even-divides"\n'
+                      'show even $m  ⇔  2 divides $m     "even-divides"\n'
                       'proof\n'
                       '    assume even $m\n'
                       '        ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)\n'
-                      '        2 ∣ $m\n'
-                      '    assume 2 ∣ $m\n'
+                      '        2 divides $m\n'
+                      '    assume 2 divides $m\n'
                       '        ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)\n'
                       '        even $m\n'
                       'qed\n'
                       '\n'
                       '; coprime: 1 is the only common divisor\n'
-                      'arity coprime (_, _)\n'
-                      'def coprime($a, $b)  ⇔  ∀ $d ∈ Nat ($d ∣ $a ∧ $d ∣ $b  '
-                      '⇒  $d = 1)     "coprime"\n'
+                      'notation coprime(_,_)\n'
+                      'def coprime($a, $b)  ⇔  ∀ $d ∈ Nat ($d divides $a ∧ $d '
+                      'divides $b  ⇒  $d = 1)     "coprime"\n'
                       '\n'
                       'show coprime($a, $b)  ⇒  ¬(even $a ∧ even $b)     '
                       '"coprime-not-both-even"\n'
                       'proof\n'
                       '    assume coprime($a, $b)\n'
-                      '        ∀ $d ∈ Nat ($d ∣ $a ∧ $d ∣ $b  ⇒  $d = 1)\n'
+                      '        ∀ $d ∈ Nat ($d divides $a ∧ $d divides $b  ⇒  '
+                      '$d = 1)\n'
                       '        assume even $a ∧ even $b\n'
                       '            even $a\n'
                       '            even $b\n'
-                      '            2 ∣ $a                                     '
-                      '; even-divides\n'
-                      '            2 ∣ $b                                     '
-                      '; even-divides\n'
-                      '            2 ∣ $a ∧ 2 ∣ $b\n'
-                      '            2 ∣ $a ∧ 2 ∣ $b  ⇒  2 = 1\n'
+                      '            2 divides '
+                      '$a                                     ; even-divides\n'
+                      '            2 divides '
+                      '$b                                     ; even-divides\n'
+                      '            2 divides $a ∧ 2 divides $b\n'
+                      '            2 divides $a ∧ 2 divides $b  ⇒  2 = 1\n'
                       '            2 = 1\n'
-                      '            calc on\n'
                       '            2 ≠ 1\n'
-                      '            calc off\n'
                       '            ¬(2 = 1)\n'
                       '            2 = 1 ∧ ¬(2 = 1)\n'
                       '            false\n'
@@ -1560,9 +1647,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '                $q = m / n\n'
                       '                ; m and n are coprime\n'
                       '                let d ∈ Nat\n'
-                      '                    assume d ∣ m ∧ d ∣ n\n'
-                      '                        d ∣ m\n'
-                      '                        d ∣ n\n'
+                      '                    assume d divides m ∧ d divides n\n'
+                      '                        d divides m\n'
+                      '                        d divides n\n'
                       '                        ∃ $k ($k ∈ Nat ∧ m = d * $k)\n'
                       '                        ∃ $k ($k ∈ Nat ∧ n = d * $k)\n'
                       '                        pick a with a ∈ Nat ∧ m = d * '
@@ -1625,8 +1712,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       '⊥                          ; lt-ge-contra\n'
                       '                                ¬¬(d = 1)\n'
                       '                                d = 1\n'
-                      '                ∀ $d ∈ Nat ($d ∣ m ∧ $d ∣ n  ⇒  $d = '
-                      '1)\n'
+                      '                ∀ $d ∈ Nat ($d divides m ∧ $d divides '
+                      'n  ⇒  $d = 1)\n'
                       '                coprime(m, n)\n'
                       '                m ∈ Nat ∧ n ∈ Nat ∧ n ≠ 0 ∧ coprime(m, '
                       'n) ∧ $q = m / n\n'
@@ -1637,7 +1724,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       'qed\n'
                       '\n'
                       ';; the theorems Kurt proves above, as theorems of '
-                      'Mathlib (see natural.kurt): `coprime` and `∣` unfolded\n'
+                      'Mathlib (see natural.kurt): `coprime` and `divides` '
+                      'unfolded\n'
                       'lean "even-or-odd" intro x hx; obtain ⟨n, rfl⟩ := '
                       '(k_mem_Nat x).mp hx; simp only [even, odd]\n'
                       'lean "even-or-odd" rcases Nat.even_or_odd\' n with ⟨k, '
@@ -1781,7 +1869,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                       'lean "lowest-terms"      obtain ⟨e, rfl⟩ := (k_mem_Nat '
                       'd).mp hd\n'
                       'lean "lowest-terms"      have dvd : ∀ c : ℕ, divides (e '
-                      ': ℝ) (c : ℝ) → e ∣ c := by\n'
+                      ': ℝ) (c : ℝ) → Dvd.dvd e c := by\n'
                       'lean "lowest-terms"        intro c hc; simp only '
                       '[divides] at hc; obtain ⟨s, hs⟩ := hc; casesm* _ ∧ _\n'
                       'lean "lowest-terms"        obtain ⟨s\', rfl⟩ := '
@@ -1809,20 +1897,20 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   'load propositional\n'
                   '\n'
                   ';; syntax\n'
-                  'infix = 20 20  ; higher binding power than space, equality '
-                  'is left-associative\n'
-                  'prop  = 0      ; equations are statements, however, the LHS '
+                  'notation _=_ 20 20 ; higher binding power than space, '
+                  'equality is left-associative\n'
+                  'prop _=_ 0     ; equations are statements, however, the LHS '
                   'and RHS can be anything\n'
                   'sym   =        ; equality is symmetric\n'
                   'chain =        ; equality is chainable\n'
-                  'builtin = equality  ; `def` may define with `=` (the '
+                  'builtin _=_ equality ; `def` may define with `=` (the '
                   "engine's equality)\n"
                   '\n'
                   '\n'
-                  'infix neq 20 20                       ; inequality -- a '
+                  'notation _neq_ 20 20                  ; inequality -- a '
                   'relation (`prop`), so `a ≠ b ≠ c` on one line is `a ≠ b ∧ b '
                   '≠ c`; not transitive (no `chain`)\n'
-                  'prop neq 0\n'
+                  'prop _neq_ 0\n'
                   'alias ≠ neq                          ; the word is the '
                   'standard name, the symbol its alias (doc/kurt-ref.md, '
                   '`alias`)\n'
@@ -1875,12 +1963,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '; uniqueness: `0` and `1`, `- λ` and `inv λ`. proofs/mafi1/ '
                'uses this theory.\n'
                'load propositional, equality, logic, set\n'
-               'infix + 60 60\n'
-               'infix times 70 70\n'
+               'notation _+_ 60 60\n'
+               'notation _times_ 70 70\n'
                'alias · times              ; the word is the standard name, '
                'the symbol its alias (doc/kurt-ref.md, `alias`)\n'
-               'infix - 60 60\n'
-               'prefix - 72\n'
+               'notation _-_ 60 60\n'
+               'notation -_ 72\n'
                '; `+` is associative and commutative for all terms (not only '
                'for the elements of K: no axiom says\n'
                '; anything else about the others), and `·` associative -- not '
@@ -2408,10 +2496,10 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'lean K def ZFSet.range (fun x : ℝ => k_emb x)\n'
                'lean 0 k_emb (0 : ℝ)\n'
                'lean 1 k_emb (1 : ℝ)\n'
-               'lean + def k_emb ((k_dec $1 : ℝ) + (k_dec $2 : ℝ))\n'
-               'lean times def k_emb ((k_dec $1 : ℝ) * (k_dec $2 : ℝ))\n'
-               'lean - def k_emb ((k_dec $1 : ℝ) - (k_dec $2 : ℝ))\n'
-               'lean - def k_emb (-(k_dec $1 : ℝ))\n'
+               'lean _+_ def k_emb ((k_dec $1 : ℝ) + (k_dec $2 : ℝ))\n'
+               'lean _times_ def k_emb ((k_dec $1 : ℝ) * (k_dec $2 : ℝ))\n'
+               'lean _-_ def k_emb ((k_dec $1 : ℝ) - (k_dec $2 : ℝ))\n'
+               'lean -_ def k_emb (-(k_dec $1 : ℝ))\n'
                'lean inv def k_emb ((k_dec $1 : ℝ)⁻¹)\n'
                'lean "zero-in-field" (try simp only [K_d0, ZFSet.mem_range, '
                'and_imp, forall_exists_index]); intros; (try subst_vars); '
@@ -2502,8 +2590,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 ';\n'
                 '; covers: injective, surjective and bijective mappings '
                 "(`bijection(f, A, B)`, set.kurt's mappings:\n"
-                '; sets of pairs), their composition, the difference of two '
-                'sets (`A ∖ B`), the numbers below n\n'
+                "; sets of pairs; their composition is set.kurt's `∘`), the "
+                'numbers below n\n'
                 "; (`below(n)` = {0, ..., n - 1}, the counting set of Lean's "
                 '`Fin n`), "A has n elements"\n'
                 '; (`hassize(A, n)`: n ∈ Nat and a bijection from below(n) '
@@ -2544,6 +2632,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'here is a `def` or a theorem.\n'
                 'load propositional, equality, logic, set, number, natural, '
                 'interval\n'
+                'calc on\n'
                 '\n'
                 '; the sorts of the variables (a fact gives no sort, '
                 'doc/kurt-ref.md §5.2): mappings and sets are\n'
@@ -2558,15 +2647,16 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '$x)                                          "nat-number"\n'
                 '\n'
                 '; injective, surjective and bijective mappings (of set.kurt: '
-                '`f ∈ (A → B)`, applied `f(x)`) -- each\n'
+                '`f : A → B`, applied `f(x)`) -- each\n'
                 '; of a tuple (`arity`: in Lean a function of its components)\n'
-                'arity injective (_, _), surjective (_, _, _), bijection (_, '
-                '_, _), hassize (_, _), below 1, finite 1\n'
+                'notation injective(_,_), surjective(_,_,_), bijection(_,_,_), '
+                'hassize(_,_)\n'
+                'arity below 1, finite 1\n'
                 'def injective($m, $A)  ⇔  ∀ x ∈ $A ∀ y ∈ $A ($m x = $m y  ⇒  '
                 'x = y)                 "injective"\n'
                 'def surjective($m, $A, $B)  ⇔  ∀ y ∈ $B ∃ x ∈ $A ($m x = '
                 'y)                          "surjective"\n'
-                'def bijection($m, $A, $B)  ⇔  $m ∈ ($A → $B) ∧ injective($m, '
+                'def bijection($m, $A, $B)  ⇔  $m : $A → $B ∧ injective($m, '
                 '$A) ∧ surjective($m, $A, $B)   "bijection"\n'
                 '\n'
                 '; the numbers below n, "A has n elements", "A is finite"\n'
@@ -2587,9 +2677,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '1                                                      '
                 '"lt-succ"\n'
                 'proof\n'
-                '    calc on\n'
                 '    0 < 1\n'
-                '    calc off\n'
                 '    0 + $n < 1 + $n                                    ; '
                 'lt-add\n'
                 '    $n < $n + 1\n'
@@ -2708,118 +2796,19 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '            $x ∈ below($n) ∨ $x = $n\n'
                 'qed\n'
                 '\n'
-                '; the composition of two mappings, x ↦ g(f(x)), as a set of '
-                'pairs\n'
-                'arity comp (_, _, _, _)\n'
-                'def comp($v, $u, $X, $Z) = {p ∈ $X × $Z | snd p = $v ($u (fst '
-                'p))}   "comp"\n'
-                '\n'
-                'show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X  ⇒  ($x, $v '
-                '($u $x)) ∈ comp($v, $u, $X, $Z)   "comp-pair"\n'
-                'proof\n'
-                '    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X\n'
-                '        $u ∈ ($X → $Y)\n'
-                '        $v ∈ ($Y → $Z)\n'
-                '        $x ∈ $X\n'
-                '        ($x, $u $x) ∈ $u ∧ $u $x ∈ $Y                  ; '
-                'apply-in\n'
-                '        $u $x ∈ $Y\n'
-                '        ($u $x, $v ($u $x)) ∈ $v ∧ $v ($u $x) ∈ $Z     ; '
-                'apply-in\n'
-                '        $v ($u $x) ∈ $Z\n'
-                '        ($x, $v ($u $x)) ∈ $X × $Z                     ; '
-                'product\n'
-                '        fst ($x, $v ($u $x)) = $x                      ; fst\n'
-                '        snd ($x, $v ($u $x)) = $v ($u $x)              ; snd\n'
-                '        snd ($x, $v ($u $x)) = $v ($u (fst ($x, $v ($u '
-                '$x))))\n'
-                '        ($x, $v ($u $x)) ∈ $X × $Z ∧ snd ($x, $v ($u $x)) = '
-                '$v ($u (fst ($x, $v ($u $x))))\n'
-                '        ($x, $v ($u $x)) ∈ {p ∈ $X × $Z | snd p = $v ($u (fst '
-                'p))}     ; separation\n'
-                '        ($x, $v ($u $x)) ∈ comp($v, $u, $X, $Z)\n'
-                'qed\n'
-                '\n'
-                '; a pair of comp(v, u, A, C) is (x, v(u(x)))\n'
-                'show ($x, $y) ∈ comp($v, $u, $X, $Z)  ⇒  $x ∈ $X ∧ $y ∈ $Z ∧ '
-                '$y = $v ($u $x)   "comp-pair-elim"\n'
-                'proof\n'
-                '    assume ($x, $y) ∈ comp($v, $u, $X, $Z)\n'
-                '        ($x, $y) ∈ {p ∈ $X × $Z | snd p = $v ($u (fst p))}\n'
-                '        ($x, $y) ∈ $X × $Z ∧ snd ($x, $y) = $v ($u (fst ($x, '
-                '$y)))     ; separation\n'
-                '        ($x, $y) ∈ $X × $Z\n'
-                '        $x ∈ $X ∧ $y ∈ $Z                              ; '
-                'product\n'
-                '        $x ∈ $X\n'
-                '        snd ($x, $y) = $v ($u (fst ($x, $y)))\n'
-                '        fst ($x, $y) = $x                              ; fst\n'
-                '        snd ($x, $y) = $y                              ; snd\n'
-                '        $y = $v ($u $x)\n'
-                '        $y ∈ $Z\n'
-                '        $x ∈ $X ∧ $y ∈ $Z ∧ $y = $v ($u $x)\n'
-                'qed\n'
-                '\n'
-                'show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z)  ⇒  comp($v, $u, $X, $Z) '
-                '∈ ($X → $Z)   "comp-mapping"\n'
-                'proof\n'
-                '    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z)\n'
-                '        $u ∈ ($X → $Y)\n'
-                '        $v ∈ ($Y → $Z)\n'
-                '        let c\n'
-                '            assume c ∈ comp($v, $u, $X, $Z)\n'
-                '                c ∈ {p ∈ $X × $Z | snd p = $v ($u (fst p))}\n'
-                '                c ∈ $X × $Z                            ; '
-                'separation-in\n'
-                '        comp($v, $u, $X, $Z) ⊂ $X × $Z\n'
-                '        let x ∈ $X\n'
-                '            (x, $v ($u x)) ∈ comp($v, $u, $X, $Z)   ; '
-                'comp-pair\n'
-                '            ∃ y ((x, y) ∈ comp($v, $u, $X, $Z))\n'
-                '        ∀ x ∈ $X ∃ y ((x, y) ∈ comp($v, $u, $X, $Z))\n'
-                '        let x, y, z\n'
-                '            assume (x, y) ∈ comp($v, $u, $X, $Z) ∧ (x, z) ∈ '
-                'comp($v, $u, $X, $Z)\n'
-                '                x ∈ $X ∧ y ∈ $Z ∧ y = $v ($u x)        ; '
-                'comp-pair-elim\n'
-                '                x ∈ $X ∧ z ∈ $Z ∧ z = $v ($u x)        ; '
-                'comp-pair-elim\n'
-                '                y = $v ($u x)\n'
-                '                z = $v ($u x)\n'
-                '                y = z\n'
-                '        ∀ x ∀ y ∀ z ((x, y) ∈ comp($v, $u, $X, $Z) ∧ (x, z) ∈ '
-                'comp($v, $u, $X, $Z)  ⇒  y = z)\n'
-                '        comp($v, $u, $X, $Z) ⊂ $X × $Z ∧ (∀ x ∈ $X ∃ y ((x, '
-                'y) ∈ comp($v, $u, $X, $Z))) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ comp($v, '
-                '$u, $X, $Z) ∧ (x, z) ∈ comp($v, $u, $X, $Z)  ⇒  y = z)\n'
-                '        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; '
-                'function-space\n'
-                'qed\n'
-                '\n'
-                'show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X  ⇒  comp($v, '
-                '$u, $X, $Z) $x = $v ($u $x)   "comp-apply"\n'
-                'proof\n'
-                '    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X\n'
-                '        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; '
-                'comp-mapping\n'
-                '        ($x, $v ($u $x)) ∈ comp($v, $u, $X, $Z)     ; '
-                'comp-pair\n'
-                '        comp($v, $u, $X, $Z) $x = $v ($u $x)        ; apply\n'
-                'qed\n'
-                '\n'
-                '; two bijections comp to a bijection\n'
+                "; two bijections compose to a bijection (set.kurt's `∘`)\n"
                 'show bijection($u, $X, $Y) ∧ bijection($v, $Y, $Z)  ⇒  '
-                'bijection(comp($v, $u, $X, $Z), $X, $Z)   "comp-bijection"\n'
+                'bijection($v ∘ $u, $X, $Z)   "compose-bijection"\n'
                 'proof\n'
                 '    assume bijection($u, $X, $Y) ∧ bijection($v, $Y, $Z)\n'
                 '        bijection($u, $X, $Y)\n'
                 '        bijection($v, $Y, $Z)\n'
-                '        $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, '
-                '$X, $Y)\n'
-                '        $v ∈ ($Y → $Z) ∧ injective($v, $Y) ∧ surjective($v, '
-                '$Y, $Z)\n'
-                '        $u ∈ ($X → $Y)\n'
-                '        $v ∈ ($Y → $Z)\n'
+                '        $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, '
+                '$Y)\n'
+                '        $v : $Y → $Z ∧ injective($v, $Y) ∧ surjective($v, $Y, '
+                '$Z)\n'
+                '        $u : $X → $Y\n'
+                '        $v : $Y → $Z\n'
                 '        injective($u, $X)\n'
                 '        injective($v, $Y)\n'
                 '        surjective($u, $X, $Y)\n'
@@ -2828,17 +2817,15 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        ∀ x ∈ $Y ∀ y ∈ $Y ($v x = $v y  ⇒  x = y)\n'
                 '        ∀ y ∈ $Y ∃ x ∈ $X ($u x = y)\n'
                 '        ∀ y ∈ $Z ∃ x ∈ $Y ($v x = y)\n'
-                '        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; '
-                'comp-mapping\n'
+                '        ($v ∘ $u) : $X → $Z            ; compose-mapping\n'
                 '        ; injective\n'
                 '        let x ∈ $X\n'
                 '            let y ∈ $X\n'
-                '                assume comp($v, $u, $X, $Z) x = comp($v, $u, '
-                '$X, $Z) y\n'
-                '                    comp($v, $u, $X, $Z) x = $v ($u x)      ; '
-                'comp-apply\n'
-                '                    comp($v, $u, $X, $Z) y = $v ($u y)      ; '
-                'comp-apply\n'
+                '                assume ($v ∘ $u) x = ($v ∘ $u) y\n'
+                '                    ($v ∘ $u) x = $v ($u x)      ; '
+                'compose-apply\n'
+                '                    ($v ∘ $u) y = $v ($u y)      ; '
+                'compose-apply\n'
                 '                    $v ($u x) = $v ($u y)\n'
                 '                    (x, $u x) ∈ $u ∧ $u x ∈ '
                 '$Y                 ; apply-in\n'
@@ -2852,25 +2839,25 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '                    ∀ b ∈ $X ($u x = $u b  ⇒  x = b)\n'
                 '                    $u x = $u y  ⇒  x = y\n'
                 '                    x = y\n'
-                '        ∀ x ∈ $X ∀ y ∈ $X (comp($v, $u, $X, $Z) x = comp($v, '
-                '$u, $X, $Z) y  ⇒  x = y)\n'
-                '        injective(comp($v, $u, $X, $Z), $X)\n'
+                '        ∀ x ∈ $X ∀ y ∈ $X (($v ∘ $u) x = ($v ∘ $u) y  ⇒  x = '
+                'y)\n'
+                '        injective($v ∘ $u, $X)\n'
                 '        ; surjective\n'
                 '        let z ∈ $Z\n'
                 '            ∃ y ∈ $Y ($v y = z)\n'
                 '            pick y with y ∈ $Y ∧ $v y = z\n'
                 '                ∃ x ∈ $X ($u x = y)\n'
                 '                pick x with x ∈ $X ∧ $u x = y\n'
-                '                    comp($v, $u, $X, $Z) x = $v ($u x)      ; '
-                'comp-apply\n'
+                '                    ($v ∘ $u) x = $v ($u x)      ; '
+                'compose-apply\n'
                 '                                              = $v y\n'
                 '                                              = z\n'
-                '                    ∃ w ∈ $X (comp($v, $u, $X, $Z) w = z)\n'
-                '        ∀ z ∈ $Z ∃ w ∈ $X (comp($v, $u, $X, $Z) w = z)\n'
-                '        surjective(comp($v, $u, $X, $Z), $X, $Z)\n'
-                '        comp($v, $u, $X, $Z) ∈ ($X → $Z) ∧ injective(comp($v, '
-                '$u, $X, $Z), $X) ∧ surjective(comp($v, $u, $X, $Z), $X, $Z)\n'
-                '        bijection(comp($v, $u, $X, $Z), $X, $Z)\n'
+                '                    ∃ w ∈ $X (($v ∘ $u) w = z)\n'
+                '        ∀ z ∈ $Z ∃ w ∈ $X (($v ∘ $u) w = z)\n'
+                '        surjective($v ∘ $u, $X, $Z)\n'
+                '        ($v ∘ $u) : $X → $Z ∧ injective($v ∘ $u, $X) ∧ '
+                'surjective($v ∘ $u, $X, $Z)\n'
+                '        bijection($v ∘ $u, $X, $Z)\n'
                 'qed\n'
                 '\n'
                 '; a bijection keeps the number of elements\n'
@@ -2887,8 +2874,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        pick f with bijection(f, below($n), $X)\n'
                 '            bijection(f, below($n), $X) ∧ bijection($u, $X, '
                 '$Y)\n'
-                '            bijection(comp($u, f, below($n), $Y), below($n), '
-                '$Y)      ; comp-bijection\n'
+                '            bijection($u ∘ f, below($n), $Y)      ; '
+                'compose-bijection\n'
                 '            ∃ $m bijection($m, below($n), $Y)\n'
                 '            $n ∈ Nat ∧ ∃ $m bijection($m, below($n), $Y)\n'
                 '            hassize($Y, $n)\n'
@@ -2922,7 +2909,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '    ∀ x ∀ y ∀ z ((x, y) ∈ ∅ ∧ (x, z) ∈ ∅  ⇒  y = z)\n'
                 '    ∅ ⊂ below(0) × ∅ ∧ (∀ x ∈ below(0) ∃ y ((x, y) ∈ ∅)) ∧ ∀ '
                 'x ∀ y ∀ z ((x, y) ∈ ∅ ∧ (x, z) ∈ ∅  ⇒  y = z)\n'
-                '    ∅ ∈ (below(0) → ∅)                                 ; '
+                '    ∅ : below(0) → ∅                                 ; '
                 'function-space\n'
                 '    let x ∈ below(0)\n'
                 '        ¬(x ∈ below(0))                                ; '
@@ -2938,8 +2925,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        ∃ x ∈ below(0) (∅ x = y)\n'
                 '    ∀ y ∈ ∅ ∃ x ∈ below(0) (∅ x = y)\n'
                 '    surjective(∅, below(0), ∅)\n'
-                '    ∅ ∈ (below(0) → ∅) ∧ injective(∅, below(0)) ∧ '
-                'surjective(∅, below(0), ∅)\n'
+                '    ∅ : below(0) → ∅ ∧ injective(∅, below(0)) ∧ surjective(∅, '
+                'below(0), ∅)\n'
                 '    bijection(∅, below(0), ∅)\n'
                 '    ∃ $m bijection($m, below(0), ∅)\n'
                 '    0 ∈ Nat                                            ; '
@@ -2957,7 +2944,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'hassize\n'
                 '        ∃ $m bijection($m, below(0), $X)\n'
                 '        pick f with bijection(f, below(0), $X)\n'
-                '            f ∈ (below(0) → $X) ∧ injective(f, below(0)) ∧ '
+                '            f : below(0) → $X ∧ injective(f, below(0)) ∧ '
                 'surjective(f, below(0), $X)\n'
                 '            surjective(f, below(0), $X)\n'
                 '            ∀ y ∈ $X ∃ x ∈ below(0) (f(x) = y)\n'
@@ -2993,9 +2980,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        $n ∈ Nat\n'
                 '        ∃ $m bijection($m, below($n), $X)\n'
                 '        pick f with bijection(f, below($n), $X)\n'
-                '            f ∈ (below($n) → $X) ∧ injective(f, below($n)) ∧ '
+                '            f : below($n) → $X ∧ injective(f, below($n)) ∧ '
                 'surjective(f, below($n), $X)\n'
-                '            f ∈ (below($n) → $X)\n'
+                '            f : below($n) → $X\n'
                 '            0 < $n                                     ; '
                 'nat-pos\n'
                 '            0 ∈ Nat                                    ; '
@@ -3070,9 +3057,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        $a ∈ $X ∪ {$a}                                 ; '
                 'union\n'
                 '        pick f with bijection(f, below($n), $X)\n'
-                '            f ∈ (below($n) → $X) ∧ injective(f, below($n)) ∧ '
+                '            f : below($n) → $X ∧ injective(f, below($n)) ∧ '
                 'surjective(f, below($n), $X)\n'
-                '            f ∈ (below($n) → $X)\n'
+                '            f : below($n) → $X\n'
                 '            injective(f, below($n))\n'
                 '            surjective(f, below($n), $X)\n'
                 '            ∀ x ∈ below($n) ∀ y ∈ below($n) (f(x) = f(y)  ⇒  '
@@ -3211,8 +3198,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'x ∈ below($n + 1) ∃ y ((x, y) ∈ f ∪ {($n, $a)})) ∧ ∀ x ∀ y ∀ '
                 'z ((x, y) ∈ f ∪ {($n, $a)} ∧ (x, z) ∈ f ∪ {($n, $a)}  ⇒  y = '
                 'z)\n'
-                '            f ∪ {($n, $a)} ∈ (below($n + 1) → ($X ∪ '
-                '{$a}))       ; function-space\n'
+                '            f ∪ {($n, $a)} : below($n + 1) → ($X ∪ '
+                '{$a})       ; function-space\n'
                 '            ; its values\n'
                 '            let x ∈ below($n)\n'
                 '                (x, f(x)) ∈ f ∪ {($n, $a)}\n'
@@ -3294,7 +3281,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '$a)}) w = y)\n'
                 '            surjective(f ∪ {($n, $a)}, below($n + 1), $X ∪ '
                 '{$a})\n'
-                '            f ∪ {($n, $a)} ∈ (below($n + 1) → ($X ∪ {$a})) ∧ '
+                '            f ∪ {($n, $a)} : below($n + 1) → ($X ∪ {$a}) ∧ '
                 'injective(f ∪ {($n, $a)}, below($n + 1)) ∧ surjective(f ∪ '
                 '{($n, $a)}, below($n + 1), $X ∪ {$a})\n'
                 '            bijection(f ∪ {($n, $a)}, below($n + 1), $X ∪ '
@@ -3305,21 +3292,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '            hassize($X ∪ {$a}, $n + 1)\n'
                 'qed\n'
                 '\n'
-                '; the difference of two sets\n'
-                'infix setminus 30 30\n'
-                'alias ∖ setminus\n'
-                'set setminus 0 1 2\n'
-                'def $A ∖ $B = {x ∈ $A | ¬(x ∈ '
-                '$B)}                                   "setminus"\n'
-                '\n'
-                'show $x ∈ $X ∖ $Y  ⇔  $x ∈ $X ∧ ¬($x ∈ '
-                '$Y)                            "in-setminus"\n'
-                'proof\n'
-                '    $x ∈ {z ∈ $X | ¬(z ∈ $Y)}  ⇔  $x ∈ $X ∧ ¬($x ∈ '
-                '$Y)                 ; separation\n'
-                '    $X ∖ $Y = {z ∈ $X | ¬(z ∈ $Y)}\n'
-                'qed\n'
-                '\n'
+                "; the difference of two sets, `A ∖ B`, is set.kurt's "
+                '("in-setminus")\n'
                 'show $x ∈ $X ∧ $x ≠ $a  ⇒  $x ∈ $X ∖ '
                 '{$a}                              "in-remove"\n'
                 'proof\n'
@@ -3354,7 +3328,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '\n'
                 '; the mapping of "hassize-remove": u below n, except at j, '
                 'where it is u(n)\n'
-                'arity cut (_, _, _, _)\n'
+                'notation cut(_,_,_,_)\n'
                 'def cut($u, $t, $n, $Y) = {p ∈ below($n) × $Y | p ∈ $u ∨ p = '
                 '($t, $u $n)}   "cut"\n'
                 '\n'
@@ -3376,9 +3350,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '        ¬($n ∈ below($n))                              ; '
                 'below-irrefl\n'
                 '        pick f with bijection(f, below($n + 1), $X)\n'
-                '            f ∈ (below($n + 1) → $X) ∧ injective(f, below($n '
-                '+ 1)) ∧ surjective(f, below($n + 1), $X)\n'
-                '            f ∈ (below($n + 1) → $X)\n'
+                '            f : below($n + 1) → $X ∧ injective(f, below($n + '
+                '1)) ∧ surjective(f, below($n + 1), $X)\n'
+                '            f : below($n + 1) → $X\n'
                 '            injective(f, below($n + 1))\n'
                 '            surjective(f, below($n + 1), $X)\n'
                 '            ∀ x ∈ below($n + 1) ∀ y ∈ below($n + 1) (f(x) = '
@@ -3551,8 +3525,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '{$a}) ∧ (∀ x ∈ below($n) ∃ y ((x, y) ∈ cut(f, j, $n, $X ∖ '
                 '{$a}))) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ cut(f, j, $n, $X ∖ {$a}) ∧ '
                 '(x, z) ∈ cut(f, j, $n, $X ∖ {$a})  ⇒  y = z)\n'
-                '                cut(f, j, $n, $X ∖ {$a}) ∈ (below($n) → ($X ∖ '
-                '{$a}))      ; function-space\n'
+                '                cut(f, j, $n, $X ∖ {$a}) : below($n) → ($X ∖ '
+                '{$a})      ; function-space\n'
                 '                ; (5) its values\n'
                 '                let x ∈ below($n)\n'
                 '                    assume x ≠ j\n'
@@ -3686,8 +3660,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '$n, $X ∖ {$a}) w = y)\n'
                 '                surjective(cut(f, j, $n, $X ∖ {$a}), '
                 'below($n), $X ∖ {$a})\n'
-                '                cut(f, j, $n, $X ∖ {$a}) ∈ (below($n) → ($X ∖ '
-                '{$a})) ∧ injective(cut(f, j, $n, $X ∖ {$a}), below($n)) ∧ '
+                '                cut(f, j, $n, $X ∖ {$a}) : below($n) → ($X ∖ '
+                '{$a}) ∧ injective(cut(f, j, $n, $X ∖ {$a}), below($n)) ∧ '
                 'surjective(cut(f, j, $n, $X ∖ {$a}), below($n), $X ∖ {$a})\n'
                 '                bijection(cut(f, j, $n, $X ∖ {$a}), '
                 'below($n), $X ∖ {$a})\n'
@@ -3729,9 +3703,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '    ∅ ∪ {$a} = {$a}                                    ; '
                 'extensionality\n'
                 '    hassize({$a}, 0 + 1)\n'
-                '    calc on\n'
                 '    0 + 1 = 1\n'
-                '    calc off\n'
                 '    hassize({$a}, 1)\n'
                 'qed\n'
                 '\n'
@@ -4314,14 +4286,14 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '                finite($Y)\n'
                 'qed\n'
                 '\n'
-                'show finite($X) ∧ $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ '
+                'show finite($X) ∧ $u : $X → $Y ∧ injective($u, $X) ∧ '
                 'surjective($u, $X, $Y)  ⇒  finite($Y)    "finite-bijection"\n'
                 'proof\n'
-                '    assume finite($X) ∧ $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ '
+                '    assume finite($X) ∧ $u : $X → $Y ∧ injective($u, $X) ∧ '
                 'surjective($u, $X, $Y)\n'
                 '        finite($X)\n'
-                '        $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, '
-                '$X, $Y)\n'
+                '        $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, '
+                '$Y)\n'
                 '        bijection($u, $X, $Y)\n'
                 '        ∃ $n hassize($X, $n)                             ; '
                 'finite\n'
@@ -4422,14 +4394,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'qed\n'
                 '\n'
                 '; how `kurt --latex` writes them\n'
-                'tex below \\{0, \\ldots, $1 - 1\\}\n'
-                'tex hassize \\left|$1\\right| = $2\n'
-                'tex finite $1 \\text{ finite}\n'
-                'tex bijection $1\\colon $2 \\xrightarrow{\\sim} $3\n'
-                'tex injective $1 \\text{ injective on } $2\n'
-                'tex surjective $1\\colon $2 \\to $3 \\text{ onto}\n'
-                'tex comp $1 \\circ $2\n'
-                'tex setminus \\setminus\n'
+                'tex below_ \\{0, \\ldots, $1 - 1\\}\n'
+                'tex hassize(_,_) \\left|$1\\right| = $2\n'
+                'tex finite_ $1 \\text{ finite}\n'
+                'tex bijection(_,_,_) $1\\colon $2 \\xrightarrow{\\sim} $3\n'
+                'tex injective(_,_) $1 \\text{ injective on } $2\n'
+                'tex surjective(_,_,_) $1\\colon $2 \\to $3 \\text{ onto}\n'
                 '\n'
                 ';; the axiom as a theorem of Mathlib: `Nat` is the set of the '
                 'embedded natural numbers there\n'
@@ -4439,24 +4409,24 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'k_numset_elem _ x h; exact ⟨r, rfl⟩\n',
  'group.kurt': '; groups\n'
                ';\n'
-               '; covers: `group(G, (∘), e, inv)` -- the set `G` with the '
-               'operation `∘`, the identity `e` and the\n'
-               '; inverse `inv` is a group -- defined by its parts (`closed`, '
+               '; covers: `group(G, _⋆_, e, ι_)` -- the set `G` with the '
+               'operation `⋆`, the identity `e` and the\n'
+               '; inverse `ι` is a group -- defined by its parts (`closed`, '
                '`associative`, `identity`, `inverse`),\n'
                '; the rules for using it, and the theorems that the identity '
                'and the inverse are unique and\n'
-               '; `inv (inv a) = a`. Also `abelian(G, (∘))` (commutativity) '
-               'and `abeliangroup(G, (∘), e, inv)` (a\n'
+               '; `ι (ι a) = a`. Also `abelian(G, _⋆_)` (commutativity) and '
+               '`abeliangroup(G, _⋆_, e, ι_)` (a\n'
                '; group that is also abelian), with "abeliangroup-commute" as '
                'a thin wrapper.\n'
                ';\n'
                '; The axioms (`identity`, `inverse`) only ask for the LEFT '
-               'identity and the LEFT inverse: `e ∘ a =\n'
-               "; a` and `(inv a) ∘ a = e`. Groups aren't assumed symmetric -- "
-               '`∘` need not be commutative, so\n'
-               "; `a ∘ e = a` and `a ∘ (inv a) = e` don't follow from the "
-               'definitions alone -- but they do follow\n'
-               '; from the other axioms (associativity, closure), for every '
+               'identity and the LEFT inverse: `e ⋆ a =\n'
+               "; a` and `(ι a) ⋆ a = e`. Groups aren't assumed symmetric -- "
+               '`⋆` need not be commutative, so\n'
+               "; `a ⋆ e = a` and `a ⋆ (ι a) = e` aren't part of the "
+               'definition -- but they do follow from the\n'
+               '; left-handed laws with associativity and closure, for every '
                "group, abelian or not: that's\n"
                '; "group-right-identity" and "group-right-inverse" below, '
                'proved rather than assumed, via\n'
@@ -4465,137 +4435,141 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '; exercises/06-groups/theory/groups-scene.kurt for the same '
                'proof done as a standalone exercise).\n'
                ';\n'
-               '; `∘` and the inverse `ι` are *variables* here (`var ∘`, `var '
-               'ι`): operators that stand for any\n'
-               '; operation -- an operator is no object, so they are operator '
-               'parameters, not terms (doc/kurt-ref.md\n'
-               '; §5.3). `∘` is an operator that stands for any operation: the '
+               '; `⋆` and the inverse `ι` are *variables* here (`var star`, '
+               '`var iota`, with the aliases `⋆` and `ι`): operators that '
+               'stand for any\n'
+               '; operation -- an operator is not an object, so they are '
+               'operator parameters, not terms (doc/kurt-ref.md\n'
+               '; §5.3). `⋆` is an operator that stands for any operation: the '
                'rules and\n'
-               '; theorems hold for every group -- the numbers with `(+)`, '
-               '`0`, `(-)` just as well as an abstract\n'
-               '; group `G` with its own `∘` (which a file loading this one '
+               '; theorems hold for every group -- the numbers with `_+_`, '
+               '`0`, `-_` just as well as an abstract\n'
+               '; group `G` with its own `⋆` (which a file loading this one '
                'can use as an operation, since only\n'
-               '; the `infix ∘` is exported, not the `var`). See '
+               '; the `notation _⋆_` is exported, not the `var`). See '
                'tutorial/24-use-a-structure-groups.kurt.\n'
                'load propositional, equality, logic, set\n'
-               'infix compose 70 70\n'
-               'alias ∘ compose         ; the word is the standard name, the '
-               'symbol its alias (doc/kurt-ref.md, `alias`)\n'
-               'var compose             ; (after the alias: an alias names a '
+               'notation _star_ 70 70\n'
+               'alias ⋆ star            ; the word is the standard name, the '
+               'symbol its alias (`⋆` is typed `\\star`; doc/kurt-ref.md, '
+               '`alias`)\n'
+               'var star                ; (after the alias: an alias names a '
                'symbol, not a variable)\n'
-               'var ι                   ; the inverse, an operator variable '
-               'like `∘` (an operator is no object, doc/kurt-ref.md §5.3)\n'
-               'arity ι 1           ; like `*`: `a ∘ b ∈ G` is `(a ∘ b) ∈ G`\n'
-               'arity group (_, _, _, _)\n'
-               'arity closed (_, _)\n'
-               'arity associative (_, _)\n'
-               'arity abelian (_, _)\n'
-               'arity identity (_, _, _)\n'
-               'arity inverse (_, _, _, _)\n'
-               'arity abeliangroup (_, _, _, _)\n'
-               'def closed($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ∘ $b ∈ '
+               'arity iota 1            ; the inverse has one argument: `ι a`\n'
+               "alias ι iota            ; (the word as for `λ`, lambda.kurt's "
+               '`lambda`)\n'
+               'var iota                ; the inverse, an operator variable '
+               'like `⋆` (an operator is not an object, doc/kurt-ref.md §5.3)\n'
+               'notation group(_,_,_,_)\n'
+               'notation closed(_,_)\n'
+               'notation associative(_,_)\n'
+               'notation abelian(_,_)\n'
+               'notation identity(_,_,_)\n'
+               'notation inverse(_,_,_,_)\n'
+               'notation abeliangroup(_,_,_,_)\n'
+               'def closed($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ⋆ $b ∈ '
                '$G)                                  "closed"\n'
-               'def associative($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ∀ $c ∈ $G '
-               '(($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c))    "associative"\n'
-               'def abelian($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ∘ $b = $b ∘ '
+               'def associative($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ∀ $c ∈ $G '
+               '(($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c))    "associative"\n'
+               'def abelian($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ⋆ $b = $b ⋆ '
                '$a)                             "abelian"\n'
-               'def identity($G, (∘), $e)  ⇔  $e ∈ $G ∧ (∀ $a ∈ $G ($e ∘ $a = '
+               'def identity($G, _⋆_, $e)  ⇔  $e ∈ $G ∧ (∀ $a ∈ $G ($e ⋆ $a = '
                '$a))                           "identity"\n'
-               'def inverse($G, (∘), $e, (ι))  ⇔  ∀ $a ∈ $G (ι $a ∈ $G ∧ (ι '
-               '$a) ∘ $a = $e)            "inverse"\n'
-               'def group($G, (∘), $e, (ι))  ⇔  closed($G, (∘)) ∧ '
-               'associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, '
-               '(∘), $e, (ι))   "group"\n'
-               'def abeliangroup($G, (∘), $e, (ι))  ⇔  group($G, (∘), $e, (ι)) '
-               '∧ abelian($G, (∘))         "abeliangroup"\n'
+               'def inverse($G, _⋆_, $e, ι_)  ⇔  ∀ $a ∈ $G (ι $a ∈ $G ∧ (ι $a) '
+               '⋆ $a = $e)            "inverse"\n'
+               'def group($G, _⋆_, $e, ι_)  ⇔  closed($G, _⋆_) ∧ '
+               'associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, '
+               '_⋆_, $e, ι_)   "group"\n'
+               'def abeliangroup($G, _⋆_, $e, ι_)  ⇔  group($G, _⋆_, $e, ι_) ∧ '
+               'abelian($G, _⋆_)         "abeliangroup"\n'
                '\n'
                '; the parts one by one, straight from the axioms, for single '
                'steps\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ∘ $b ∈ '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ⋆ $b ∈ '
                '$G     "group-closed"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘))\n'
-               '        ∀ $x ∈ $G ∀ $y ∈ $G ($x ∘ $y ∈ $G)\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_)\n'
+               '        ∀ $x ∈ $G ∀ $y ∈ $G ($x ⋆ $y ∈ $G)\n'
                '        $a ∈ $G\n'
-               '        ∀ $y ∈ $G ($a ∘ $y ∈ $G)\n'
+               '        ∀ $y ∈ $G ($a ⋆ $y ∈ $G)\n'
                '        $b ∈ $G\n'
-               '        $a ∘ $b ∈ $G\n'
+               '        $a ⋆ $b ∈ $G\n'
                'qed\n'
                '\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G  ⇒  '
-               '($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c)     "group-associative"\n'
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G  ⇒  '
+               '($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c)     "group-associative"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ '
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ '
                '$G\n'
-               '        group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        associative($G, (∘))\n'
-               '        ∀ $x ∈ $G ∀ $y ∈ $G ∀ $z ∈ $G (($x ∘ $y) ∘ $z = $x ∘ '
-               '($y ∘ $z))\n'
+               '        group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        associative($G, _⋆_)\n'
+               '        ∀ $x ∈ $G ∀ $y ∈ $G ∀ $z ∈ $G (($x ⋆ $y) ⋆ $z = $x ⋆ '
+               '($y ⋆ $z))\n'
                '        $a ∈ $G\n'
-               '        ∀ $y ∈ $G ∀ $z ∈ $G (($a ∘ $y) ∘ $z = $a ∘ ($y ∘ $z))\n'
+               '        ∀ $y ∈ $G ∀ $z ∈ $G (($a ⋆ $y) ⋆ $z = $a ⋆ ($y ⋆ $z))\n'
                '        $b ∈ $G\n'
-               '        ∀ $z ∈ $G (($a ∘ $b) ∘ $z = $a ∘ ($b ∘ $z))\n'
+               '        ∀ $z ∈ $G (($a ⋆ $b) ⋆ $z = $a ⋆ ($b ⋆ $z))\n'
                '        $c ∈ $G\n'
-               '        ($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c)\n'
+               '        ($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c)\n'
                'qed\n'
                '\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $e ∘ $a = $a     '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $e ⋆ $a = $a     '
                '"group-left-identity"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        identity($G, (∘), $e)\n'
-               '        $e ∈ $G ∧ (∀ $x ∈ $G ($e ∘ $x = $x))\n'
-               '        ∀ $x ∈ $G ($e ∘ $x = $x)\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        identity($G, _⋆_, $e)\n'
+               '        $e ∈ $G ∧ (∀ $x ∈ $G ($e ⋆ $x = $x))\n'
+               '        ∀ $x ∈ $G ($e ⋆ $x = $x)\n'
                '        $a ∈ $G\n'
-               '        $e ∘ $a = $a\n'
+               '        $e ⋆ $a = $a\n'
                'qed\n'
                '\n'
-               'show group($G, (∘), $e, (ι))  ⇒  $e ∈ $G     '
+               'show group($G, _⋆_, $e, ι_)  ⇒  $e ∈ $G     '
                '"group-identity-in"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        identity($G, (∘), $e)\n'
-               '        $e ∈ $G ∧ (∀ $x ∈ $G ($e ∘ $x = $x))\n'
+               '    assume group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        identity($G, _⋆_, $e)\n'
+               '        $e ∈ $G ∧ (∀ $x ∈ $G ($e ⋆ $x = $x))\n'
                '        $e ∈ $G\n'
                'qed\n'
                '\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι $a ∈ $G     '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι $a ∈ $G     '
                '"group-inverse-in"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        inverse($G, (∘), $e, (ι))\n'
-               '        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ∘ $x = $e)\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        inverse($G, _⋆_, $e, ι_)\n'
+               '        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ⋆ $x = $e)\n'
                '        $a ∈ $G\n'
-               '        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e\n'
+               '        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e\n'
                '        ι $a ∈ $G\n'
                'qed\n'
                '\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  (ι $a) ∘ $a = '
-               '$e     "group-left-inverse"\n'
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  (ι $a) ⋆ $a = $e     '
+               '"group-left-inverse"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
-               '        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, '
-               '(∘), $e) ∧ inverse($G, (∘), $e, (ι))\n'
-               '        inverse($G, (∘), $e, (ι))\n'
-               '        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ∘ $x = $e)\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
+               '        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, '
+               '_⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)\n'
+               '        inverse($G, _⋆_, $e, ι_)\n'
+               '        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ⋆ $x = $e)\n'
                '        $a ∈ $G\n'
-               '        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e\n'
-               '        (ι $a) ∘ $a = $e\n'
+               '        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e\n'
+               '        (ι $a) ⋆ $a = $e\n'
                'qed\n'
                '\n'
                ';; theorems that need both axioms together, not just one '
@@ -4604,22 +4578,22 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '; the key lemma that gets the right-handed laws out of the '
                'left-handed axioms alone: an element\n'
                '; that is its own square is the identity\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $a ∘ $a = $a  ⇒  $a = '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $a ⋆ $a = $a  ⇒  $a = '
                '$e     "group-idempotent"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $a ∘ $a = $a\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $a ⋆ $a = $a\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $a ∈ $G\n'
-               '        $a ∘ $a = $a\n'
+               '        $a ⋆ $a = $a\n'
                '        ι $a ∈ $G                                     ; by '
                'group-inverse-in\n'
-               '        $a = $e ∘ $a                                     ; by '
+               '        $a = $e ⋆ $a                                     ; by '
                'group-left-identity\n'
-               '          = ((ι $a) ∘ $a) ∘ $a                        ; by '
+               '          = ((ι $a) ⋆ $a) ⋆ $a                        ; by '
                'group-left-inverse\n'
-               '          = (ι $a) ∘ ($a ∘ $a)                        ; by '
+               '          = (ι $a) ⋆ ($a ⋆ $a)                        ; by '
                'group-associative\n'
-               '          = (ι $a) ∘ $a                                ; the '
+               '          = (ι $a) ⋆ $a                                ; the '
                'assumption\n'
                '          = $e                                            ; by '
                'group-left-inverse\n'
@@ -4627,46 +4601,46 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '\n'
                '; the left inverse is also a right inverse -- holds for every '
                'group, abelian or not\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $a ∘ (ι $a) = '
-               '$e     "group-right-inverse"\n'
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $a ⋆ (ι $a) = $e     '
+               '"group-right-inverse"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $a ∈ $G\n'
                '        ι $a ∈ '
                '$G                                                                '
                '; by group-inverse-in\n'
-               '        $a ∘ (ι $a) ∈ '
+               '        $a ⋆ (ι $a) ∈ '
                '$G                                                          ; '
                'by group-closed\n'
-               '        ($a ∘ (ι $a)) ∘ ($a ∘ (ι $a)) = $a ∘ ((ι $a) ∘ ($a ∘ '
+               '        ($a ⋆ (ι $a)) ⋆ ($a ⋆ (ι $a)) = $a ⋆ ((ι $a) ⋆ ($a ⋆ '
                '(ι $a)))    ; by group-associative\n'
-               '                                             = $a ∘ (((ι $a) ∘ '
-               '$a) ∘ (ι $a))   ; by group-associative\n'
-               '                                             = $a ∘ ($e ∘ (ι '
+               '                                             = $a ⋆ (((ι $a) ⋆ '
+               '$a) ⋆ (ι $a))   ; by group-associative\n'
+               '                                             = $a ⋆ ($e ⋆ (ι '
                '$a))                 ; by group-left-inverse\n'
-               '                                             = $a ∘ (ι '
+               '                                             = $a ⋆ (ι '
                '$a)                        ; by group-left-identity\n'
-               '        $a ∘ (ι $a) = '
+               '        $a ⋆ (ι $a) = '
                '$e                                                         ; '
-               'by group-idempotent, for `a ∘ (inv a)`\n'
+               'by group-idempotent, for `a ⋆ (ι a)`\n'
                'qed\n'
                '\n'
                '; the left identity is also a right identity\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $a ∘ $e = $a     '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $a ⋆ $e = $a     '
                '"group-right-identity"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $a ∈ $G\n'
                '        ι $a ∈ $G                             ; by '
                'group-inverse-in\n'
-               '        (ι $a) ∘ $a = $e                      ; by '
+               '        (ι $a) ⋆ $a = $e                      ; by '
                'group-left-inverse\n'
-               '        $a ∘ $e = $a ∘ ((ι $a) ∘ $a)\n'
-               '                = ($a ∘ (ι $a)) ∘ $a          ; by '
+               '        $a ⋆ $e = $a ⋆ ((ι $a) ⋆ $a)\n'
+               '                = ($a ⋆ (ι $a)) ⋆ $a          ; by '
                'group-associative\n'
-               '                = $e ∘ $a                        ; by '
+               '                = $e ⋆ $a                        ; by '
                'group-right-inverse\n'
                '                = $a                             ; by '
                'group-left-identity\n'
@@ -4675,108 +4649,106 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                '; the identity holds from both sides at once -- used where a '
                'proof needs both halves together,\n'
                '; e.g. "identity-unique" below\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $e ∘ $a = $a ∧ $a ∘ '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $e ⋆ $a = $a ∧ $a ⋆ '
                '$e = $a     "group-identity"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        $e ∘ $a = $a                             ; by '
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        $e ⋆ $a = $a                             ; by '
                'group-left-identity\n'
-               '        $a ∘ $e = $a                             ; by '
+               '        $a ⋆ $e = $a                             ; by '
                'group-right-identity\n'
-               '        $e ∘ $a = $a ∧ $a ∘ $e = $a\n'
+               '        $e ⋆ $a = $a ∧ $a ⋆ $e = $a\n'
                'qed\n'
                '\n'
                '; the inverse holds from both sides at once\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι $a ∈ $G ∧ (ι $a) '
-               '∘ $a = $e ∧ $a ∘ (ι $a) = $e     "group-inverse"\n'
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι $a ∈ $G ∧ (ι $a) ⋆ '
+               '$a = $e ∧ $a ⋆ (ι $a) = $e     "group-inverse"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
                '        ι $a ∈ $G                             ; by '
                'group-inverse-in\n'
-               '        (ι $a) ∘ $a = $e                      ; by '
+               '        (ι $a) ⋆ $a = $e                      ; by '
                'group-left-inverse\n'
-               '        $a ∘ (ι $a) = $e                      ; by '
+               '        $a ⋆ (ι $a) = $e                      ; by '
                'group-right-inverse\n'
-               '        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e\n'
+               '        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e\n'
                'qed\n'
                '\n'
-               '; the identity is unique: an `f` with `f ∘ a = a` for all `a` '
+               '; the identity is unique: an `f` with `f ⋆ a = a` for all `a` '
                'is `e`\n'
-               'show group($G, (∘), $e, (ι)) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ∘ $x = '
+               'show group($G, _⋆_, $e, ι_) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ⋆ $x = '
                '$x))  ⇒  $f = $e     "identity-unique"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f '
-               '∘ $x = $x))\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ⋆ '
+               '$x = $x))\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $f ∈ $G\n'
-               '        $e ∘ $f = $f ∧ $f ∘ $e = $f                 ; by '
-               'group-identity\n'
-               '        $f ∘ $e = $f\n'
+               '        $f ⋆ $e = $f\n'
                '        $e ∈ $G                                     ; by '
                'group-identity-in\n'
-               '        ∀ $x ∈ $G ($f ∘ $x = $x)\n'
-               '        $f ∘ $e = $e\n'
+               '        ∀ $x ∈ $G ($f ⋆ $x = $x)\n'
+               '        $f ⋆ $e = $e\n'
                '        $f = $e\n'
                'qed\n'
                '\n'
-               '; the inverse is unique: a `b` with `b ∘ a = e` is `inv a`\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ∘ $a = '
+               '; the inverse is unique: a `b` with `b ⋆ a = e` is `ι a`\n'
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ⋆ $a = '
                '$e  ⇒  $b = ι $a     "inverse-unique"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ∘ '
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ⋆ '
                '$a = $e\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $a ∈ $G\n'
                '        $b ∈ $G\n'
-               '        $b ∘ $a = $e\n'
-               '        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e     ; '
+               '        $b ⋆ $a = $e\n'
+               '        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e     ; '
                'by group-inverse\n'
                '        ι $a ∈ $G\n'
-               '        $a ∘ (ι $a) = $e\n'
-               '        $e ∘ $b = $b ∧ $b ∘ $e = '
+               '        $a ⋆ (ι $a) = $e\n'
+               '        $e ⋆ $b = $b ∧ $b ⋆ $e = '
                '$b                                ; by group-identity\n'
-               '        $b ∘ $e = $b\n'
-               '        $e ∘ (ι $a) = ι $a ∧ (ι $a) ∘ $e = ι $a\n'
-               '        $e ∘ (ι $a) = ι $a\n'
-               '        ($b ∘ $a) ∘ (ι $a) = $b ∘ ($a ∘ (ι $a))              ; '
+               '        $b ⋆ $e = $b\n'
+               '        $e ⋆ (ι $a) = ι $a ∧ (ι $a) ⋆ $e = ι $a\n'
+               '        $e ⋆ (ι $a) = ι $a\n'
+               '        ($b ⋆ $a) ⋆ (ι $a) = $b ⋆ ($a ⋆ (ι $a))              ; '
                'by group-associative\n'
-               '        $b = $b ∘ $e\n'
-               '           = $b ∘ ($a ∘ (ι $a))\n'
-               '           = ($b ∘ $a) ∘ (ι $a)\n'
-               '           = $e ∘ (ι $a)\n'
+               '        $b = $b ⋆ $e\n'
+               '           = $b ⋆ ($a ⋆ (ι $a))\n'
+               '           = ($b ⋆ $a) ⋆ (ι $a)\n'
+               '           = $e ⋆ (ι $a)\n'
                '           = ι $a\n'
                'qed\n'
                '\n'
                '; the inverse of the inverse\n'
-               'show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι (ι $a) = $a     '
+               'show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι (ι $a) = $a     '
                '"inverse-inverse"\n'
                'proof\n'
-               '    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G\n'
-               '        group($G, (∘), $e, (ι))\n'
+               '    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G\n'
+               '        group($G, _⋆_, $e, ι_)\n'
                '        $a ∈ $G\n'
-               '        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e     ; '
+               '        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e     ; '
                'by group-inverse\n'
                '        ι $a ∈ $G\n'
-               '        $a ∘ (ι $a) = $e\n'
+               '        $a ⋆ (ι $a) = $e\n'
                '        $a = ι (ι $a)                                         '
-               '; by inverse-unique, for `inv a`\n'
+               '; by inverse-unique, for `ι a`\n'
                '        ι (ι $a) = $a\n'
                'qed\n'
                '\n'
                "; an abelian group's operation commutes on its elements -- a "
                'thin wrapper unpacking `abeliangroup`\n'
-               'show abeliangroup($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a '
-               '∘ $b = $b ∘ $a     "abeliangroup-commute"\n'
+               'show abeliangroup($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a '
+               '⋆ $b = $b ⋆ $a     "abeliangroup-commute"\n'
                'proof\n'
-               '    assume abeliangroup($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G\n'
-               '        abeliangroup($G, (∘), $e, (ι))\n'
-               '        group($G, (∘), $e, (ι)) ∧ abelian($G, (∘))\n'
-               '        abelian($G, (∘))\n'
-               '        ∀ $x ∈ $G ∀ $y ∈ $G ($x ∘ $y = $y ∘ $x)\n'
+               '    assume abeliangroup($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G\n'
+               '        abeliangroup($G, _⋆_, $e, ι_)\n'
+               '        group($G, _⋆_, $e, ι_) ∧ abelian($G, _⋆_)\n'
+               '        abelian($G, _⋆_)\n'
+               '        ∀ $x ∈ $G ∀ $y ∈ $G ($x ⋆ $y = $y ⋆ $x)\n'
                '        $a ∈ $G\n'
-               '        ∀ $y ∈ $G ($a ∘ $y = $y ∘ $a)\n'
+               '        ∀ $y ∈ $G ($a ⋆ $y = $y ⋆ $a)\n'
                '        $b ∈ $G\n'
-               '        $a ∘ $b = $b ∘ $a\n'
+               '        $a ⋆ $b = $b ⋆ $a\n'
                'qed\n',
  'integral.kurt': '; integrals\n'
                   ';\n'
@@ -4816,8 +4788,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; syntax: as `sum`, the range in brackets after the '
                   'variable\n'
                   'const integral, integrable\n'
-                  'arity integral _ (_, _) _, integrable _ (_, _) _\n'
-                  'binder integral 65, integrable 65\n'
+                  'notation integral_(_,_)_ 65, integrable_(_,_)_ 65\n'
+                  'binder integral, integrable\n'
                   'tex integral \\int_{$2}^{$3} $4 \\, d$1\n'
                   'tex integrable \\operatorname{integrable}_{$1 \\in [$2, '
                   '$3]} $4\n'
@@ -5022,13 +4994,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   ';; the intervals\n'
                   'const Icc, Ico, Ioc, Ioo\n'
                   'arity Icc 2, Ico 2, Ioc 2, Ioo 2\n'
-                  'set Icc 0, Ico 0, Ioc 0, Ioo 0           ; a set of '
+                  'set Icc__ 0, Ico__ 0, Ioc__ 0, Ioo__ 0           ; a set of '
                   'numbers, of the two numbers at its places 1 and 2\n'
-                  'real Icc 1 2, Ico 1 2, Ioc 1 2, Ioo 1 2\n'
-                  'tex Icc [$1, $2]\n'
-                  'tex Ico [$1, $2)\n'
-                  'tex Ioc ($1, $2]\n'
-                  'tex Ioo ($1, $2)\n'
+                  'real Icc__ 1 2, Ico__ 1 2, Ioc__ 1 2, Ioo__ 1 2\n'
+                  'tex Icc__ [$1, $2]\n'
+                  'tex Ico__ [$1, $2)\n'
+                  'tex Ioc__ ($1, $2]\n'
+                  'tex Ioo__ ($1, $2)\n'
                   'use $x ∈ Icc $a $b  ≡  $a <= $x ∧ $x <= $b     "in-Icc"\n'
                   'use $x ∈ Ico $a $b  ≡  $a <= $x ∧ $x < $b      "in-Ico"\n'
                   'use $x ∈ Ioc $a $b  ≡  $a < $x ∧ $x <= $b      "in-Ioc"\n'
@@ -5040,10 +5012,10 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                   '; `kurt --lean`: the sets of the embedded numbers with the '
                   'property (`k_numset`), so the eight rules are theorems of '
                   'Mathlib\n'
-                  'lean Icc k_numset (fun x_ => $1 ≤ x_ ∧ x_ ≤ $2)\n'
-                  'lean Ico k_numset (fun x_ => $1 ≤ x_ ∧ x_ < $2)\n'
-                  'lean Ioc k_numset (fun x_ => $1 < x_ ∧ x_ ≤ $2)\n'
-                  'lean Ioo k_numset (fun x_ => $1 < x_ ∧ x_ < $2)\n'
+                  'lean Icc__ k_numset (fun x_ => $1 ≤ x_ ∧ x_ ≤ $2)\n'
+                  'lean Ico__ k_numset (fun x_ => $1 ≤ x_ ∧ x_ < $2)\n'
+                  'lean Ioc__ k_numset (fun x_ => $1 < x_ ∧ x_ ≤ $2)\n'
+                  'lean Ioo__ k_numset (fun x_ => $1 < x_ ∧ x_ < $2)\n'
                   '\n'
                   ';; the progressions\n'
                   '; sets of numbers with `...` (an arithmetic progression): '
@@ -5168,11 +5140,11 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '\n'
                 'arity fun 2, app 2, has 3, value 1, lambda 2, succ 1, at 1, '
                 'abs 2, extend 2\n'
-                'infix reduces 15 15\n'
-                'infix steps 15 15\n'
-                'infix : 25 24\n'
-                'infix proves 10 9\n'
-                'binder lambda 90\n'
+                'notation _reduces_ 15 15\n'
+                'notation _steps_ 15 15\n'
+                'notation _:_ 25 24\n'
+                'notation _proves_ 10 9\n'
+                'binder lambda\n'
                 '\n'
                 'const fun, app, has, value, reduces, steps, :, proves, succ, '
                 'at, abs, extend, zero, empty, base, unit\n'
@@ -5180,18 +5152,18 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '(doc/kurt-ref.md, `alias`)\n'
                 'alias λ lambda, ↦ reduces, ⇝ steps, ⊢ proves\n'
                 '\n'
-                'type fun 0 1 2, has 3, base\n'
-                'type abs 1, extend 2\n'
-                'type : 2\n'
-                'term app 0 1 2, lambda 0 1 2, at 0, abs 0 2, has 2, value 1, '
-                'reduces 1 2, steps 1 2, unit\n'
-                'term : 1\n'
-                'index zero, succ 0 1, at 1\n'
-                'ctx empty, extend 0 1, has 1\n'
-                'ctx proves 1\n'
-                'typing : 0\n'
-                'typing proves 2\n'
-                'prop has 0, value 0, reduces 0, steps 0, proves 0\n'
+                'type fun__ 0 1 2, has___ 3, base\n'
+                'type abs__ 1, extend__ 2\n'
+                'type _:_ 2\n'
+                'term app__ 0 1 2, lambda 0 1 2, at_ 0, abs__ 0 2, has___ 2, '
+                'value_ 1, _reduces_ 1 2, _steps_ 1 2, unit\n'
+                'term _:_ 1\n'
+                'index zero, succ_ 0 1, at_ 1\n'
+                'ctx empty, extend__ 0 1, has___ 1\n'
+                'ctx _proves_ 1\n'
+                'typing _:_ 0\n'
+                'typing _proves_ 2\n'
+                'prop has___ 0, value_ 0, _reduces_ 0, _steps_ 0, _proves_ 0\n'
                 '\n'
                 'var Γ, M, N, F, x, n, A, B, C\n'
                 'ctx Γ\n'
@@ -5268,7 +5240,74 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'use (value F) and (M ⇝ N) implies ((app F M) ⇝ (app F N)) '
                 '"cbv-argument"\n'
                 'use (value N) implies ((app (λ x M) N) ⇝ (sub x N M)) '
-                '"cbv-beta"\n',
+                '"cbv-beta"\n'
+                '\n'
+                ';; the rules in Lean (`kurt --lean`, plain Lean, '
+                'doc/kurt-ref.md): each relation is an inductive\n'
+                ';; predicate whose constructors are exactly its rules above '
+                '(`lean has inductive`, named after the\n'
+                ';; labels), the least relation closed under them -- so each '
+                'rule is a theorem. The terms, types and\n'
+                ';; contexts stay opaque constants (Kurt assumes nothing about '
+                'them either); `λ x M` is a constant\n'
+                ';; applied to the function `fun x => M`, and `sub x N M` that '
+                'function applied to `N`\n'
+                'lean has___ inductive\n'
+                'lean _proves_ inductive\n'
+                'lean _reduces_ inductive\n'
+                'lean _steps_ inductive\n'
+                'lean value_ inductive\n'
+                'lean "unit-type" (try simp only [and_imp]); intros; apply '
+                'has.unit_type <;> assumption\n'
+                'lean "unit-type-paper" (try simp only [and_imp]); intros; '
+                'apply proves.unit_type_paper <;> assumption\n'
+                'lean "variable-zero" (try simp only [and_imp]); intros; apply '
+                'has.variable_zero <;> assumption\n'
+                'lean "variable-successor" (try simp only [and_imp]); intros; '
+                'apply has.variable_successor <;> assumption\n'
+                'lean "abstraction" (try simp only [and_imp]); intros; apply '
+                'has.abstraction <;> assumption\n'
+                'lean "application" (try simp only [and_imp]); intros; apply '
+                'has.application <;> assumption\n'
+                'lean "variable-zero-paper" (try simp only [and_imp]); intros; '
+                'apply proves.variable_zero_paper <;> assumption\n'
+                'lean "variable-successor-paper" (try simp only [and_imp]); '
+                'intros; apply proves.variable_successor_paper <;> assumption\n'
+                'lean "abstraction-paper" (try simp only [and_imp]); intros; '
+                'apply proves.abstraction_paper <;> assumption\n'
+                'lean "application-paper" (try simp only [and_imp]); intros; '
+                'apply proves.application_paper <;> assumption\n'
+                'lean "named-identity" (try simp only [and_imp]); intros; '
+                'apply has.named_identity <;> assumption\n'
+                'lean "named-constant-abstraction" (try simp only [and_imp]); '
+                'intros; apply has.named_constant_abstraction <;> assumption\n'
+                'lean "named-application-abstraction" (try simp only '
+                '[and_imp]); intros; apply has.named_application_abstraction '
+                '<;> assumption\n'
+                'lean "named-identity-paper" (try simp only [and_imp]); '
+                'intros; apply proves.named_identity_paper <;> assumption\n'
+                'lean "named-constant-abstraction-paper" (try simp only '
+                '[and_imp]); intros; apply '
+                'proves.named_constant_abstraction_paper <;> assumption\n'
+                'lean "named-application-abstraction-paper" (try simp only '
+                '[and_imp]); intros; apply '
+                'proves.named_application_abstraction_paper <;> assumption\n'
+                'lean "beta" (try simp only [and_imp]); intros; apply '
+                'reduces.beta <;> assumption\n'
+                'lean "beta-app-function" (try simp only [and_imp]); intros; '
+                'apply reduces.beta_app_function <;> assumption\n'
+                'lean "beta-app-argument" (try simp only [and_imp]); intros; '
+                'apply reduces.beta_app_argument <;> assumption\n'
+                'lean "value-unit" (try simp only [and_imp]); intros; apply '
+                'value.value_unit <;> assumption\n'
+                'lean "value-lambda" (try simp only [and_imp]); intros; apply '
+                'value.value_lambda <;> assumption\n'
+                'lean "cbv-function" (try simp only [and_imp]); intros; apply '
+                'steps.cbv_function <;> assumption\n'
+                'lean "cbv-argument" (try simp only [and_imp]); intros; apply '
+                'steps.cbv_argument <;> assumption\n'
+                'lean "cbv-beta" (try simp only [and_imp]); intros; apply '
+                'steps.cbv_beta <;> assumption\n',
  'logic.kurt': '; first order logic\n'
                ';\n'
                '; covers: forall-elim (instantiate a universal at a specific '
@@ -5294,8 +5333,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'no quantifiers (a deep object\n'
                '; language may use the words and the glyphs for something '
                'else).\n'
-               'arity   forall 2, exists 2\n'
-               'binder  forall 17, exists 17          ; with a condition, `∀ x '
+               'notation forall__ 17, exists__ 17\n'
+               'binder  forall, exists                ; with a condition, `∀ x '
                '> 0 ...` binds the first symbol of the\n'
                '                                ; condition that is new or a '
                'variable (decided when it is read)\n'
@@ -5307,9 +5346,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'y > 0 P`\n'
                'alias   ∀ forall\n'
                'alias   ∃ exists\n'
-               'arity  existsunique 2     ; unique existence: `existsunique x '
-               'P(x)`, `∃! x P(x)`\n'
-               'binder existsunique 17       ; binds its variable, also with a '
+               'notation existsunique__ 17  ; unique existence: `existsunique '
+               'x P(x)`, `∃! x P(x)`\n'
+               'binder existsunique          ; binds its variable, also with a '
                'condition: `∃! x ∈ M P(x)`\n'
                'prop   existsunique 0 2   ; the body is a statement, and so is '
                'the whole\n'
@@ -5472,21 +5511,21 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '; variables; for those, see proofs/mafi1/matrices.kurt '
                 '(matrices over a field).\n'
                 'load equality\n'
-                'brackets [ ]\n'
-                'infix + 60 60\n'
-                'infix - 60 60\n'
-                'prefix - 72\n'
-                'infix times 70 70\n'
+                'notation [_]\n'
+                'notation _+_ 60 60\n'
+                'notation _-_ 60 60\n'
+                'notation -_ 72\n'
+                'notation _times_ 70 70\n'
                 'alias · times\n'
-                'infix / 70 70\n'
+                'notation _/_ 70 70\n'
                 'arity transpose 1, det 1\n'
                 'flat +, times\n'
                 'sym +\n'
                 '\n'
                 'builtin [ ] matrixbrackets\n'
-                'builtin + add, - subtract, - negate, times multiply, / '
-                'divide, transpose transpose, det determinant\n'
-                'builtin = eq\n',
+                'builtin _+_ add, _-_ subtract, -_ negate, _times_ multiply, '
+                '_/_ divide, transpose_ transpose, det_ determinant\n'
+                'builtin _=_ eq\n',
  'minimal.kurt': '; minimal -- the core\n'
                  ';\n'
                  '; Kurt reads this file when it starts, before anything else: '
@@ -5499,16 +5538,16 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'and the marker of bound variables.\n'
                  '\n'
                  ';; syntax\n'
-                 'brackets ( )                                 ; for grouping '
+                 'notation (_)                                 ; for grouping '
                  'during parsing\n'
-                 'infix    ","  5  4                           ; for lists and '
+                 'notation "_,_" 5 4                           ; for lists and '
                  'tuples: `a, b, c` is one list, `(a, b, c)` the triple, `(a, '
                  '(b, c))` a pair\n'
                  '                                             ; (quoted, '
                  'because a comma separates declarations)\n'
                  'const    ","                                 ; the fixed '
                  'tuple/list constructor\n'
-                 'infix    " " 90 90                           ; space for '
+                 'notation "_ _" 90 90                         ; space for '
                  'function applications, binds most tightly\n'
                  '                                             ; (`f(x)` '
                  'without a space binds more tightly still, 95:\n'
@@ -5517,12 +5556,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '\n'
                  'const true                                   ; declare '
                  'constant symbol\n'
-                 'prop  true                                   ; true has type '
-                 'prop\n'
-                 'infix implies 13 12                          ; logical '
+                 'prop  true                                   ; `true` is a '
+                 'statement\n'
+                 'notation _implies_ 13 12                     ; logical '
                  'implies, right associative (since 13>12)\n'
-                 'infix and     16 16                          ; and operator\n'
-                 'prop  implies 0 1 2, and 0 1 2               ; both take and '
+                 'notation _and_ 16 16                         ; and operator\n'
+                 'prop _implies_ 0 1 2, _and_ 0 1 2            ; both take and '
                  'give statements\n'
                  'const implies, and                           ; both are '
                  'constants\n'
@@ -5594,9 +5633,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'assigns it with `builtin` (doc/kurt-ref.md §10) -- '
                  'propositional.kurt `builtin iff equivalence, or disjunction, '
                  'not negation, false falsum`,\n'
-                 "; equality.kurt `builtin = equality`, and the calculator's "
+                 "; equality.kurt `builtin _=_ equality`, and the calculator's "
                  'operations, e.g. number.kurt `builtin\n'
-                 '; + add, * multiply, ...` and matrix.kurt `builtin [ ] '
+                 '; _+_ add, _*_ multiply, ...` and matrix.kurt `builtin [ ] '
                  'matrixbrackets` (computed with `calc on`). The\n'
                  '; quantifiers too: logic.kurt declares `forall`/`exists` '
                  'with `builtin forall universal, exists\n'
@@ -5606,7 +5645,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  ';; substitution operator\n'
                  'arity  sub 3                                 ; operator for '
                  'substitutions\n'
-                 'binder sub 90                                ; first arg '
+                 'binder sub                                   ; first arg '
                  'must be a variable that is bound\n'
                  '\n'
                  '; The minimal core deliberately has no aliases. '
@@ -5630,19 +5669,19 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                "for something else, so they can't be loaded\n"
                '; together with modal.kurt.\n'
                '\n'
-               'infix imp 30 29\n'
-               'infix equiv 20 20\n'
-               'infix wedge 50 50\n'
-               'infix vee 40 40\n'
-               'prefix neg 60\n'
-               'prefix box 80\n'
-               'prefix diamond 80\n'
-               'prefix proves 90\n'
-               'infix proves 10 10\n'
+               'notation _imp_ 30 29\n'
+               'notation _equiv_ 20 20\n'
+               'notation _wedge_ 50 50\n'
+               'notation _vee_ 40 40\n'
+               'notation neg_ 60\n'
+               'notation box_ 80\n'
+               'notation diamond_ 80\n'
+               'notation proves_ 90\n'
+               'notation _proves_ 10 10\n'
                '\n'
                'const imp, equiv, wedge, vee, neg, box, diamond, proves, bot, '
                'empty\n'
-               'prop proves 0\n'
+               'prop _proves_ 0, proves_ 0\n'
                '; the words are the standard names, the symbols their aliases '
                '(doc/kurt-ref.md, `alias`) -- not\n'
                '; `implies`, `and`, ... of the core and propositional.kurt: '
@@ -5650,11 +5689,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'alias → imp, ⇔ equiv, ∧ wedge, ∨ vee, ¬ neg, □ box, ◇ diamond, '
                '⊢ proves, ⊥ bot\n'
                '\n'
-               '; the formulas of modal logic -- a formula is no claim by '
+               '; the formulas of modal logic -- a formula is not a claim by '
                'itself, `⊢ A` is\n'
                'sort formula\n'
-               'formula imp 0 1 2, equiv 0 1 2, wedge 0 1 2, vee 0 1 2\n'
-               'formula neg 0 1, box 0 1, diamond 0 1, bot\n'
+               'formula _imp_ 0 1 2, _equiv_ 0 1 2, _wedge_ 0 1 2, _vee_ 0 1 '
+               '2\n'
+               'formula neg_ 0 1, box_ 0 1, diamond_ 0 1, bot\n'
                '\n'
                'var A, B, C\n'
                'formula A, B, C\n'
@@ -5729,19 +5769,19 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                'its rules are sound for reflexive\n'
                '; frames.\n'
                'lean Obj ((Nat → Nat → Prop) → Nat → Prop)\n'
-               'lean imp (fun R w => $1 R w → $2 R w)\n'
-               'lean equiv (fun R w => ($1 R w ↔ $2 R w))\n'
-               'lean wedge (fun R w => $1 R w ∧ $2 R w)\n'
-               'lean vee (fun R w => $1 R w ∨ $2 R w)\n'
-               'lean neg (fun R w => ¬ $1 R w)\n'
-               'lean box (fun R w => ∀ v, R w v → $1 R v)\n'
-               'lean diamond (fun R w => ∃ v, R w v ∧ $1 R v)\n'
+               'lean _imp_ (fun R w => $1 R w → $2 R w)\n'
+               'lean _equiv_ (fun R w => ($1 R w ↔ $2 R w))\n'
+               'lean _wedge_ (fun R w => $1 R w ∧ $2 R w)\n'
+               'lean _vee_ (fun R w => $1 R w ∨ $2 R w)\n'
+               'lean neg_ (fun R w => ¬ $1 R w)\n'
+               'lean box_ (fun R w => ∀ v, R w v → $1 R v)\n'
+               'lean diamond_ (fun R w => ∃ v, R w v ∧ $1 R v)\n'
                'lean bot (fun (_ : Nat → Nat → Prop) (_ : Nat) => False)\n'
                'lean empty (fun (_ : Nat → Nat → Prop) (_ : Nat) => True)\n'
-               'lean proves (∀ R : Nat → Nat → Prop, (∀ w, R w w) → ∀ w, $1 R '
+               'lean proves_ (∀ R : Nat → Nat → Prop, (∀ w, R w w) → ∀ w, $1 R '
                'w)\n'
-               'lean proves (∀ R : Nat → Nat → Prop, (∀ w, R w w) → ∀ w, $1 R '
-               'w → $2 R w)\n'
+               'lean _proves_ (∀ R : Nat → Nat → Prop, (∀ w, R w w) → ∀ w, $1 '
+               'R w → $2 R w)\n'
                'lean "Peirce" intros; first | grind | (simp_all; done) | aesop '
                '| tauto\n'
                'lean "T" intros; first | grind | (simp_all; done) | aesop | '
@@ -5816,7 +5856,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '; integer is a natural number, a rational is a fraction of '
                  'an integer and a natural number, a\n'
                  '; positive one of two natural numbers, cancelling a common '
-                 'factor). Even and odd numbers, `∣` and\n'
+                 'factor). Even and odd numbers, `divides` and\n'
                  '; `coprime` are in divisibility.kurt, the sets `{a, ..., c}` '
                  'and the intervals in interval.kurt.\n'
                  ';\n'
@@ -5828,6 +5868,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'load set\n'
                  'load number\n'
                  'load logic\n'
+                 'calc on\n'
                  'default real              ; every symbol of this file is a '
                  'number, except where said otherwise:\n'
                  '\n'
@@ -5871,17 +5912,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'show 1 ∈ Nat     "nat-one"\n'
                  'proof\n'
                  '    0 + 1 ∈ Nat\n'
-                 '    calc on\n'
                  '    1 ∈ Nat\n'
-                 '    calc off\n'
                  'qed\n'
                  '\n'
                  'show 2 ∈ Nat     "nat-two"\n'
                  'proof\n'
                  '    1 + 1 ∈ Nat\n'
-                 '    calc on\n'
                  '    2 ∈ Nat\n'
-                 '    calc off\n'
                  'qed\n'
                  '\n'
                  '; 0 is no successor (Peano)\n'
@@ -5890,10 +5927,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '    assume $n ∈ Nat\n'
                  '        0 <= $n\n'
                  '        0 + 1 <= $n + 1\n'
-                 '        calc on\n'
                  '        1 <= $n + 1\n'
                  '        0 < 1\n'
-                 '        calc off\n'
                  '        0 < $n + 1\n'
                  '        0 ≠ $n + 1\n'
                  'qed\n'
@@ -6134,9 +6169,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '            ⊥\n'
                  '            1 <= $d\n'
                  '        case 0 + 1 <= $d\n'
-                 '            calc on\n'
                  '            1 <= $d\n'
-                 '            calc off\n'
                  '        1 <= $d\n'
                  '        $d >= 1\n'
                  '        1 ∈ Nat\n'
@@ -6153,9 +6186,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  '        case 1 + 1 <= $d\n'
                  '            1 + 1 <= $d\n'
                  '        1 + 1 <= $d\n'
-                 '        calc on\n'
                  '        2 <= $d\n'
-                 '        calc off\n'
                  'qed\n'
                  '\n'
                  '; multiplying by a number of at least 2 makes a positive '
@@ -6183,9 +6214,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'mul-identity\n'
                  '        $b + $b = 1 * $b + 1 * $b\n'
                  '                = (1 + 1) * $b\n'
-                 '        calc on\n'
                  '        $b + $b = 2 * $b\n'
-                 '        calc off\n'
                  '        $b < $b + $b\n'
                  '        $b < 2 * $b\n'
                  '        $b < $d * $b\n'
@@ -6278,9 +6307,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  'proof\n'
                  '    assume $z ∈ Int\n'
                  '        1 ∈ Nat\n'
-                 '        calc on\n'
                  '        1 ≠ 0\n'
-                 '        calc off\n'
                  '        $z = $z / 1                                    ; '
                  'div-identity\n'
                  '        $z ∈ Int ∧ 1 ∈ Nat ∧ 1 ≠ 0 ∧ $z = $z / 1\n'
@@ -6390,7 +6417,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                  ';; and its export proves them in Lean then, instead of '
                  "taking them as axioms (this file's own export\n"
                  ';; translates the proofs above) -- those about `⊂`, `even`, '
-                 '`odd`, `∣`, `coprime` too: the export\n'
+                 '`odd`, `divides`, `coprime` too: the export\n'
                  ';; makes the `def`s of the symbols in what a proof cites '
                  'Lean `def`s (`coprime($a, $b)`, a `def`\n'
                  ';; over a pair, is `coprime a b`, a function of two '
@@ -6560,27 +6587,28 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'quantifiers, for the theorems below)\n'
                 'load set                   ; the sorts: `real`, and `real ⊂ '
                 'set` (every number is a set)\n'
+                'calc on\n'
                 'default real                ; every symbol of this file is a '
                 "number, every position a number's\n"
                 '\n'
                 ';; syntax\n'
-                'infix   +  60 60           ; binary plus\n'
-                'infix   -  60 60           ; binary minus\n'
-                'infix   *  70 70           ; binary times\n'
-                'infix   /  70 70           ; binary divide\n'
-                'infix   ^  75 74           ; power, right associative: `2 ^ 3 '
+                'notation _+_ 60 60         ; binary plus\n'
+                'notation _-_ 60 60         ; binary minus\n'
+                'notation _*_ 70 70         ; binary times\n'
+                'notation _/_ 70 70         ; binary divide\n'
+                'notation _^_ 75 74         ; power, right associative: `2 ^ 3 '
                 '^ 2` is `2 ^ (3 ^ 2)`\n'
-                'prefix  -     72           ; unary minus, weaker than `^`: `- '
+                'notation -_ 72             ; unary minus, weaker than `^`: `- '
                 '2 ^ 2` is `- (2 ^ 2)`\n'
-                'postfix !  82              ; factorial\n'
-                'infix   <  20 20           ; less than\n'
-                'infix   >  20 20           ; greater than\n'
-                'infix   <= 20 20           ; less than or equal\n'
-                'infix   >= 20 20           ; greater than or equal\n'
+                'notation _! 82             ; factorial\n'
+                'notation _<_ 20 20         ; less than\n'
+                'notation _>_ 20 20         ; greater than\n'
+                'notation _<=_ 20 20        ; less than or equal\n'
+                'notation _>=_ 20 20        ; greater than or equal\n'
                 '\n'
                 'flat +, *\n'
                 'sym  +, *\n'
-                'prop <  0, <= 0\n'
+                'prop _<_ 0, _<=_ 0\n'
                 'chain   = <= <\n'
                 'alias   ≤ <=\n'
                 'alias   ≥ >=\n'
@@ -6592,13 +6620,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 '\n'
                 '; `calc on` computes these with numbers, exactly (see '
                 'doc/kurt-ref.md, `calc`)\n'
-                'builtin + add, - subtract, - negate, * multiply, / divide, ^ '
-                'power\n'
-                'builtin = eq, < lt, <= le\n'
+                'builtin _+_ add, _-_ subtract, -_ negate, _*_ multiply, _/_ '
+                'divide, _^_ power\n'
+                'builtin _=_ eq, _<_ lt, _<=_ le\n'
                 '\n'
                 '; how `kurt --latex` writes them\n'
-                'tex / \\frac{$1}{$2}\n'
-                'tex ^ {$1}^{$2}\n'
+                'tex _/_ \\frac{$1}{$2}\n'
+                'tex _^_ {$1}^{$2}\n'
                 '\n'
                 '; how `kurt --lean` writes them with Mathlib '
                 "(doc/kurt-ref.md, `--lean`): the numbers are Mathlib's\n"
@@ -6620,15 +6648,15 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'Lean checks.\n'
                 'lean real ℝ                 ; a number is a real (and a set: '
                 '`k_emb x`, where a set is required)\n'
-                'lean + $1 + $2\n'
-                'lean - $1 - $2\n'
-                'lean - -$1\n'
-                'lean * $1 * $2\n'
-                'lean / $1 / $2\n'
-                'lean ^ $1 ^ $2\n'
-                'lean < $1 < $2\n'
-                'lean <= $1 ≤ $2\n'
-                'lean ! Real.Gamma ($1 + 1)\n'
+                'lean _+_ $1 + $2\n'
+                'lean _-_ $1 - $2\n'
+                'lean -_ -$1\n'
+                'lean _*_ $1 * $2\n'
+                'lean _/_ $1 / $2\n'
+                'lean _^_ $1 ^ $2\n'
+                'lean _<_ $1 < $2\n'
+                'lean _<=_ $1 ≤ $2\n'
+                'lean _! Real.Gamma ($1 + 1)\n'
                 '\n'
                 ';; rules\n'
                 'use $a = $b  ⇒  $a + $c = $b + $c   "add-eq"\n'
@@ -6788,7 +6816,6 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'show ∀ x (2 * x = x + x)   "two-times"\n'
                 'proof\n'
                 '    let x\n'
-                '        calc on\n'
                 '        (1 + 1) * x = 1 * x + 1 * x             ; '
                 '"distrib-add"\n'
                 '        1 * x = x\n'
@@ -7117,8 +7144,77 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                 'lean "rat-div" intro a b h; casesm* _ ∧ _\n'
                 'lean "rat-div" obtain ⟨p, rfl⟩ := (k_mem_Rat a).mp ‹_›\n'
                 'lean "rat-div" obtain ⟨q, rfl⟩ := (k_mem_Rat b).mp ‹_›\n'
-                'lean "rat-div" exact (k_mem_Rat _).mpr ⟨_, Rat.cast_div _ '
-                '_⟩\n',
+                'lean "rat-div" exact (k_mem_Rat _).mpr ⟨_, Rat.cast_div _ _⟩\n'
+                '\n'
+                ';; the rules with a premise `$c ≠ 0`, for a positive `$c` '
+                '(proved: "gt-ne", then the rule), so\n'
+                ';; that a proof from `ε > 0` needs no line `ε ≠ 0`\n'
+                'show $c > 0  ⇒  ($a * $c) / $c = $a     "mul-div-pos"\n'
+                'proof\n'
+                '    assume $c > 0\n'
+                '        $c ≠ 0\n'
+                '        ($a * $c) / $c = $a\n'
+                'qed\n'
+                '\n'
+                'show $c > 0  ⇒  ($a / $c) * $c = $a     "div-mul-pos"\n'
+                'proof\n'
+                '    assume $c > 0\n'
+                '        $c ≠ 0\n'
+                '        ($a / $c) * $c = $a\n'
+                'qed\n'
+                '\n'
+                'show $a > 0  ⇒  $a / $a = 1     "div-self-pos"\n'
+                'proof\n'
+                '    assume $a > 0\n'
+                '        $a ≠ 0\n'
+                '        $a / $a = 1\n'
+                'qed\n'
+                '\n'
+                'show $a > 0  ⇒  0 / $a = 0     "zero-div-pos"\n'
+                'proof\n'
+                '    assume $a > 0\n'
+                '        $a ≠ 0\n'
+                '        0 / $a = 0\n'
+                'qed\n'
+                '\n'
+                'show $c > 0  ⇒  $a / $c + $b / $c = ($a + $b) / $c     '
+                '"div-add-pos"\n'
+                'proof\n'
+                '    assume $c > 0\n'
+                '        $c ≠ 0\n'
+                '        $a / $c + $b / $c = ($a + $b) / $c\n'
+                'qed\n'
+                '\n'
+                'show $c > 0 ∧ $d > 0  ⇒  ($a / $c) * ($b / $d) = ($a * $b) / '
+                '($c * $d)     "div-mul-div-pos"\n'
+                'proof\n'
+                '    assume $c > 0 ∧ $d > 0\n'
+                '        $c ≠ 0\n'
+                '        $d ≠ 0\n'
+                '        ($a / $c) * ($b / $d) = ($a * $b) / ($c * $d)\n'
+                'qed\n'
+                '\n'
+                'show $a > 0  ⇒  $a ^ 0 = 1     "pow-zero-pos"\n'
+                'proof\n'
+                '    assume $a > 0\n'
+                '        $a ≠ 0\n'
+                '        $a ^ 0 = 1\n'
+                'qed\n'
+                '\n'
+                'show $a > 0 ∧ $b > 0  ⇒  $a * $b ≠ 0     "mul-ne-zero-pos"\n'
+                'proof\n'
+                '    assume $a > 0 ∧ $b > 0\n'
+                '        $a * $b > 0\n'
+                '        $a * $b ≠ 0\n'
+                'qed\n'
+                '\n'
+                'show $a ∈ Rat ∧ $b ∈ Rat ∧ $b > 0  ⇒  $a / $b ∈ Rat     '
+                '"rat-div-pos"\n'
+                'proof\n'
+                '    assume $a ∈ Rat ∧ $b ∈ Rat ∧ $b > 0\n'
+                '        $b ≠ 0\n'
+                '        $a / $b ∈ Rat\n'
+                'qed\n',
  'propositional.kurt': '; propositional logic\n'
                        ';\n'
                        '; covers: not, or, invimplies (backwards implication), '
@@ -7141,42 +7237,42 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                        ';; builtin syntax\n'
                        '; infix  implies 13 12  ; logical implies, right '
                        'associative (since 13>12)\n'
-                       '; prop   implies 0 1 2  ; and and its inputs have type '
-                       'prop\n'
+                       '; prop   implies 0 1 2  ; `implies` and its arguments '
+                       'are statements\n'
                        '; infix  and     16 16  ; logical and\n'
-                       '; prop   and     0 1 2  ; and and its inputs have type '
-                       'prop\n'
+                       '; prop   and     0 1 2  ; `and` and its arguments are '
+                       'statements\n'
                        '; flat   and            ; (a and b) and c  iff  a and '
                        'b and c\n'
                        '; sym    and            ; a and b  iff  b and a\n'
-                       '; prop   true           ; true has type prop\n'
+                       '; prop   true           ; `true` is a statement\n'
                        'alias  ⊤ true\n'
                        'alias  ⇒ implies\n'
                        'alias  ∧ and\n'
                        '\n'
                        ';; syntax\n'
-                       'prefix not        18     ; logical not\n'
-                       'infix  or      14 14     ; logical or\n'
-                       'infix  invimplies 13 12  ; logical implies backwards, '
-                       'right associative (since 13>12)\n'
-                       'infix  iff     10 10     ; logical if-and-only-if\n'
-                       'prop   not     0 1       ; `not` and its inputs have '
-                       'type prop\n'
-                       'prop   or      0 1 2     ; `or` and its inputs have '
-                       'type prop\n'
-                       'prop   invimplies 0 1 2  ; `invimplies` and its inputs '
-                       'have type prop\n'
-                       'prop   iff     0 1 2     ; `and` and its inputs have '
-                       'type prop\n'
-                       'prop   false             ; false has type prop\n'
+                       'notation not_ 18         ; logical not\n'
+                       'notation _or_ 14 14      ; logical or\n'
+                       'notation _invimplies_ 13 12 ; logical implies '
+                       'backwards, right associative (since 13>12)\n'
+                       'notation _iff_ 10 10     ; logical if-and-only-if\n'
+                       'prop not_ 0 1            ; `not` and its argument are '
+                       'statements\n'
+                       'prop _or_ 0 1 2          ; `or` and its arguments are '
+                       'statements\n'
+                       'prop _invimplies_ 0 1 2  ; `invimplies` and its '
+                       'arguments are statements\n'
+                       'prop _iff_ 0 1 2         ; `iff` and its arguments are '
+                       'statements\n'
+                       'prop   false             ; `false` is a statement\n'
                        '; the meaning the engine gives these symbols (and '
                        'nothing has it by its name alone): an `iff`\n'
                        '; fact is used as two implications, `case` splits an '
                        '`or`, an `assume` block whose last line is\n'
                        '; `false` also gives `not` of its assumption, and '
                        '`def` may define with `iff`\n'
-                       'builtin iff equivalence, or disjunction, not negation, '
-                       'false falsum\n'
+                       'builtin _iff_ equivalence, _or_ disjunction, not_ '
+                       'negation, false falsum\n'
                        '\n'
                        'flat   or\n'
                        'sym    or\n'
@@ -7358,9 +7454,25 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                        '    %A or not %A\n'
                        'qed\n'
                        '\n'
+                       '; a statement that is equivalent to its own negation '
+                       "gives `false` (the liar, Russell's paradox:\n"
+                       '; proofs/paradoxes/russell.kurt, which writes the '
+                       'argument out)\n'
+                       'show (%A iff not %A) implies '
+                       'false                                  "iff-not-self"\n'
+                       'proof\n'
+                       '    assume %A iff not %A\n'
+                       '        assume %A\n'
+                       '            not %A\n'
+                       '            false\n'
+                       '        not %A\n'
+                       '        %A\n'
+                       '        false\n'
+                       'qed\n'
+                       '\n'
                        ";; `kurt --lean`: `invimplies` is Lean's `→` backwards "
                        '(what "invimplies-def" says)\n'
-                       'lean invimplies ($2 → $1)\n'
+                       'lean _invimplies_ ($2 → $1)\n'
                        '\n'
                        ";; the rules as theorems of Lean's logic (`kurt "
                        "--lean`, doc/kurt-ref.md): each fact's proof in\n"
@@ -7391,20 +7503,25 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                        'lean "not-elim" grind\n'
                        'lean "not-not-intro" grind\n'
                        'lean "not-not" grind\n'
-                       'lean "excluded-middle" grind\n',
+                       'lean "excluded-middle" grind\n'
+                       'lean "iff-not-self" grind\n',
  'sequences.kurt': '; sequences and series\n'
                    ';\n'
                    '; covers: the limit of a sequence, `converges n L T` ("T, '
                    'a term in the natural number n, tends to\n'
                    '; L for n going to ∞": from some N on, |T(n) - L| < ε, for '
-                   'every ε > 0), its value `seqlim n T`,\n'
+                   'every ε > 0), its value\n'
+                   "; `lim n ∈ Nat ∞ T` (analysis.kurt's `lim`, for n going to "
+                   '∞ over the natural numbers),\n'
                    '; the limit laws, the Archimedean property, and series: '
                    '`series i a T` is the value of\n'
                    '; T(a) + T(a+1) + ..., the limit of the partial sums `sum '
                    'i (a, n) T`; the geometric series.\n'
+                   '; Also the limits ∞ and -∞: `converges n ∞ T` (T → ∞: from '
+                   'some N on, T(n) is beyond every bound B).\n'
                    ';\n'
-                   '; As with `lim` and `tends` (analysis.kurt), `seqlim` and '
-                   '`series` have a value for every argument,\n'
+                   '; As with `lim` and `tends` (analysis.kurt), `lim n ∈ Nat '
+                   '∞ T` and `series` have a value for every argument,\n'
                    '; also where there is no limit: only `converges` says that '
                    'it exists. The limit laws and the\n'
                    '; geometric series are theorems of analysis, stated here '
@@ -7413,41 +7530,78 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    '1/n → 0 from the definition. For Lean\n'
                    '; they are proved, from Mathlib (`lean "label" ...` at the '
                    'end of this file).\n'
+                   ';\n'
+                   '; ∞ and -∞ are the two values of the extended reals, the '
+                   'sort `ereal` (`real ⊂ ereal ⊂ set`) and the\n'
+                   '; set `EReal` (written ℝ̄): they are no numbers, `ereal` '
+                   'has no arithmetic and no order, so `∞ - ∞`,\n'
+                   '; `∞ + 1 > ∞` and `abs(x - ∞)` are sort errors, and every '
+                   'rule about a limit `$L` (converges-def, the\n'
+                   '; limit laws, converges-lim, ...) is for a real `$L` only. '
+                   'Where a value of `ereal` goes: the limit\n'
+                   '; of `converges`, `=` and `∈` ("converges-infinity", '
+                   '"converges-minus-infinity"); "converges-unique" is for\n'
+                   '; every limit, so a sequence that tends to ∞ has no finite '
+                   'limit ("infinity-no-limit"). `-∞` is one\n'
+                   '; symbol, not `-` applied to `∞` (`-` is on numbers); '
+                   'their ASCII names are `infinity` and `neginfinity`.\n'
                    'load propositional, equality, logic, set, number, natural, '
                    'analysis\n'
                    'default real              ; every symbol of this file is a '
                    'number, except where said otherwise\n'
                    '\n'
-                   'const converges, seqlim, series\n'
-                   'arity converges 3, seqlim 2, series 3\n'
-                   'binder converges 90, seqlim 90, series 90 ; the variable, '
-                   'then (outside) the limit or the start, then the body\n'
+                   'const converges, series\n'
+                   'arity converges 3, series 3\n'
+                   'binder converges, series       ; the variable, then '
+                   '(outside) the limit or the start, then the body\n'
                    'prop converges 0\n'
+                   'sort set ereal real       ; the extended reals: real ⊂ '
+                   'ereal ⊂ set\n'
+                   'ereal infinity, neginfinity, $u, $v   ; the two values '
+                   'beyond the numbers; `$u`, `$v` for every limit, `$L` for a '
+                   'real one\n'
+                   'alias ∞ infinity\n'
+                   'alias -∞ neginfinity\n'
+                   'real $L\n'
+                   'real converges 1 2 3\n'
+                   'ereal converges 2         ; a widening: the limit may be ∞ '
+                   'or -∞, a new constant there is a number (doc/kurt-ref.md '
+                   '§5.2)\n'
+                   "ereal lim 2               ; the point of analysis.kurt's "
+                   '`lim` may be ∞ or -∞: `lim n ∈ Nat ∞ T` is the limit of a '
+                   'sequence\n'
+                   'tex infinity \\infty\n'
+                   'tex neginfinity -\\infty\n'
                    'tex converges $3 \\underset{$1 \\to '
                    '\\infty}{\\longrightarrow} $2\n'
-                   'tex seqlim \\lim_{$1 \\to \\infty} $2\n'
                    'tex series \\sum_{$1=$2}^{\\infty} $3\n'
                    '; in Lean with Mathlib (`kurt --lean`): the sequence of '
                    'the values at the natural numbers `0, 1,\n'
                    "; 2, ...` and its limit (Mathlib's `Tendsto` and "
-                   '`limUnder` along `atTop`); `series` is the limit of\n'
-                   "; the partial sums `sum i (a, n) T` (analysis.kurt's `lean "
-                   'sum`), as "series-def" says\n'
-                   'lean converges (Filter.Tendsto (fun k_ : ℕ => $2 (k_ : ℝ)) '
-                   'Filter.atTop (nhds $1))\n'
-                   'lean seqlim (Filter.limUnder Filter.atTop (fun k_ : ℕ => '
-                   '$1 (k_ : ℝ)))\n'
-                   'lean series (Filter.limUnder Filter.atTop (fun k_ : ℕ => '
-                   '(if $1 ≤ (k_ : ℝ) then ∑ n_ ∈ Finset.range (⌊(k_ : ℝ) - '
-                   '$1⌋₊ + 1), $2 ((k_ : ℝ) - (n_ : ℝ)) else 0)))\n'
+                   '`limUnder` along `atTop`), the limit of `converges`\n'
+                   "; in Mathlib's extended reals `EReal` (a real limit `L` is "
+                   '`(L : EReal)`, ∞ is `⊤`, -∞ is `⊥`);\n'
+                   '; `series` is the limit of the partial sums `sum i (a, n) '
+                   "T` (analysis.kurt's `lean sum`), as\n"
+                   '; "series-def" says\n'
+                   'lean converges (Filter.Tendsto (fun k_ : ℕ => (($2 (k_ : '
+                   'ℝ) : ℝ) : EReal)) Filter.atTop (nhds $1))\n'
+                   'lean series (Filter.limUnder (Filter.comap (fun x_ : ℝ => '
+                   '(x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) ⊓ '
+                   'Filter.principal {x_ | k_emb x_ ∈ Nat}) (fun k_ : ℝ => (if '
+                   '$1 ≤ k_ then ∑ n_ ∈ Finset.range (⌊k_ - $1⌋₊ + 1), $2 (k_ '
+                   '- (n_ : ℝ)) else 0)))\n'
+                   'lean ereal EReal\n'
+                   'lean infinity (⊤ : EReal)\n'
+                   'lean neginfinity (⊥ : EReal)\n'
                    '\n'
                    ';; the limit of a sequence, by ε and N\n'
                    'use (converges $n $L $T)  ⇔  ∀ $e > 0 ∃ $N ∀ $m ∈ Nat ($m '
                    '> $N  ⇒  abs((sub $n $m $T) - $L) < $e)   "converges-def"\n'
-                   'use (converges $n $L $T)  ⇒  (seqlim $n $T) = '
-                   '$L                                    "converges-seqlim"\n'
-                   'use (converges $n $L $T) ∧ (converges $n $M $T)  ⇒  $L = '
-                   '$M                         "converges-unique"\n'
+                   'use (converges $n $L $T)  ⇒  (lim $n ∈ Nat ∞ $T) = '
+                   '$L                              "converges-lim"\n'
+                   'use (converges $n $u $T) ∧ (converges $n $v $T)  ⇒  $u = '
+                   '$v                         "converges-unique"\n'
                    'use $c = $c  ⇒  converges $n $c '
                    '$c                                                  '
                    '"converges-const"   ; (`$c` doesn\'t depend on `$n`)\n'
@@ -7463,6 +7617,34 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    'use (converges $n $L $S) ∧ (converges $n $M $T) ∧ $M ≠ 0  '
                    '⇒  converges $n ($L / $M) ($S / $T)   "converges-div"\n'
                    '\n'
+                   ';; the limits ∞ and -∞: from some N on, beyond every bound '
+                   'B\n'
+                   'use (converges $n ∞ $T)  ⇔  ∀ $B ∃ $N ∀ $m ∈ Nat ($m > $N  '
+                   '⇒  (sub $n $m $T) > $B)    "converges-infinity"\n'
+                   'use (converges $n -∞ $T)  ⇔  ∀ $B ∃ $N ∀ $m ∈ Nat ($m > '
+                   '$N  ⇒  (sub $n $m $T) < $B)   "converges-minus-infinity"\n'
+                   '; the extended reals as a set, ℝ̄: the numbers and ∞ and '
+                   '-∞, which are no numbers\n'
+                   'set EReal\n'
+                   'const EReal\n'
+                   'tex EReal \\overline{\\mathbb{R}}\n'
+                   'lean EReal (ZFSet.range k_embE)\n'
+                   'use $u ∈ EReal                                "ereal-all"\n'
+                   'use Real ⊂ EReal                              '
+                   '"real-sub-ereal"\n'
+                   'use $u ∈ Real ∨ $u = ∞ ∨ $u = -∞              '
+                   '"ereal-cases"\n'
+                   'use ¬ (∞ ∈ Real)                              '
+                   '"infinity-not-real"\n'
+                   'use ¬ (-∞ ∈ Real)                             '
+                   '"minus-infinity-not-real"\n'
+                   '; a sequence that tends to ∞ has no limit among the '
+                   'numbers ("converges-unique", and ∞ is no number;\n'
+                   '; stated, not proved, as "series-intro": in a proved '
+                   "theorem `$T` couldn't depend on `$n`)\n"
+                   'use (converges $n ∞ $T)  ⇒  ¬ converges $n $L '
+                   '$T                      "infinity-no-limit"\n'
+                   '\n'
                    ';; the Archimedean property: the natural numbers are '
                    'unbounded\n'
                    'use ∃ $n ∈ Nat ($n > '
@@ -7471,9 +7653,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    '\n'
                    ';; series: the value of T(a) + T(a+1) + ..., the limit of '
                    'the partial sums\n'
-                   'use (series $i $a $T) = seqlim $n (sum $i ($a, $n) '
-                   '$T)                              "series-def"\n'
-                   '; (from "series-def" and "converges-seqlim" -- stated, not '
+                   'use (series $i $a $T) = lim $n ∈ Nat ∞ (sum $i ($a, $n) '
+                   '$T)                        "series-def"\n'
+                   '; (from "series-def" and "converges-lim" -- stated, not '
                    "proved: in a proved theorem `$T` couldn't\n"
                    '; depend on the variable `$i` of the sum, '
                    'doc/kurt-soundness.md §8.31)\n'
@@ -7488,11 +7670,12 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    ';; the rules as theorems of Mathlib (see number.kurt): '
                    '`lean "label" TACTIC` is a proof in Lean\n'
                    'lean "converges-def" have key : ∀ (f : ℝ → ℝ) (L : ℝ), '
-                   'Filter.Tendsto (fun k_ : ℕ => f (k_ : ℝ)) Filter.atTop '
-                   '(nhds L) ↔ ∀ e, 0 < e → ∃ N : ℝ, ∀ m, k_emb m ∈ Nat → N < '
-                   'm → |f m - L| < e := by\n'
+                   'Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) '
+                   'Filter.atTop (nhds ((L : ℝ) : EReal)) ↔ ∀ e, 0 < e → ∃ N : '
+                   'ℝ, ∀ m, k_emb m ∈ Nat → N < m → |f m - L| < e := by\n'
                    'lean "converges-def"   intro f L\n'
-                   'lean "converges-def"   rw [Metric.tendsto_atTop]\n'
+                   'lean "converges-def"   rw [EReal.tendsto_coe, '
+                   'Metric.tendsto_atTop]\n'
                    'lean "converges-def"   simp only [Real.dist_eq, '
                    'gt_iff_lt]\n'
                    'lean "converges-def"   constructor\n'
@@ -7516,28 +7699,174 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    'lean "converges-def" intros; beta_reduce\n'
                    'lean "converges-def" first | exact key _ _ | (rw [key]; '
                    'simp only [and_comm, and_left_comm, and_assoc])\n'
-                   'lean "converges-seqlim" intros; exact '
-                   'Filter.Tendsto.limUnder_eq ‹_›\n'
+                   'lean "converges-lim" have k_top : Filter.comap (fun x_ : ℝ '
+                   '=> (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) = '
+                   'Filter.atTop := by\n'
+                   'lean "converges-lim"   rw [nhdsWithin, Filter.comap_inf, '
+                   'Filter.comap_principal]\n'
+                   'lean "converges-lim"   have h1 : (fun x_ : ℝ => (x_ : '
+                   "EReal)) ⁻¹' {(⊤ : EReal)}ᶜ = Set.univ := by ext x; simp\n"
+                   'lean "converges-lim"   rw [h1, Filter.principal_univ, '
+                   'inf_top_eq]\n'
+                   'lean "converges-lim"   refine (EReal.nhds_top_basis.comap '
+                   '_).eq_of_same_basis ?_\n'
+                   'lean "converges-lim"   convert (Filter.atTop_basis_Ioi : '
+                   '(Filter.atTop : Filter ℝ).HasBasis (fun _ => True) '
+                   'Set.Ioi) using 2\n'
+                   'lean "converges-lim"   ext x; simp\n'
+                   'lean "converges-lim" have k_nat : ∀ (T : ℝ → ℝ) (L : ℝ), '
+                   'Filter.Tendsto (fun k_ : ℕ => ((T (k_ : ℝ) : ℝ) : EReal)) '
+                   'Filter.atTop (nhds ((L : ℝ) : EReal)) → Filter.limUnder '
+                   '(Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ '
+                   ': EReal) {(⊤ : EReal)}ᶜ) ⊓ Filter.principal {x_ | k_emb x_ '
+                   '∈ Nat}) T = L := by\n'
+                   'lean "converges-lim"   intro T L h\n'
+                   'lean "converges-lim"   have hs : {x_ : ℝ | k_emb x_ ∈ Nat} '
+                   '= Set.range (fun n : ℕ => (n : ℝ)) := by ext x; exact '
+                   'k_mem_Nat x\n'
+                   'lean "converges-lim"   rw [hs, k_top, ← Filter.map_comap, '
+                   'Nat.comap_cast_atTop]\n'
+                   'lean "converges-lim"   have : (Filter.map (fun n : ℕ => (n '
+                   ': ℝ)) Filter.atTop).NeBot := Filter.map_neBot\n'
+                   'lean "converges-lim"   apply Filter.Tendsto.limUnder_eq\n'
+                   'lean "converges-lim"   rw [Filter.tendsto_map\'_iff]\n'
+                   'lean "converges-lim"   exact EReal.tendsto_coe.mp h\n'
+                   'lean "converges-lim" intros; beta_reduce at *; exact k_nat '
+                   '_ _ ‹_›\n'
                    'lean "converges-unique" intros; casesm* _ ∧ _; exact '
                    'tendsto_nhds_unique ‹_› ‹_›\n'
                    'lean "converges-const" intros; exact tendsto_const_nhds\n'
-                   'lean "converges-add" intros; casesm* _ ∧ _; exact '
-                   'Filter.Tendsto.add ‹_› ‹_›\n'
-                   'lean "converges-sub" intros; casesm* _ ∧ _; exact '
-                   'Filter.Tendsto.sub ‹_› ‹_›\n'
-                   'lean "converges-scale" intros; exact '
-                   'Filter.Tendsto.mul_const _ ‹_›\n'
-                   'lean "converges-mul" intros; casesm* _ ∧ _; exact '
-                   'Filter.Tendsto.mul ‹_› ‹_›\n'
-                   'lean "converges-div" intros; casesm* _ ∧ _; exact '
-                   'Filter.Tendsto.div ‹_› ‹_› ‹_›\n'
+                   'lean "converges-add" intros; casesm* _ ∧ _; simp only '
+                   '[EReal.tendsto_coe] at *; exact Filter.Tendsto.add ‹_› '
+                   '‹_›\n'
+                   'lean "converges-sub" intros; casesm* _ ∧ _; simp only '
+                   '[EReal.tendsto_coe] at *; exact Filter.Tendsto.sub ‹_› '
+                   '‹_›\n'
+                   'lean "converges-scale" intros; simp only '
+                   '[EReal.tendsto_coe] at *; exact Filter.Tendsto.mul_const _ '
+                   '‹_›\n'
+                   'lean "converges-mul" intros; casesm* _ ∧ _; simp only '
+                   '[EReal.tendsto_coe] at *; exact Filter.Tendsto.mul ‹_› '
+                   '‹_›\n'
+                   'lean "converges-div" intros; casesm* _ ∧ _; simp only '
+                   '[EReal.tendsto_coe] at *; exact Filter.Tendsto.div ‹_› ‹_› '
+                   '‹_›\n'
+                   'lean "converges-infinity" have key : ∀ (f : ℝ → ℝ), '
+                   'Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) '
+                   'Filter.atTop (nhds (⊤ : EReal)) ↔ ∀ B : ℝ, ∃ N : ℝ, ∀ m, '
+                   'k_emb m ∈ Nat → N < m → B < f m := by\n'
+                   'lean "converges-infinity"   intro f\n'
+                   'lean "converges-infinity"   rw '
+                   '[EReal.tendsto_nhds_top_iff_real]\n'
+                   'lean "converges-infinity"   simp only '
+                   '[EReal.coe_lt_coe_iff, Filter.eventually_atTop]\n'
+                   'lean "converges-infinity"   constructor\n'
+                   'lean "converges-infinity"   · intro h B; obtain ⟨N, H⟩ := '
+                   'h B\n'
+                   'lean "converges-infinity"     refine ⟨(N : ℝ) - 1, fun m '
+                   'hm hNm => ?_⟩\n'
+                   'lean "converges-infinity"     obtain ⟨k, rfl⟩ := '
+                   '(k_mem_Nat m).mp hm\n'
+                   'lean "converges-infinity"     have : N < k + 1 := by '
+                   'exact_mod_cast (show (N : ℝ) < k + 1 by simp only [] at '
+                   'hNm; linarith)\n'
+                   'lean "converges-infinity"     exact H k (by omega)\n'
+                   'lean "converges-infinity"   · intro h B; obtain ⟨N, H⟩ := '
+                   'h B\n'
+                   'lean "converges-infinity"     obtain ⟨K, hK⟩ := '
+                   'exists_nat_gt N\n'
+                   'lean "converges-infinity"     exact ⟨K, fun k hk => H k '
+                   '((k_mem_Nat _).mpr ⟨k, rfl⟩) (lt_of_lt_of_le hK (by '
+                   'exact_mod_cast hk))⟩\n'
+                   'lean "converges-infinity" intros; beta_reduce\n'
+                   'lean "converges-infinity" first | exact key _ | (rw [key]; '
+                   'simp only [and_comm, and_left_comm, and_assoc])\n'
+                   'lean "converges-minus-infinity" have key : ∀ (f : ℝ → ℝ), '
+                   'Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) '
+                   'Filter.atTop (nhds (⊥ : EReal)) ↔ ∀ B : ℝ, ∃ N : ℝ, ∀ m, '
+                   'k_emb m ∈ Nat → N < m → f m < B := by\n'
+                   'lean "converges-minus-infinity"   intro f\n'
+                   'lean "converges-minus-infinity"   rw '
+                   '[EReal.tendsto_nhds_bot_iff_real]\n'
+                   'lean "converges-minus-infinity"   simp only '
+                   '[EReal.coe_lt_coe_iff, Filter.eventually_atTop]\n'
+                   'lean "converges-minus-infinity"   constructor\n'
+                   'lean "converges-minus-infinity"   · intro h B; obtain ⟨N, '
+                   'H⟩ := h B\n'
+                   'lean "converges-minus-infinity"     refine ⟨(N : ℝ) - 1, '
+                   'fun m hm hNm => ?_⟩\n'
+                   'lean "converges-minus-infinity"     obtain ⟨k, rfl⟩ := '
+                   '(k_mem_Nat m).mp hm\n'
+                   'lean "converges-minus-infinity"     have : N < k + 1 := by '
+                   'exact_mod_cast (show (N : ℝ) < k + 1 by simp only [] at '
+                   'hNm; linarith)\n'
+                   'lean "converges-minus-infinity"     exact H k (by omega)\n'
+                   'lean "converges-minus-infinity"   · intro h B; obtain ⟨N, '
+                   'H⟩ := h B\n'
+                   'lean "converges-minus-infinity"     obtain ⟨K, hK⟩ := '
+                   'exists_nat_gt N\n'
+                   'lean "converges-minus-infinity"     exact ⟨K, fun k hk => '
+                   'H k ((k_mem_Nat _).mpr ⟨k, rfl⟩) (lt_of_lt_of_le hK (by '
+                   'exact_mod_cast hk))⟩\n'
+                   'lean "converges-minus-infinity" intros; beta_reduce\n'
+                   'lean "converges-minus-infinity" first | exact key _ | (rw '
+                   '[key]; simp only [and_comm, and_left_comm, and_assoc])\n'
+                   'lean "ereal-all" intro z; exact ZFSet.mem_range.mpr ⟨z, '
+                   'rfl⟩\n'
+                   'lean "real-sub-ereal" simp only [subset]; intro z hz; '
+                   'obtain ⟨x, rfl, _⟩ := k_numset_elem _ z hz; exact '
+                   'ZFSet.mem_range.mpr ⟨(x : EReal), k_embE_coe x⟩\n'
+                   'lean "ereal-cases" intro z; induction z using EReal.rec '
+                   '<;> simp [k_mem_Real]\n'
+                   'lean "infinity-not-real" intro h; obtain ⟨x, hx, _⟩ := '
+                   'k_numset_elem _ _ h\n'
+                   'lean "infinity-not-real" rw [← k_embE_coe, k_embE_inj] at '
+                   'hx; exact EReal.coe_ne_top x hx.symm\n'
+                   'lean "minus-infinity-not-real" intro h; obtain ⟨x, hx, _⟩ '
+                   ':= k_numset_elem _ _ h\n'
+                   'lean "minus-infinity-not-real" rw [← k_embE_coe, '
+                   'k_embE_inj] at hx; exact EReal.coe_ne_bot x hx.symm\n'
+                   'lean "infinity-no-limit" intro T L h h2; exact '
+                   'EReal.coe_ne_top L (tendsto_nhds_unique h h2).symm\n'
                    'lean "archimedes" intro x; obtain ⟨n, hn⟩ := exists_nat_gt '
                    'x\n'
                    'lean "archimedes" exact ⟨n, (k_mem_Nat _).mpr ⟨n, rfl⟩, '
                    'hn⟩\n'
                    'lean "series-def" intros; rfl\n'
-                   'lean "series-intro" intros; exact '
-                   'Filter.Tendsto.limUnder_eq ‹_›\n'
+                   'lean "series-intro" have k_top : Filter.comap (fun x_ : ℝ '
+                   '=> (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) = '
+                   'Filter.atTop := by\n'
+                   'lean "series-intro"   rw [nhdsWithin, Filter.comap_inf, '
+                   'Filter.comap_principal]\n'
+                   'lean "series-intro"   have h1 : (fun x_ : ℝ => (x_ : '
+                   "EReal)) ⁻¹' {(⊤ : EReal)}ᶜ = Set.univ := by ext x; simp\n"
+                   'lean "series-intro"   rw [h1, Filter.principal_univ, '
+                   'inf_top_eq]\n'
+                   'lean "series-intro"   refine (EReal.nhds_top_basis.comap '
+                   '_).eq_of_same_basis ?_\n'
+                   'lean "series-intro"   convert (Filter.atTop_basis_Ioi : '
+                   '(Filter.atTop : Filter ℝ).HasBasis (fun _ => True) '
+                   'Set.Ioi) using 2\n'
+                   'lean "series-intro"   ext x; simp\n'
+                   'lean "series-intro" have k_nat : ∀ (T : ℝ → ℝ) (L : ℝ), '
+                   'Filter.Tendsto (fun k_ : ℕ => ((T (k_ : ℝ) : ℝ) : EReal)) '
+                   'Filter.atTop (nhds ((L : ℝ) : EReal)) → Filter.limUnder '
+                   '(Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ '
+                   ': EReal) {(⊤ : EReal)}ᶜ) ⊓ Filter.principal {x_ | k_emb x_ '
+                   '∈ Nat}) T = L := by\n'
+                   'lean "series-intro"   intro T L h\n'
+                   'lean "series-intro"   have hs : {x_ : ℝ | k_emb x_ ∈ Nat} '
+                   '= Set.range (fun n : ℕ => (n : ℝ)) := by ext x; exact '
+                   'k_mem_Nat x\n'
+                   'lean "series-intro"   rw [hs, k_top, ← Filter.map_comap, '
+                   'Nat.comap_cast_atTop]\n'
+                   'lean "series-intro"   have : (Filter.map (fun n : ℕ => (n '
+                   ': ℝ)) Filter.atTop).NeBot := Filter.map_neBot\n'
+                   'lean "series-intro"   apply Filter.Tendsto.limUnder_eq\n'
+                   'lean "series-intro"   rw [Filter.tendsto_map\'_iff]\n'
+                   'lean "series-intro"   exact EReal.tendsto_coe.mp h\n'
+                   'lean "series-intro" intros; beta_reduce at *; exact k_nat '
+                   '_ _ ‹_›\n'
                    'lean "geometric" intro q h\n'
                    'lean "geometric" have h1 : |q| < 1 := by first | exact h.1 '
                    '| exact h.2\n'
@@ -7555,7 +7884,7 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
                    'lean "geometric"   rw [show n + 1 - 1 - i = n - i by '
                    'omega, Nat.cast_sub (by omega : i ≤ n), sub_sub_cancel, '
                    'Real.rpow_natCast]\n'
-                   'lean "geometric" simp only [e]\n'
+                   'lean "geometric" simp only [e, EReal.tendsto_coe]\n'
                    'lean "geometric" have h := '
                    '((hasSum_geometric_of_abs_lt_one h1).tendsto_sum_nat).comp '
                    '(Filter.tendsto_add_atTop_nat 1)\n'
@@ -7564,8 +7893,8 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              ';\n'
              '; covers: separation (`{$z ∈ $A | P($z)}`, the subset of `$A` of '
              'the elements with property P),\n'
-             '; extensionality, empty set, intersection, union, subset, power '
-             'set, ordered pairs and tuples\n'
+             '; extensionality, empty set, intersection, difference, union, '
+             'subset, power set, ordered pairs and tuples\n'
              '; (`(a, b)`, `fst`, `snd`), Cartesian products (`A × B`), and '
              'mappings (`:`/`→`,\n'
              '; `f : A → B` for "f is a function from A to B", as sets of '
@@ -7606,25 +7935,25 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'lean Obj ZFSet\n'
              '                         ; -- a set, a number, or one of no sort '
              '(`term`); every place that must be a set is\n'
-             '                         ; declared below (`set ∈ 2`). The '
+             '                         ; declared below (`set _∈_ 2`). The '
              "default doesn't cross `load`: a student's `∀ x` is over\n"
              '                         ; `term`; with `any x` (or `default '
              'any`) it is over all objects, as here (todo 35)\n'
              '\n'
              '; syntax\n'
-             'infix    in 25 25        ; element\n'
-             'infix    |  10 10        ; separator for set comprehension\n'
+             'notation _in_ 25 25      ; element\n'
+             'notation _|_ 10 10       ; separator for set comprehension\n'
              'binder   |               ; `{ $z ∈ $A | P $z }` binds `$z`, like '
              '`∀ $z ∈ $A ...`\n'
-             'infix    subset    18 18     ; subset\n'
-             'infix    superset  18 18     ; superset: `A ⊃ B` is read as `B ⊂ '
+             'notation _subset_ 18 18      ; subset\n'
+             'notation _superset_ 18 18    ; superset: `A ⊃ B` is read as `B ⊂ '
              'A` (the `inline` below)\n'
-             'infix    notin     25 25     ; not an element: `x ∉ A` is read '
+             'notation _notin_ 25 25       ; not an element: `x ∉ A` is read '
              'as `not (x ∈ A)`\n'
-             'infix    union     30 30     ; union\n'
-             'infix    intersect 40 40     ; intersection\n'
-             'prop     in 0\n'
-             'prop     subset 0\n'
+             'notation _union_ 30 30       ; union\n'
+             'notation _intersect_ 40 40   ; intersection\n'
+             'prop _in_ 0\n'
+             'prop _subset_ 0\n'
              "; the standard names of Kurt's theories are words, the symbols "
              'their aliases (doc/kurt-ref.md,\n'
              '; `alias`): a line is printed as written, `A ∪ B` or `A union '
@@ -7638,26 +7967,28 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'alias    ∉ notin\n'
              'alias    ∪ union\n'
              'alias    ∩ intersect\n'
-             'brackets { }             ; curly brackets\n'
+             'notation {_}             ; curly brackets\n'
              '; sets written with braces: `{a, b, c}` by its elements, `{x ∈ A '
              '| P}` by a property (the\n'
              '; set-builder), `{}` the empty set -- three different kinds of '
              'terms, so that the rule for `{$y}`\n'
              '; ("singleton") reads neither a set-builder nor a list as one '
              'element\n'
-             'builtin  { } setbrackets, | setbuilder\n'
-             '; `A → B` is the *set* of all mappings from A to B; `f : A → B` '
-             'reads as `f ∈ (A → B)` --\n'
-             '; "f is a member of the set of A→B mappings" -- exactly like `∈` '
-             'is already just an alias of\n'
-             '; `in`\n'
-             'infix    to 30 30        ; for mappings: `A → B`\n'
-             'alias    → to\n'
-             'alias    : in\n'
+             'builtin { } setbrackets, _|_ setbuilder\n'
+             '; `map A B` is the *set* of all mappings from A to B (in LaTeX '
+             '`B^A`), and `f : A → B` says that `f` is\n'
+             '; one of them: it is read as `f ∈ map A B` (the `inline` below). '
+             '`:` and `→` are parts of this one\n'
+             '; shape, no symbols of their own: `x : A` and `A → B` alone are '
+             "errors (lambda.kurt's `M : A` is another shape, `_:_`)\n"
+             'arity    map 2\n'
+             'alias    → to            ; (the ASCII name: `f : A to B`)\n'
+             'notation _:_→_ 25 25     ; as tightly as `∈`: `f : A → B ∧ g : B '
+             '→ C`, `g ∘ f : A → C`\n'
              '; `calc on` decides `3 ∈ Nat` for a set that is bound to the '
              "calculator (natural.kurt's `calc Nat naturals`)\n"
-             'builtin in element\n'
-             'infix    cross 45 45     ; Cartesian product\n'
+             'builtin _in_ element\n'
+             'notation _cross_ 45 45   ; Cartesian product\n'
              'alias    × cross\n'
              '\n'
              '; the sorts: the places that are sets -- the right of `∈`, both '
@@ -7666,45 +7997,53 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'of `{a, b}`, the variable of a\n'
              '; set-builder, the components of a pair), which may be any '
              'object\n'
-             'set      in 2            ; `x ∈ A`: `A` a set, `x` anything '
-             '(also `:` and `∉`, aliases)\n'
-             'set      notin 2\n'
-             'set      subset 1 2\n'
-             'set      superset 1 2\n'
-             'set      union 0 1 2\n'
-             'set      intersect 0 1 2\n'
-             'set      cross 0 1 2\n'
-             'set      to 0 1 2\n'
+             'set _in_ 2               ; `x ∈ A`: `A` a set, `x` anything '
+             '(also `∉`, read as it)\n'
+             'set _notin_ 2\n'
+             'set _subset_ 1 2\n'
+             'set _superset_ 1 2\n'
+             'set _union_ 0 1 2\n'
+             'set _intersect_ 0 1 2\n'
+             'set _cross_ 0 1 2\n'
+             'set      map__ 0 1 2\n'
              'set      Pow 0 1         ; the power set\n'
              'set      { 0             ; `{a, b}`, `{x ∈ A | P}`: a set, its '
              'elements anything\n'
-             'set      | 0             ; the set-builder `{x ∈ A | P}`: a set, '
+             'set _|_ 0                ; the set-builder `{x ∈ A | P}`: a set, '
              'its variable anything\n'
              'set      ( 0             ; the pair `(a, b)`: a set '
              '(Kuratowski), its components anything\n'
-             '; the elements of `A → B` and of `Pow(A)` are sets, but a fact '
+             '; the elements of `map A B` and of `Pow(A)` are sets, but a fact '
              'or a position says nothing about the sort of\n'
              '; an element (todo 35): a proof that needs `c ∈ Pow(A)` as a set '
              'says so, `set c`\n'
+             '; (`map A B` with two arguments, not `map(A, B)`: so that its '
+             '`A` and `B` are sets, as the places of a tuple are not)\n'
              '\n'
              '; how `kurt --lean` writes them (doc/kurt-ref.md, `--lean`): in '
              "the sets of Mathlib's model of ZFC\n"
              "; (`ZFSet`, set.kurt's `lean Obj ZFSet`) -- `∈` is its "
              'membership, `{z ∈ A | P}` its separation\n'
              "; (`ZFSet.sep`), `{a, b, c}` Lean's own, `(a, b)` the Kuratowski "
-             'pair, `A → B` the set of the\n'
+             'pair, `map A B` the set of the\n'
              '; mappings (`ZFSet.funs`), and a mapping applied, `f(a)`, the '
              '`b` with `(a, b) ∈ f` (`k_apply`). Each\n'
              '; rule below is a theorem of Mathlib: its proof is the `lean '
              '"label" ...` at the end of the file\n'
-             'lean in $1 ∈ $2\n'
-             'lean union $1 ∪ $2\n'
+             'lean _in_ $1 ∈ $2\n'
+             'lean _union_ $1 ∪ $2\n'
              'lean emptyset (∅ : Obj)\n'
              'lean Pow ZFSet.powerset $1\n'
              'lean , ZFSet.pair $1 $2\n'
              'lean , ZFSet.pair $1 (ZFSet.pair $2 $3)\n'
-             'lean cross ZFSet.prod $1 $2\n'
-             'lean to ZFSet.funs $1 $2\n'
+             'lean _cross_ ZFSet.prod $1 $2\n'
+             'lean map__ ZFSet.funs $1 $2\n'
+             'tex map__ {$2}^{$1}\n'
+             'lean _compose_ (ZFSet.sep (fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair '
+             'a_ c_ ∧ ZFSet.pair a_ b_ ∈ $2 ∧ ZFSet.pair b_ c_ ∈ $1) '
+             '(ZFSet.prod (ZFSet.sUnion (ZFSet.sUnion $2)) (ZFSet.sUnion '
+             '(ZFSet.sUnion $1)))) ; `g ∘ f`: the pairs (a, c) of A × C, A and '
+             'C the components of the pairs of f and g (⋃⋃)\n'
              'lean fst Classical.epsilon (fun a_ => ∃ b_, $1 = ZFSet.pair a_ '
              'b_)\n'
              'lean snd Classical.epsilon (fun b_ => ∃ a_, $1 = ZFSet.pair a_ '
@@ -7740,6 +8079,9 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'inline $a ⊃ $b  iff  $b ⊂ $a                                     '
              '; one term: nothing to switch\n'
              'inline $x ∉ $A  iff  not ($x ∈ $A)\n'
+             'inline $f : $A → $B  iff  $f ∈ map $A '
+             '$B                           ; `f : A → B` is read as `f ∈ map A '
+             'B`\n'
              '; the same with a condition on the bound variable, as on the '
              'slides: `A ⊂ B ⇔ ∀ c ∈ A (c ∈ B)`\n'
              'show $a ⊂ $b  ≡  ∀ $c ∈ $a ($c ∈ '
@@ -7850,6 +8192,21 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              '    $x ∈ $A ∩ $B  ≡  $x ∈ $A ∧ $x ∈ $B\n'
              'qed\n'
              '\n'
+             '; difference, by separation (`∖`, typed `\\setminus`)\n'
+             'notation _setminus_ 30 30\n'
+             'alias    ∖ setminus\n'
+             'set _setminus_ 0 1 2\n'
+             'tex _setminus_ \\setminus\n'
+             'def $a ∖ $b = { $c ∈ $a | ¬($c ∈ $b) }                          '
+             '"setminus"\n'
+             'show $x ∈ $A ∖ $B  ≡  $x ∈ $A ∧ ¬($x ∈ $B)                      '
+             '"in-setminus"\n'
+             'proof\n'
+             '    $x ∈ { $c ∈ $A | ¬($c ∈ $B) }  ≡  $x ∈ $A ∧ ¬($x ∈ $B)\n'
+             '    $A ∖ $B = { $c ∈ $A | ¬($c ∈ $B) }\n'
+             '    $x ∈ $A ∖ $B  ≡  $x ∈ $A ∧ ¬($x ∈ $B)\n'
+             'qed\n'
+             '\n'
              '; ordered pairs and tuples: `(a, b)`, `(a, b, c)` -- a list in '
              'round brackets is a tuple of its\n'
              '; own: `(a, b, c)` is a triple, `(a, (b, c))` a pair whose '
@@ -7887,20 +8244,20 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              '; extensionality of sets); only ∅ is a mapping from ∅. '
              "(Application `f(a)` is kurt's ordinary\n"
              '; space-application, also written `f(a)`.)\n'
-             'set $f, $g              ; mappings are sets: `f ∈ (A → B)` says '
+             'set $f, $g              ; mappings are sets: `f : A → B` says '
              'nothing about the sort of `f` (a fact gives no sort, todo 35)\n'
-             'use $f ∈ ($A → $B)  ≡  $f ⊂ $A × $B ∧ (∀ $a ∈ $A ∃ $b (($a, $b) '
-             '∈ $f)) ∧ ∀ $a ∀ $b ∀ $c (($a, $b) ∈ $f ∧ ($a, $c) ∈ $f  implies  '
+             'use $f : $A → $B  ≡  $f ⊂ $A × $B ∧ (∀ $a ∈ $A ∃ $b (($a, $b) ∈ '
+             '$f)) ∧ ∀ $a ∀ $b ∀ $c (($a, $b) ∈ $f ∧ ($a, $c) ∈ $f  implies  '
              '$b = $c)   "function-space"\n'
-             'use $f ∈ ($A → $B) ∧ ($a, $b) ∈ $f  implies  $f($a) = '
+             'use $f : $A → $B ∧ ($a, $b) ∈ $f  implies  $f($a) = '
              '$b              "apply"\n'
              '\n'
              '; the pair of a and f a is in f, and f a ∈ B\n'
-             'show $f ∈ ($A → $B) ∧ $a ∈ $A  implies  ($a, $f($a)) ∈ $f ∧ '
-             '$f($a) ∈ $B     "apply-in"\n'
+             'show $f : $A → $B ∧ $a ∈ $A  implies  ($a, $f($a)) ∈ $f ∧ $f($a) '
+             '∈ $B     "apply-in"\n'
              'proof\n'
-             '    assume $f ∈ ($A → $B) ∧ $a ∈ $A\n'
-             '        $f ∈ ($A → $B)\n'
+             '    assume $f : $A → $B ∧ $a ∈ $A\n'
+             '        $f : $A → $B\n'
              '        $a ∈ $A\n'
              '        $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ '
              '$y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)\n'
@@ -7921,13 +8278,13 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'qed\n'
              '\n'
              '; two mappings from A to B that agree on A are equal\n'
-             'show $f ∈ ($A → $B) ∧ $g ∈ ($A → $B) ∧ (∀ $a ∈ $A ($f($a) = '
+             'show $f : $A → $B ∧ $g : $A → $B ∧ (∀ $a ∈ $A ($f($a) = '
              '$g($a)))  implies  $f = $g     "function-extensionality"\n'
              'proof\n'
-             '    assume $f ∈ ($A → $B) ∧ $g ∈ ($A → $B) ∧ (∀ $a ∈ $A ($f($a) '
-             '= $g($a)))\n'
-             '        $f ∈ ($A → $B)\n'
-             '        $g ∈ ($A → $B)\n'
+             '    assume $f : $A → $B ∧ $g : $A → $B ∧ (∀ $a ∈ $A ($f($a) = '
+             '$g($a)))\n'
+             '        $f : $A → $B\n'
+             '        $g : $A → $B\n'
              '        ∀ $a ∈ $A ($f($a) = $g($a))\n'
              '        $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ '
              '$y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)\n'
@@ -7984,6 +8341,146 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              '        $f = $g                                        ; eq-def\n'
              'qed\n'
              '\n'
+             '; the composition of two mappings, `g ∘ f` ("g after f": first '
+             'f, then g; `∘` is typed `\\circ`):\n'
+             '; the pairs (a, c) with (a, b) in f and (b, c) in g, for any two '
+             'sets of pairs. Two axioms, not a\n'
+             '; `def`: separation needs a set to take the pairs from, and '
+             'set.kurt has no domain and range (in\n'
+             '; Lean they are theorems)\n'
+             'notation _compose_ 70 70 ; stronger than `∈` and `_:_→_`: `g ∘ f '
+             ': A → C` is `(g ∘ f) : A → C`\n'
+             'alias    ∘ compose\n'
+             'set _compose_ 0 1 2\n'
+             'tex _compose_ \\circ\n'
+             'use ($a, $c) ∈ $g ∘ $f  ≡  ∃ $b (($a, $b) ∈ $f ∧ ($b, $c) ∈ '
+             '$g)        "in-compose"\n'
+             'use $p ∈ $g ∘ $f  implies  ∃ $a ∃ $c ($p = ($a, '
+             '$c))                     "compose-pairs"\n'
+             '\n'
+             '; g ∘ f takes x to g(f(x)) ...\n'
+             'show $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A  implies  ($x, '
+             '$g($f($x))) ∈ $g ∘ $f    "compose-pair"\n'
+             'proof\n'
+             '    assume $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A\n'
+             '        $f : $A → $B\n'
+             '        $g : $B → $C\n'
+             '        $x ∈ $A\n'
+             '        ($x, $f($x)) ∈ $f ∧ $f($x) ∈ $B                ; '
+             'apply-in\n'
+             '        ($x, $f($x)) ∈ $f\n'
+             '        $f($x) ∈ $B\n'
+             '        ($f($x), $g($f($x))) ∈ $g ∧ $g($f($x)) ∈ $C    ; '
+             'apply-in\n'
+             '        ($f($x), $g($f($x))) ∈ $g\n'
+             '        ($x, $f($x)) ∈ $f ∧ ($f($x), $g($f($x))) ∈ $g\n'
+             '        ∃ b (($x, b) ∈ $f ∧ (b, $g($f($x))) ∈ $g)\n'
+             '        ($x, $g($f($x))) ∈ $g ∘ $f                     ; '
+             'in-compose\n'
+             'qed\n'
+             '\n'
+             '; ... and is a mapping from A to C\n'
+             'show $f : $A → $B ∧ $g : $B → $C  implies  $g ∘ $f : $A → $C     '
+             '"compose-mapping"\n'
+             'proof\n'
+             '    assume $f : $A → $B ∧ $g : $B → $C\n'
+             '        $f : $A → $B\n'
+             '        $g : $B → $C\n'
+             '        $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ '
+             '$y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)\n'
+             '        $g ⊂ $B × $C ∧ (∀ $x ∈ $B ∃ $y (($x, $y) ∈ $g)) ∧ ∀ $x ∀ '
+             '$y ∀ $z (($x, $y) ∈ $g ∧ ($x, $z) ∈ $g  implies  $y = $z)\n'
+             '        $f ⊂ $A × $B\n'
+             '        $g ⊂ $B × $C\n'
+             '        ∀ $c ($c ∈ $f  implies  $c ∈ $A × $B)\n'
+             '        ∀ $c ($c ∈ $g  implies  $c ∈ $B × $C)\n'
+             '        ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  '
+             '$y = $z)\n'
+             '        ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $g ∧ ($x, $z) ∈ $g  implies  '
+             '$y = $z)\n'
+             '        ; the pairs of g ∘ f are in A × C\n'
+             '        let p\n'
+             '            assume p ∈ $g ∘ $f\n'
+             '                ∃ a ∃ c (p = (a, c))                   ; '
+             'compose-pairs\n'
+             '                pick a with ∃ c (p = (a, c))\n'
+             '                    pick c with p = (a, c)\n'
+             '                        (a, c) ∈ $g ∘ $f\n'
+             '                        ∃ b ((a, b) ∈ $f ∧ (b, c) ∈ $g)    ; '
+             'in-compose\n'
+             '                        pick b with (a, b) ∈ $f ∧ (b, c) ∈ $g\n'
+             '                            (a, b) ∈ $f\n'
+             '                            (b, c) ∈ $g\n'
+             '                            (a, b) ∈ $A × $B\n'
+             '                            a ∈ $A ∧ b ∈ $B            ; '
+             'product\n'
+             '                            a ∈ $A\n'
+             '                            (b, c) ∈ $B × $C\n'
+             '                            b ∈ $B ∧ c ∈ $C\n'
+             '                            c ∈ $C\n'
+             '                            (a, c) ∈ $A × $C\n'
+             '                            p ∈ $A × $C\n'
+             '                        p ∈ $A × $C\n'
+             '                    p ∈ $A × $C\n'
+             '                p ∈ $A × $C\n'
+             '        ∀ $c ($c ∈ $g ∘ $f  implies  $c ∈ $A × $C)\n'
+             '        $g ∘ $f ⊂ $A × $C\n'
+             '        ; one pair for each x of A\n'
+             '        let x ∈ $A\n'
+             '            (x, $g($f(x))) ∈ $g ∘ $f                   ; '
+             'compose-pair\n'
+             '            ∃ y ((x, y) ∈ $g ∘ $f)\n'
+             '        ∀ x ∈ $A ∃ y ((x, y) ∈ $g ∘ $f)\n'
+             '        ; and only one\n'
+             '        let x, y, z\n'
+             '            assume (x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f\n'
+             '                (x, y) ∈ $g ∘ $f\n'
+             '                (x, z) ∈ $g ∘ $f\n'
+             '                ∃ b ((x, b) ∈ $f ∧ (b, y) ∈ $g)        ; '
+             'in-compose\n'
+             '                ∃ b ((x, b) ∈ $f ∧ (b, z) ∈ $g)        ; '
+             'in-compose\n'
+             '                pick b with (x, b) ∈ $f ∧ (b, y) ∈ $g\n'
+             '                    pick d with (x, d) ∈ $f ∧ (d, z) ∈ $g\n'
+             '                        (x, b) ∈ $f ∧ (x, d) ∈ $f\n'
+             '                        b = d                          ; f is a '
+             'mapping\n'
+             '                        (b, z) ∈ $g\n'
+             '                        (b, y) ∈ $g ∧ (b, z) ∈ $g\n'
+             '                        y = z                          ; g is a '
+             'mapping\n'
+             '                    y = z\n'
+             '                y = z\n'
+             '        ∀ x ∀ y ∀ z ((x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f  '
+             'implies  y = z)\n'
+             '        $g ∘ $f ⊂ $A × $C ∧ (∀ x ∈ $A ∃ y ((x, y) ∈ $g ∘ $f)) ∧ '
+             '∀ x ∀ y ∀ z ((x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f  implies  y = '
+             'z)\n'
+             '        $g ∘ $f : $A → $C                            ; '
+             'function-space\n'
+             'qed\n'
+             '\n'
+             'show $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A  implies  ($g ∘ '
+             '$f)($x) = $g($f($x))    "compose-apply"\n'
+             'proof\n'
+             '    assume $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A\n'
+             '        $g ∘ $f : $A → $C                            ; '
+             'compose-mapping\n'
+             '        ($x, $g($f($x))) ∈ $g ∘ $f                     ; '
+             'compose-pair\n'
+             '        ($g ∘ $f)($x) = $g($f($x))                     ; apply\n'
+             'qed\n'
+             '\n'
+             '; the axiom of choice, defined but not assumed: a file that '
+             'wants it says `use AC`, and\n'
+             '; `kurt --foundation` then names that line for every result that '
+             'rests on it (doc/kurt-ref.md,\n'
+             '; "an axiom to opt into"). For every set F of nonempty sets '
+             'there is a mapping h on F that picks an\n'
+             '; element of each A ∈ F.\n'
+             'def AC  ⇔  ∀ $F ((∀ $A ∈ $F ∃ $x ($x ∈ $A))  ⇒  ∃ $B ∃ $h ($h : '
+             '$F → $B ∧ ∀ $A ∈ $F ($h($A) ∈ $A)))   "axiom-of-choice"\n'
+             '\n'
              ';; the rules as theorems of Mathlib (see the `lean` declarations '
              'above): the sets are those of\n'
              ";; Mathlib's model of ZFC, so every rule is a theorem there -- "
@@ -8016,6 +8513,47 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
              'rfl⟩).choose_spec).2.symm\n'
              'lean "snd" intros; apply key\n'
              'lean "product" intros; exact ZFSet.pair_mem_prod\n'
+             'lean "in-compose" have key : ∀ g f a c : Obj, ZFSet.pair a c ∈ '
+             '(ZFSet.sep (fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair a_ c_ ∧ '
+             'ZFSet.pair a_ b_ ∈ f ∧ ZFSet.pair b_ c_ ∈ g) (ZFSet.prod '
+             '(ZFSet.sUnion (ZFSet.sUnion f)) (ZFSet.sUnion (ZFSet.sUnion '
+             'g)))) ↔ ∃ b, ZFSet.pair a b ∈ f ∧ ZFSet.pair b c ∈ g := by\n'
+             'lean "in-compose"   intro g f a c\n'
+             'lean "in-compose"   have left : ∀ (h x y : Obj), ZFSet.pair x y '
+             '∈ h → x ∈ ZFSet.sUnion (ZFSet.sUnion h) := by\n'
+             'lean "in-compose"     intro h x y hp\n'
+             'lean "in-compose"     rw [ZFSet.mem_sUnion]\n'
+             'lean "in-compose"     refine ⟨{x}, ZFSet.mem_sUnion.mpr '
+             '⟨ZFSet.pair x y, hp, ?_⟩, ZFSet.mem_singleton.mpr rfl⟩\n'
+             'lean "in-compose"     simp [ZFSet.pair]\n'
+             'lean "in-compose"   have right : ∀ (h x y : Obj), ZFSet.pair x y '
+             '∈ h → y ∈ ZFSet.sUnion (ZFSet.sUnion h) := by\n'
+             'lean "in-compose"     intro h x y hp\n'
+             'lean "in-compose"     rw [ZFSet.mem_sUnion]\n'
+             'lean "in-compose"     refine ⟨{x, y}, ZFSet.mem_sUnion.mpr '
+             '⟨ZFSet.pair x y, hp, ?_⟩, ?_⟩\n'
+             'lean "in-compose"     · simp [ZFSet.pair]\n'
+             'lean "in-compose"     · simp\n'
+             'lean "in-compose"   rw [ZFSet.mem_sep]\n'
+             'lean "in-compose"   constructor\n'
+             'lean "in-compose"   · rintro ⟨_, a\', b\', c\', he, h1, h2⟩\n'
+             'lean "in-compose"     obtain ⟨rfl, rfl⟩ := ZFSet.pair_injective '
+             'he\n'
+             'lean "in-compose"     exact ⟨b\', h1, h2⟩\n'
+             'lean "in-compose"   · rintro ⟨b, h1, h2⟩\n'
+             'lean "in-compose"     exact ⟨ZFSet.pair_mem_prod.mpr ⟨left f a b '
+             'h1, right g b c h2⟩, a, b, c, rfl, h1, h2⟩\n'
+             'lean "in-compose" intros; exact key _ _ _ _\n'
+             'lean "compose-pairs" have key : ∀ g f p : Obj, p ∈ (ZFSet.sep '
+             '(fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair a_ c_ ∧ ZFSet.pair a_ b_ '
+             '∈ f ∧ ZFSet.pair b_ c_ ∈ g) (ZFSet.prod (ZFSet.sUnion '
+             '(ZFSet.sUnion f)) (ZFSet.sUnion (ZFSet.sUnion g)))) → ∃ a c, p = '
+             'ZFSet.pair a c := by\n'
+             'lean "compose-pairs"   intro g f p hp\n'
+             'lean "compose-pairs"   obtain ⟨_, a, b, c, he, _, _⟩ := '
+             'ZFSet.mem_sep.mp hp\n'
+             'lean "compose-pairs"   exact ⟨a, c, he⟩\n'
+             'lean "compose-pairs" intros; apply key; assumption\n'
              'lean "product-pairs" have key : ∀ p A B : Obj, p ∈ ZFSet.prod A '
              'B → p = ZFSet.pair (Classical.epsilon (fun a_ => ∃ b_, p = '
              'ZFSet.pair a_ b_)) (Classical.epsilon (fun b_ => ∃ a_, p = '
@@ -8612,27 +9150,27 @@ _EMBEDDED_THEORIES: dict[str, str] = {'analysis.kurt': '; analysis\n'
 # ... and their certificates (the `.kurtc` of each theory, compressed: zlib, then base64): the
 # bundle can't write them next to its theories, and checking natural.kurt etc. from scratch takes
 # seconds every time
-_EMBEDDED_CERTIFICATES: dict[str, str] = {'analysis.kurt': 'eNpt0stuWyEQBuB3OeuoZWZgGKKoL1J1MTdaq27s+rKIIr97SZa1JRZHgPg4P//79vt6uvj2jE+fX9vzBi1Fw5NQZHvazofryXPN66vu386785fPfWvhl2LjtTCqY+vKBK1GhFJXN64d2Ks7lGbAHIVpaFiSzEA1HqOC1hb1A4k85muct+fv79vc7T+4lw/m29fj6XA8nHeX3WHxd3SnaRCpLi0ZnLxwtxlBgkSFHcibkXmnnCU4ovauZFQN3CbU7fb0P5h/r7rfXd7uLB0lMLCgdx+IKlJ7TFqjxEBuNgY141ZSvDRvs69dC4dBhqb5wNoffu78DpI6OanUWkpWRi3R09mkTPKU7qBlvY+uQNVG70QLKDK9p5QVNj2Aznm5Y0BmYQVxa9AguqQPK8VQp4oHUy05u7FPoKAmgNnD3JtjwMh4wLxe/1ie7iSysGZm2HQQD6Se00wXMbhlrPMEwFiR1w0aYq/rtzAnRl8lmvhI0sv19KgQYxXARcZY0S+o4yi5EpuQPbV4JiqCKWRdedV0MRJnFl5lXY+43X6s0y55XF18v93+ASDK67s=',
- 'complex.kurt': 'eNpt0s2KGzEMAOB3mXNoLcmW7bD0RUoP+jMNzSbTZAItIe9e7x6bgA9GCH2W5Pvy63bZbNnj7vO27Bco0cQtCFtbdsv1fLtYzLid39dj/PnymTbjPwULz/ggrVmIdQxloJ6hRvdBg0gLps6F+mDorhSlg5B3aqlIIIkn5lnLY42TX5f99/syDscP7e2D+fZ1vZzX8/WwHc4nOT7RlYaCh1grwWBkiasOd2pIlNiArCipVYqRnN1zrUJKWcF0QF4eu//B+H2T42H7+2RJT46OCa1aR5TWcp1dzpO8IxftnYpySdEsFSujzqyJQydFlXhhXWN7YqCNxALNtEABry2sa0qKMqSZM+UUoyrbAHIqDTCqq1kxdOjhL5jT7V3j8iSRuhZVxSKduCPVGKoyibmy8FmvASgL8nxBQay514ox0GsFHvhKku12ebWnPvdirfU+JzKhij2FgQyIGpIsAgVBBSJbjRzWlJoxN2bLc7bL48estsU6v8j98fgHp5rM0w==',
- 'continuity.kurt': 'eNpt0smOkzEMAOB3+c8jSOzEcUaIF0EcvAUqSlu6HEajvjsejrRSDlES+YuX9+3X7Xy17RVe/u221632YHELBObtZbscb2eLPLfj4bo73HbXt0//XubVT4FOeUURxQr48NIIXKdNWUa+qjtxeA8MMvc+sXED9zaQvDcAnbMDZSyPUxz8sr1+e9/Wbv8Bfvlgvn4+nY+n42V33R0Psn+gBy6tHmLcg6qhFRq63JEBsZBVtK6oNjBWcfqgh6Bi02q6atvuL/+D8ecm+2dpyiwODgVs2AQQ5jZ8Ya7iE6hnMtiVegm20q2vka8SrxMVVOKJtT/+2NkDxG1RYGmtlMiCSvERRsploQUPq1KyQ1IIRecYiAkUXjaCS8l0n0CXuD4wlVchqWzaa68+OGxqKQqyhM0JW4k1lGxVdOxcIYarWTfwOsOfMIfbb43zg4Tq2lUVukykCThiqUoSk3p4xuNalQQof9ABRsu0IFaO1Ki04Jkk19v52UDMHABjnjNLn9CAWSIrtmqMkGIRIFBVarSsVwtjRTYiJrKWTXxCSQ7e22V3ebBmM+hDCGtv7i44xJRaftmaWc1WVCLPNk1xDeTlIEpztiqte+Pt/j2jXeOUc/9+v/8FK+4MyQ==',
- 'derivative.kurt': 'eNptk01uGzEMhe8y66CVSImSgqAXKbrgn9pBXdu1xwGCwHcvk2U9wCyEEcGPfO/pffl9u2y6PMPT52l5XnL1zqaO0PvytFxPt4t6/De/rK+8ra/+5bMyrn4xVIorESiYphUlzQO0UjKpiXAyoA/qMyoSuFXIGWtPlryUYjJ59lI5epmf/WjX5fn7+zLXwwfw5QPz7ev5cjqfruu2no58eEA3nJLNWXt1yoqaqMk0ww6IKcZBrYKiDX0mI7PSGqNgkawyc1nuT/8D/e+ND+v29sDikQwsFtGmA4B7L80mxpdsAFUZA6tQTd41Va2zRVXA80ABYd9hHU4/V30A9TLJMZWSQicCTtZcSXqaqN6bZk7hEIfALKM1xACkPrV5TynW3QFdfXvA5D4Tce4qNddsrbsOSUmAJ3c1wpJ8NiGdGS1sy+DNRLUqWB5uO5jj7Y/45YGEEnmQCEHlgTQAm0ckOBCDqlv06zkLMVBMUAFaibXAJ1hrmSbskXi7XfYCMSIA2vsYIX2AGozkodjM3pyTugNDFs5eQq/i2gW7EnUiLWHiDoojeG/X9frAGkWhNibMtZgZY2MVKjGyFtUcVmQiC5sGmzj2acBCY5TMpVrpOyw9Hbf1eNuLH7knTSGJpQiFydDBU8lmNqMej8vRSc3qwNILfEQdyWqJDI5RgZb7j+i2+Tle2fv9/g/juS1D',
- 'divisibility.kurt': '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',
- 'equality.kurt': 'eNpljctqwzAURP9F69BI91ovU/IjoQvdh6ipiV0/FsX436NkW5jFMDPMOczPvmxseri8nemN85qKsCKkZC5mnfaFteX6u5dx2P4+3rtWfBfwoRUlWwEBCxw5A5SUuigVm6xkCJ5yRk/BW01sPfsa24qQXEYCKtq+RGd9yGr6+2HqML5wny/M7Tov0zytwzZMjzL+Q0es5EQLJ6/BMbINkaoIJkC0gR2ybySOqNVKEOliLEjYkWOqrjPnV3vbdG7o4zyf0mBRbA==',
- 'field.kurt': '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',
- 'finite.kurt': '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',
- 'group.kurt': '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',
- 'integral.kurt': 'eNptk01uGzEMRu8y66CVSImSgqIXKbrgn9JBU9u1xwGCwHcvnWU9wCyEkaBH6n38WH5fz5suz/D0uVqel1y9s6kj9L48LZfj9awe/9fD5i9nfv3yeS42fjFUio0kpLNSnlZ7LtisSa55ZIOUWMfMRVvRMhiGltpodpreK3TQSuAWd5mf/GCX5fnHxzLX1zvu2x3z/evpfDwdL+u2Hg876IZTsjlrr05ZURM1mWbYATGRZtQqKNrQZzIyK60xChbJKlHYcnv6H+h/r/y6bu8PLB7JIHoCbToAuPfSbGJ8yQZQlTGwCtXkXVPVOlucCngeKCDsO6zX48uqD6BeJjmmUlLyQsDJmitJTxPVe9PMKfxwImQZrSEGIPWpzXtK0e4O6OLbAyb3mYhzV6mhy1p3HZKSAE/uaoQl+Wx3txkNQy14M1GtCpZHaHvEHK5/xM8PJBSTKiJQeSANwOZThAMxqLrFfT1nIQaKCipAK9EW+ARrLdOEPRJv170sthEB0N7HiKcPUIORPF5sZm/OSd2BIQtnj1B6ce2CXYk6kZaQuIPiCN77Zb08sEZRqI0Jcy1mxthYhUqUrEU1h4pMZKFpsIljnwYsNEbJXKqVvsPS42FbD9e9+JF70hRPYilCYTJ08FSymc2ou1VHJzWrA0svcI86ktUSGRyjAu3QzM/rG2/rmz/QQlbBNK1oDNG4D2oKh9HLZEAf1ENgjEJgIecIR7LIaikmk2cvlZfbz7ht81PM9Mft9g9BPExM',
- 'interval.kurt': 'eNptksGOUzEMRf/lrStw7MR2RiN+BLGIHQcqSlteX5FQ1X8nnSWtlEUUWz7xvfe2/Lyumy9vuPu4LW9LKqGtexCqLrvlcrquHvN9f9xi/dMOnz76ZuFHw8KzoJKKDa0YkksaPgy8hjOxMgtbcTJLKuxUs0kmKL2Ktpw7RxjPWT3OceyX5e3rbRn7wwP3/sB8+XxeT+fTZb/tT8cXaKFhqUdzLcHJyYHFRu+kSATsibwYmQvFgM69Z5FGRtmS20h5ue/+B8bvazvst79PrFahY0dAF6+ITTVLHzQP9IpcrFYqxgVCHYqXIbNrwlMlQ2vxgnU4fd/7s555cBDkDBCZsUGXqaYpDPJQ8dRg+tOAqVkVIZoA0OESCjDXfQG6xPaESTqAW1K3kkrqouHVAAzbaOqdKUMMMfaRqFPRNP3t5l4ce6rRX2CO118W6xOJrFsxMyytElckiWHWJqJyiT7naUrGDXn+oCBKnmthDOwiiQe+IrXtur4KRJ0BcNVap/QTJFghpmIjhUQDj8CGyVqKPPXK4Wqkzo+kep4mLvdvc9oW55nF2/3+D54K64s=',
- 'lambda.kurt': 'eNodjEsKwzAMBe+idSi2HLuyr1KykGWZQn8hn1XI3SuyG+Y95oDXvmwCBYeLoICPStxEAxLBAOtvX0TNv/lTG9+ul+knY0ymhQibSki5Zs+RNcWRiZXv0usY0JFETD2k6sXZmtGFnplJx55d6tZqOuu3rVAek4U3nQ2P8/wDPloutQ==',
- 'logic.kurt': 'eNplj0FqAzEMRe/idWhly7bkUHqR0oUtye3QoTNNJosS5u51smxAC/H4/Me/uq/LaRN3DIf7547OJ+OqYhiY3cGdl8tJbPB5+Zjk6R4a9LOGlAfl2LMhxAhgMYcKSia5MXQUYxJfYZRVyFhbIUIs2IC7kDFAaji61Fb71rM7vl1dn+ab6+WmeX1eT8u6nKdtWr7r/KAm7M2rVeFk2QsKZGpdFTkgQhaPMgRNCK2DZtVIVLFhbF5a99Hth/9C+7nUedp+H1y1gAYNEISkhFCZI2nHcaAl5NRKwdRyAmOBJKnTSA25H3NDq+b299G22TpmXvf9D/0Kb5s=',
- 'matrix.kurt': 'eNpljkFOxDAMRe+S9QhSp46dEeIiiIVjO6JigKHTSqCqdyedLZIXX09f/3kL7+u8aDjD6Z7COQzoLKaegDmcwu1rndU7/5Blnn4e7q2O3wQwd2yJM7Gxj2Baah2lYW4iqQLJyDSQ5CpeESUbRQKJrqjAOpRUG/Ut86t/2i2cX7bQpsshezo0z4/+vcplWn7/WaVEA4MISloAhHkka6lftAIZaykJa8borBEVG/VWTfVwQn8n7K99bfFrt277/geWl05b',
- 'modal.kurt': 'eNrtWM2OmzAQfhdrj2wL/gkkWvXQa1v1sKcqiipjhi6qAwjCqlLUaw899hH6aH2S2rCr0mJ28cohSbVKJGBsDzOf55svzh59bqqdQCvstXdohQIGEU8EEBxFyEN10VQClH1bJFy+aCcp6w3HbKGsERcQximNkwgvlpj6JMIUhzwVOBaEhoLwEBK8pDFZxtT3KfiYhDiCkPmMpb7ylUAJeVKj1XqjHO+gVLd7xAJl2KNPBZf6UUWwXqPrD+9ev3+r1pRVcQu1uvn1/SfaeIPxbFvqwW8/1GDPfHEh/MemW/oaWDZfTTb98VDVSNDZpJm+oiuN5quXfyErs1wPUY2M5DGo7HUEMhN8lxX55RuNWFaB0E9olTdSegi+lJVTlAK76djkoEtaZZ0W1VZlkXKhE9SXu80uK9hmNXxMK6hvOpMociGbWuXWt+o1/edbLhuo2+jadxkQ99ZdYA72U389xPCRCnJajM/1daT6Gg515UJclcs5NLf5MpjIBkeUsiRVMEKq6wORak7GEcc7HZjeabdxwViQ/4vwdL7IeJOhp9hk5qWoFUFZj6BqQlNflkUOeW3Bz5bXClYDCDxPTOZ/9sEgZJ5jaTXwyoz4g6HdrftDJJ16j0hTEGf9ljjLTwvisNSJucGMNR0N8ARIyOEhsciROvY1sAzwoo6VhDoJ0q4hjTpp68CdxDymI2fbt717BT2Ls/sDQtwN0XGNZoc7N5r351kQT1kQ8ckJ4iTNs9A3el76Nq86zKgNNmcMx43YTgWe1lcXJ9xXGZub5cHYX2THOge37/4NW0gvvQ==',
- 'natural.kurt': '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',
- 'number.kurt': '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',
- 'propositional.kurt': 'eNrtW02PozgQ/S+W5hZ2MMZ8tFYrTTJ929Ue5jRqRSs+zDYaEiIgo5Fa+e9jQ1pBwaSNcaCT9qkTCOWqV6+ebVz9An7siyoCD9ai/gQeAMTEC+KIIMvzwAKU+b6ICL2+K/JdXqZVmm+D7I/6x/Tuc2Bhh951URLCmASRh4kDIxSZjhsmcYw8CyHTiSCKcIjCyEUkMWMnjm3XDVCI7BBGYQJtaismO7KNS/DwtKaGK7KjH1+Aj+iFF/B/HmTsK/Xk6Ql8+/7P8t+/6TPpZpelpATrRevipy9n37+C9fqwAMU+I8xGkrK/4E8Ww1+fuXFl6Zb9xHXY5yAkdGwQbGODZOmGuZoWJGJPgIftPssWgPzaFRfd69yi1s68/BSZnSuw9rzzq/WBhpPkxYa6xcagN5IgqsoaKvHwKLan8AaE1fg+KhmCDy/HPLwSezgv3vB42bW7PtAUUJruCrJJS/JfUpDyuWFulG+jbF9SFNtXWXra338G2Z6UtSN1SkehyS7VZFmMS9V7RrsxNkgGlloGtAzcpwwsrykDX+5LBlZaBrQM3KcMrN6tDCxnlAE5o1oRtCLckiJIunVD4jBE8w51bMC3L70tmE4YfBTLlY6ci6dqZzxqVbsSCjbI4hnfw/gokINzgF9TYOgMx3CpDsNQJYbLuTB0h2O4UodhpBLD1VwY+mIYjpsi+tcrwgassQaQqIGO7vK8t3j22eTDHUOKX4bvjWXY2KzZnSt4GOjOWAOuqAFO1mwBd1xu1vD1q++p8ZCzYG+WZRhwmNTcckCXjMdbLuCwsi50aFr69ORauyMGrt4e9Tz8eL291fk4+izmplOnD3a0QmmF0sdEd6VQ+sxJK5RWqI9wgnWrCvWoFUorlFYoyRjv9BhtJoVSM4gWLy1eH1e8FLn5UXRtiNYfXl+mI9XNBWpEjFY5ma7boOvzBCeW0LRnPMigAN9F/wE08YwNCBTFu+hAgKYzYwsCRfEuehCgKdHI8agQxVglio+zoahbOeT7GpT3gnRHVNkdQklrQHP2/hDM67AY194x0IA31oAvaoBDBSwQj8cbkUMFZ6KWE9zfcuL0t5y4/S0nHq/lpLnlA04VNGJleYMlvyr2pLt6kqwfy+2tHVCwPXZf7STJ5RVc4+U0im+1Ff/cJylUYAuVKt8pfAcimtLjO4/rvQexPIWzfR8n1e7wz8032Uem5Hzf5XBnVntlMTc1cvVmMLqqnq94oUChUOBEegt5entMoKu4fJHYP+mcDTWFUqHLci8qqlKoQNxChQ5lpNuqyGdZL41eOkO+WnJNvF3lr+OrklZkGxDhK74eOU2uw/xyDFZsty77C46gHBE5Vpk/fB/dkGLMHCFZlggZTBYUkqUpjzFzxNwzAh7+P2udX23zikdNuSx57QVhXoyQTgHOCW22lQoWlpswp6ly4cweuYP5q4kkyEoiuaCw2+kP86rKN+pnTwFmdCM/TXzdUJWxQ/LEtPFWdfkOnvWwrfAkSNzPOQ43B6B4LBZXC+20QmswgRpRTldeawlnl7cIa23KsadVWKtw231Xq3CfCjvmIBWWoKVUubUzRo0bbIAxb4h79iU9BOWFA0/kU1NSBhMqlWUlWm3NaZlQ0NZr0ErZDMHiGkw7zgtW/97Oge+R7LQE1cjTRZK/sbKYfKt9OPwGg69nRA==',
- 'sequences.kurt': 'eNptksuOkzEMhd/lX48gjhM7GSFeBLHwLVBR2tLLYjTqu+NhSStlESWWPx+f8779up2vtr3Wl3+37XWDHkPcAusY28t2Od7OFvl+iT+3OFhcPv0rzJ+fUjvlj0UBGcM6knUm7FHQhkZnbAXFxmrTEDjLTYeurk6tszdQ69o0e3mc4uCX7fXb+7Z2+w/elw/M18+n8/F0vOyuu+NB9g9oxqXgkYweBIZWiHW546iIhQwwCajGGKs4uTdmQcWmYLqgbfeX/4EpU/a769sDS2bx6rVUY5u1puLGvjBP8Vmp65zYlXqJYaVbX5xVCYeJWlXiCWt//LGzB9BoiwJLa6VEoyrFOYx0lIUWgw2kpEFSCEUnM2ICyljGMUpJuU9Al7g+YGCsQgLDtEMH5xE2tRStsmSYU5oXi5VsATr2ATXY1axbdZjhTzCH22+N8wMJ1bWrau0ykWZFjqUqiZjUw7PfAFCSSjlBr5VbyqqxqjMDrfqMJNfb+VkgZgbAxpgzV58grrNEbmxBcEixiCoVVCBa7qtF5hSHEQ0ia2niE5Rk8N4uu8fcz2a1sxBCb+4uyGJKLUe2ZgZpBRB52jTFNXAsr6I0ZwNp3dvY7t+z2zVOmfv3+/0vPKUL9A==',
- 'set.kurt': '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',
- 'vectorspace.kurt': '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'}
+_EMBEDDED_CERTIFICATES: dict[str, str] = {'analysis.kurt': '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',
+ 'complex.kurt': 'eNpt0kGKWzEMBuC7vHVoZUmW5TD0IqULy5ZoaCZ5TV6gJeTu9cyyCd4YYfTZv3Vfft0uW1/2vPvcLfslopUcxlSbLrvler5dus96P7+vR//z5fPYrP9smGXWoWkayAOydGUQgUAp2LqkPizEiI0K1mGuVJORsknywp0Z1Gz2Gr76aVyX/ff7Eofjh/b2wXz7ul7O6/l62A7nUzs+0aqQUB0SBxdrgREUiiU7Dyq1pNI1R9RWCcXEciIiozT50RXa8tj9D/rvWzsetr9PlkBJhoIpp1J4DAcLVJteGnl2djfDHNQQnUskSkiJMRelAhL6wrr69sSU2pUEqZP1udgr9iZqvebcwfIYTeZjZ47myCWBYHVhiWxmle0Fc7q9m1+eJCIFE05F0SyVedFBPXUKiCgC2K3NKBuwqaYSJpCGIcFQz5z5VXintt0uL/6JKwv4jL43qKQ+Grpn1TGkjpYrZuAJdxiUGluW3OZgiBWE3jRoefyY3TZf54jcH49/fqXJ7Q==',
+ 'continuity.kurt': 'eNptkktumzEMhO/yr4NWpMSHgqAXKboQRbI16tquH4sgyN2rZFkb2giiMB85nLft9+18ndtze/q8bc9b5hBKa7UP3Z62y/F2nrHe5/Fw3R1uu+vrl8+fq/RrIPEqcYtk684NM82DCneqMpHH1N6qDYgGYF40a9RuKinBXaNH9JpLy+MUB79sz9/fttztP4AvH5hvX0/n4+l42V13x8PY36FVC6BGgZZNbORqoKaiUDSv0gVkKmX20SuysRHUWq0CQ/jUMrb3p/+B8fc29g/HLAKGjEAg0tyjWKLa4oHTUo4wQ8o6EKNJQgWs0JBEqxROfcDaH3/u5h0oOAW7TxsSSjqr0sgJ4pMmO0mUkPkBjyx9BiVMY569i9RsPR6ALnG9w0ifWhnrrDbXadFxDlabnWjJk/vg5WoHs8AmUBh7cOMkM+vNHmAOtz8W5ztSrVqMG4iiGchyxOuEWbNkChdck66djdJMFSSNC7hhLa5BjdqjLR3G9XZ+EIjWG5dYO56j9KrhAyNI1Z27D+pIpS3wLF5hNCOmobaCIVjmWPF8gBoreK+X3eWOZd5KlIbck8sSdPIw0GQib5AekxIHQsKK+zI1RRDFVRnWUGMZ+GOpXeO0cv/2/v4PI54Lrg==',
+ 'derivative.kurt': 'eNptk8tulDEMhd/lX1cQx5c4FeJFEIs4tuEXZabMpVJV9d1JWTKjbKLYOp+OffK2/bqeLnN7pId/t+1xyxyN0wj70O1hOx+vpxnr3eO0v4zL/hKf/nWu0s9RWVbJrBKWdJoyodfJUty4COaoGF00V0ep4VwBkLV4CSJyy5FKPJaWx3Mc/Lw9fnvbcn/6AH75wHz9/Hw6Ph/P+2U/HsbTDVq1QNUoQEnNRtZMTK2Ngxxbb9CmcmYfHauYGAMiGoJA+NQytveH/4Hx5zqe9svrDUtKA6tSgaE1co9iWdUWD5yXcsSyyYmj1qCWgFARqHJTbEVS77Cejj/2eQMKyVa7TxstlHWi8sgJzSdPcW5Ros0PeGTpMzhhmsjsvTVM6nEHdI7LDab1qSgVJ9pch2Ktboja7MxLnt2HrKl2MItKDYrUHkKSbGad7A7mcP1tcbohIWoxIWhazaCtiThOmJgls0mpy+na2ShkqtDSpIBbxeIaTEz3tnQYl+vpTiCok5RYO56jdNTwUSNY1V26D+6VCy3wLI4wyFh4qK1gtFrm0MQ7qLGC93rez7e5dypRqEpPKUvQ2cNAU5idID0mZx0VErLFGmq2VmtzVYFlatwb4DweLvvhejd+FCnWXWiF3DzWB+uMbVYZUzuhDQgCMC/LRmA3bQsrXaNHdMzt/ftSu8Tz+mVv7+9/AQzZLCg=',
+ 'divisibility.kurt': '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',
+ 'equality.kurt': 'eNplzk1OxDAMBeC7ZD2C2E7idIS4CGIRN7aoqKalPwtU9e6ks2Vn+T358+G+92Xr3T3cnpO7O7PC0SRQV7K7uXXal17bXn/2Mg7b78uz14KvgjG1IHkGwYQQgTnUql4Ms5BlqFEiqIpgNCqIGtiAAAkCRs7EPtmFVJ31UVd3/zicDePFvV3M++u8TPO0DtswPcr4j87ZA2b1ECywFEOzxiJHDZW4Y+A+R7OudIRJUnuGiIQggdY+++LOz3Zt07nRx3n+AUPCT3o=',
+ 'field.kurt': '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',
+ 'finite.kurt': 'eNrsvVuPI7m1LvhXGkId9Dno1DiCZNwabj/Mm4GZnofxQ1UbjYJSqexWdpZUzlTWlsq7AMPGxmn342Bje179YBzPhn+F9z/pXzK65CUkkhFc5CKDEVow4OpMpeJCct2/9a3fj354uFtNR1+Ki/1/jb4cXV9Piuz6UvBqUo4uRvfLh7vpbPf7+WK+mv1v+7/a/vr7Ccvy7a8zfj29nvHqWlxfTxlLrqvLspolfFJdT6osZYxVs+tk+z/Bp/n0SmRVeXWVXZdZkuXscjbZXutq9n62uLofffnb32/vcru72S93t/nVL97fLd8v7+er+XIxuZVuXZZJyspZkoprUVxOrtn1Nb8uWZHNxBUvqiItpmV2fV1NKs7yy/wySznnlzzN09nVtEwmo08Xpzec/e5hcjtfbaR75UmRXrKcpVlaFOLqapZcXrPycnu/9CrbXnk2u7xk2TWfMDYTxXXKU8ZTwbKi5EWSX5eKe90uv5tPpRvN8uuCVVfTy0kxK7Nyystscj1Ni6tpNs2vsmKWzIrp7ubbVa2ms+w6nV7m+bSqioJfi2qmuNH9bCXdpqimJc8Zn/LL6fZ/Ylax6SQvL6dVlm0vn11dTfLtqlbp5eWMiSJN8u0+5iK/zi4vLytxqbjN4uHd5exOuhPnZXKZi7Qo2eVlWmxX5IpP0ynfHonrIk/Y9k23ezZJxGVZpsX1ZZ6kV5eMJ1flLBOZUO3SYrJ6uFMcCFGJPJlt93g6SSpezq4mbDbLyu2By6urSVaxLBHbG0+TK55OxGWWZ5PycnswCpZMJ+U1V9xqvljN7j4o7sWvyknFqu0m51fT6dV2J2aFSC/TbDbJZtnkskiv08llkl6zyXQ6Lbc7mJXJ9oerKzGd5bNs9Onb7dVWs/fbc//7Ucb2p3+6fPf+YTW7Gn25unuYXYy+W05udx9vH+i3vx3932/+z//9//o/tg/xdn59/Xb778//899H314oPl7sP/3xx+2ntd+/ejVNlH//r7s//1fVR5fLh8XVl9JlUuBt0+PffD1Zjb799tO3nxQX+eXuGr9su8L2N+xwCeVFJourw6P8L+WDau6RqO8BXmDVm24vM7p72J2sBum8nS92H6Qp3/0wuZxtN390P3s/uZvsVOBOVc7vZtP9f3+5eLi9vRjN1u/vmk7In/8K3CqOc0IE8LZC+k32eERqv/1v/22aaw9Oy543v7Hi1vI17h8uDZ775HIvz/ztp+0ZuF7evdsZ08l0t+G7f3Z2b6sK3t/N3s3vZ2+v72b33x9+NV0uprcP99vdrv929536z1vl9DC73z/p/u7ygdw9z/5RTz4qDh/tn9BcSgqNJB5uko3k4797lcntdPe4O6WX8Q513Vamlv/y9uk/VGrGs0pJA6iUUy/mUa8wUVMr+78Zz27n70Bq5d372/nsfveoj/+pXI3Hxdr+o/z4q92HX6nOkSxL9oLIJEHMdLtrK9mPF3yR692i1OT6dGOOfejHbRF5bVsOxxKwI89rCT3queYgglV9AZTLwtkZKNQvc9gKozXf+lsva25jV8HaqMSxqxXwtpXzYleyCkvQXa9ScxPwEqsV5SdUA2tnVA6WNlNZWicTJ2mt3pivR5eBjYaihR69h8f3ykeKjw8flXovbXvuFV87daHKvXHRuUzPDyx/9MXuoy/2T/7rr38zukgU26VchNMvpsov6n2S4+zAU6TDk5oe/m413obHlu7Iz//z/4Gc7NQ41jNbzOZr8/ZFNXCE3F2NrLA0e7VVfDk2j+cAVb2mo5dbPEpEQ0jDRrXHOJWRChRmNGhAfGFQb07pvjntSZrWR09PfVpvsWqq2tiTXcyTvu1iRbso72IOC/k1VnuN40Mnbl6Whatw6kctBhrBG1tVVcDN2y63dZ8FJILnBikB0eMIPsOK4HOgQOTOApHr0r3GEXye2UbwEOXSuAOPUozo/eCEQvHot0PMK0YXsG1Q+b4XT8bGZo9Uuen9R6d2qkCzU/KCQgpAhbIANJ4vkKOj2CuFL3W+E73NtUcUki1hGNo/z0NoouAlOAs1IHRuDqKKPEmPrI9jwZOnv1B7qNlz4YsDCl+Z8u1ONUgJ0SCz9fx+e9B2+/EnQwnUeF6JfIbAoQuvm9TFZDU+5GyCqRw1SuACtmrMreKU4iRa8sKDTpDX5pO3MG4tG8ciwTCON7Zu1sBCJePUuiqyYW2Xa7KQZhdMdRd0FAzb9IhqGW9USu+c44djIb5pNnN6RcxsX+XR4CbtuiQF6RKL6tWN6gkvQGpK6QyBcoH16sZ8MVakBka3dyMP1ebhY1/c1FCR4Er/TQTCn6iEX7bsirC3YLFIo7GW9yfJSsz507GpG43tMmwD8tXd0rdPcWyGZUufNtf8ARcZjHXf2he7B4nH0mBphv1uu4jaow+hSr1Zgm5vDAM98+WWA/GCew7EcYwiRBHqwnzPaNKjPpWnVEEdP3dYPF+6UBWupAaVHd6YPAgU7hQsPj0U0MZ+8lhmFs3RjZ14CjfxFM7iqUvCKpOcLz5eJv3+VB0KWPIGvXRgG3xYJPvstp4ZhyvGyUQ4hJXpwZKw0DPPxgW3jXGeNh+hc6hl24XVtmeI254ZQ2g1254Zo/30S5c1bHtkTUMKNGqZROxqPWEJI3ey1ELMT3ElXZRkoDLNrGSaI+48Nwb3ak4AR0hdcSOZtnIqq45S18+yhA16OYX8thejytQZF3pzoh9s8kH5ST4oRInJLB0k/ZXrqSuDp1SgqjvyIEaXiDFYAIcUTMCFOpLRC3PhNH9EElESUcqVQnOlNbNtK6KwhyMxJTHtQkxhj9ONTYWL6c7bhWXvfrl/wF9+pWvzvGmS0hNypacWBwkbuFwsZt8FhSObqcGWd39p63IUYoaPIPAK8EvaUsRl1nDIal+9ntzez3av8NPfts8Mavc9ily/W41vZ+Ptq6zuJsjnyDdg5eiQNRemEhm+flhAdzPCETsNT1SQYZm9FLaPYKKhQmFjnt76VB5ATYuL5Wr3Sv/8h6diSd06wLKIRTUuLcGO+5fykzE8ep9I2lQr7zioXUHRBSxy+n3CJQ4Ll1ilyKndRXTAxP0NTJGJFXdv/1eLHMWozQcxIHDFm1LsInOrfpmmYBP4VqcSIiy8lO0/5r0qC1g/jsbzz449/8UsDM+PsbK3WZkGf99Z/jCde/UW+gNnvWj4pF3DU9TZq6gzxMG8MNzXuhu73dS72fWtdRDajORiXuPRZpdIhfxTSlJU8apSJ4KilCodV/HFrS3Nwp3Gr2nCCPROeCzCY4XFY6VJOkwuIiMTtVbpIY6EzqKoHXgSOfWbdALVAsT7BNgieSV5JdyWY48robdIZgnEFRuIq7UvPU0KFN8YzAmtTdtPv5/MF5+t7iaLnXR/mK82n23F47Pffv7V5xefff6rw/9//u2varCPmgDsvz3ef3v8q1/8Kjy/lnta1bQfNIHyIWrp5Vw1UI6dg7U9TYY4oTTJ0LFK/qoZTA8Wslwn02JImpQhmHisdQeR7kRIurOzKLjC5V0biD5hZ6HJANvVs8AI3BhBBNKkCsfcaf32+BC2u1uCsIWHsO1sWND4qDtrFgagbPl+p0ogTfzNYAmgBYjmt080v2nCLyOhAtxZvw64Pu0lwC+pt0dCYPtXVgZIihalNE17SmPlfB/7GWBg3ypN0vHOXARlj2IWq20zBIT5Wm0elLKJ6SmbuAFl027CTIhWF/++GbgjhlINDmY97V3mMc08dNTEkWxwWj9/HQlpWqJEGgvKN1C+wUTCi8CtSh0atUAQdKyUQxXWWzfCW3TgiCe2jniajXfaNKgjnrovZBogookFcs8EmrEjLA5Y9zPhR/cDtyme9Gln+BydybJwM72vES6MrrOUOGkB0gKxaYF1gEyxp7CV5dE2zyFGHNRjRz12feyxY+Kykya7KOp4zBF5aNCyx2KDJZOPc3z+i96ias6gAdBHFp76BEn6SfqpnRCnnTCadAl1HZIGoObEDpoTkTTALljgICzx9thPbm/3b/sHZcy1fFhcfWmY+IAnIBQXWd4dLvJ3tUjoeMFMeYxqF7BbdCh/lnJEb71ueNiCHe3dVTf46MczgD7f9/h3whxbnbYNYXTHVssXFEAQlnoWQ3o0fXk3jOFqfj+9m60gnJqWQpkDhTI3FkrLByqAD1R41xKFahHQ9cTTVaV7v+TbDB2LfgHkpGHHT8iVvXhdnI/xeTUtvRyrsskAqckoD1+y6ixIzWozHIb7t1nimy6M+01z9nNodj0x6D9iCrvOze160jZS/ekW9o6C8NQzxS1bLixVXAZUcZl3FZd15F9nL0hUQ5tZjvo1/Emo2kt12tpy9/KOdi9/SaWrQHv588uyEYZJl0wTxzRNBiTZN66kRJb5Bive/6Mxaau7+fT75Wr5bgORGYsVQ6D/0XCqO3f+BkGuGtKLqzoseRaCgcZh2gdRywTs9+LCO2/TIE2uVwJZNzIYnocjgwGYD+q66lfXFc/iY8GMkr6ljfKNFwF5WQACSYQrvSJcYUU0hCs874Jwxe80hLBMKhqkmBFFCi8R41GlkK0dx/VZqyo7J7+sT+dY3iH5+LL/rVvb5V04d70YDWwQiZ/+EyAS01wKJGkUMNY1gLxBeJzr5M2phrz5q1981T8jbj6Xkbl2xDxfYkCGuvL4JAu/I/PWTZPxTJNdIiVbea62UiSIh1+9z13gkTV2yVsbtsnIA8FpxmufZrymgo38DXm9AZko6ycxB3l8iqLwIgTZooZTeLlcrZbvcHJNssR4AOwLszFBOvXn23b06/zI0lKSSemVSWHVqF9DKkTubnmQAIK94pkXFdmxQdmxkuyYPzuWoROaW3IaoTAopiEYFFHOAATghUsVY00GycQ4zbywslsfGeZ+ZLivI8Pwj4w5x47r+2pfpQfU8hkIYHQ5vzmc4Lf1H1SL9N9fvXr1P1QfXJws2MPJz69Pfn5DxHqGtj/LvYB8Ot3zEE/zQb770c/fBCPq63KpG5LOna65HZ9Fl49MiooUFSkqfy8XVFGZ60/Js6owezN0PuqD6q/fTd6/fXv41+zx5UvMF/vV+zB7W/8Beyl1wnP/cFe7/ctPgbYSFusd1Q5eTt0x8P32zhr47uFUGzT31iMZ7MQF4MCC0EEeDm1Da1iwgwvcLQS4RWYJTexSAfsrDD/oOgRe62BNbxSRdp6EsAcfYOKlsbJBROuDuTPlRawA7hTZA7IHZ20PymjsgbHU+rMHH3T24I3OHnyjsgcpSisZUgBAOYsWCahGQaeWUFznI67rqtEFZzftKUrPe9dl1ctQVC+Sr02qt1n15klY1UshVA8z0p53MyrV26Ndl1UviIArqN0iPUwuMLnAjno45OLiD+7wdubic4FFx3r4A+G8yB8mf7hHeviDBXQstjMXnz8MYvDs1oyQZiYPmTxkV83c8ev1x2cOGkooNHPeuWYmyDH5zOQz91szY+Caz/kUqjRzEf9AwyfTgjbjKgU+T2r6PCZtys8tltJHkknVduYq/jJ1p/lLbUF66RFZ+dMRRgPpeYGeMVWDqk5ZW54zATxnQvdMF5GMPmp6Isezr9oRzVRL3cxJ2PkXukugoPxybuckhXTUP3lrnX7QNU6/VoH3yh6YoDeRmaA3nsTwg7EJ+kAmiEwQmaCITZCIxgR9CNBoxHTAcm7QT1T12QTN1vP77bnYXeVPUURBoBAntZn7rjYCdbqxWsoBzQp46kBhBnw7At0yuOthgXwgHUesN1oGoNrPm4alumtmyxFS3ZY7OgoXLhRzXJVKvEh6oMS/iUyJv7GRmA+kxEmJn70SzyNS4l10ckIcbqUSV3VyFvadnPKnu6ss72eHP/l/W5bsQR3pmRffW3qQ7merkyPE87que3zY8fZG7+eL7/xVj+PqK4cyRjbdlkE0rsvZUSn3BHp+VMskkIaU5inyPDQcYIopBXnOkB8fp3qLqDy5TnnC+VIUWtWYSKXI7aa0HT5C0bi136wbUs2tqYR1m7spK2DBMoUC3urf2w2pX0T16+iipqYOIZoWV/iMSp+Ta3zRpCmxS6o9RtVu+PhFva57O1shvMFalVft1NRko1PFCqfsMvf4i5hM0MbFBG3IBJEJIhNEJsivCRLoJmgTuQnaeDZBJdQERWl+GiIgGpHdixHZhWVhMGRg7uXIA7RfHv8S2UsuLtGizw171rqOr3wyhc/LtlgOvmgrgZq+o7dwYva7h8ntVpefyAirOwj7vwnSj4avwe8fLg08fLnzjetb1k0umOou6Krdy4m97ord45gv7leTxXR2kCljbV7Eqc1x0gCI2jzFULT7k2wup8xe823qnXj+jZHk0HubF2K23HJ0Cr2saeV/DRNTaS0huSp2xMmwz1GN54vY0lRmsUHzaEfHVBfHIXd3ZTU3Q8kkysNhNuERcAfdErna1FD5+It+p8Z8EbivdQmYh3Y4UNreG1YmeHAgU01N/A8tIheAmWd4ZjYkZ6/t6jXRJsSxjJJ+SDtz9DZhT+AGljEgR48cvWE5eqGqXuToKR29jWdHj/lz9Dbk6FmJXJlG4Oj1zsxG5ehtOnL0nJdR0g+8zx3aCKQcjsUmpSvg1Lq9tmn5u11+N5+etsHUB+Iddm68lZarbopWj0fnW7PiUdpWTnoqHp38TpgXvNI2eJp7wUu+oEApeOWWow4txde19RCb46cAPk/RGcdPbszxU0ChMrnuEhDQR5kgONu2WRFElzobmerxg4EWo4tzsG1G8aidGTMOipvqo9B2esl5EbDgpmtnAeC5uXsQ7jCYoTkViQEihSmcCm7uVCRtXFRPt7D3UoQnFE3JgzoVrgwLvYkJMk8xQfaSADTcYBbC2G+8G3sxMtVtTaYnrkOSejok6RFIiY0QXBXJCGcufWZoZgxEhrPzHCxlgXwINSTPFcKJg1fsbLFx9JskW3mfWeRxWdvXxpTtsPBl3VDQo2wbZdt2oxz6lG17HVm2LdxQh9xYQ3STbeshx4GSsSCuBFq488U8WaAQCbTXat+9CJhAc3PvrYx5S2xACa6zSnDlvUpwRedWZ45uNThh1UNCBqHCdvnJQVnvY+q4j6g5JY1dKu1ySi2WAJgjKjrJEXVnJl31a4afw3FaDD85mQrUOoM09AO7vbM22xh9HNDdbVzjgBqmIaEFMQxo7Jm5VrZ8Ig58Ig6wE67jgBLj0Er1t9w9uOKI44AKPt7ZKxfXMtzYqbbkUFTu7bcXwfkJTiZTebg87jArH7w2bq9r3ppQgaDHlmMT/MGzLIb91X738bwyE1RhaDQhSa8qDNizdvzheUEyWii0dQ7NWVQMPWfxUbX83nL8Hxtz/APTwi8EgzhZ9m+U2YxKYCFkPrRgrT5S/52JjAo//XfOG2edxnwTpkXO9QVN2+Na39SSdxByD5IikiL/jaatT9MgMc7SKNmprAcBGdJ03ERDl0sBGQVk+7nVg2iw7CggQ5JRnIBMXOISiij1tLdwbBNjOOZLB2OHY+qGhSr32rBgWnQmR/JJQvPgjqTZxrmhMDsNx4xe0CIcW7fCN9zDMeU9SIpIioKGY+qnsQvHzKRRslMFzRClAW40wI0GuNEAN0MTiBzqnfkE0arsiwEyz+PRaJ9ejfap8kkgUPHpETJWOpFO2olubloKaY2IQ5cc56M0GDn12km6tIpPl7YDB2i8ZS/GW1Zl/3SQ/aTKSkz8kIW0Vkz7MEVyfTxFUkZ2NQ09a8tJsCQZUonYA7wbBehbrz4e1vBQV54vVnfL4BrVrXxsdDlhcLmspcj5re2tUvWt/PizVcyaWtJ3gwy89xuM0EXTnfv67LyoAHaS3l/LoT1LQGMh7h/uan15Lz9F0caoyhhB2xrrea/a66H1NaItIJDvoRbAxNRZyJDxKq5dcZb8ixo2DP2oHnfzwcY7FyxMr6Frhx92m4g3YqwA6jpvJHDtUROfMqv8jcrC8GAT5Gy2x6Gooj3X8ff6D8GyW2JBshMsSJBYygwMgnER9x5EjNJlJKJpHLdYmtLoBd1wAXZhgNUC9FBtdDo+rBsxaEIrNdtbsmRhLJnsNYFaRS/nNwdxfVv/YTBReZ0u9eXt0IJypNVDDcnjBKJ1T8sUQwLF3cnaBUXhJ39SeHReRmWY6YQMm6m4WaRiNA5enombQ4W9PpUnfHDa+DIgPtAsH+/8M0dO0EiOYgahuA/0TGVrY+mraRXjUSzVkPLWBa5UhYGdRq45Fr4aSx/l5aCA85HCFTt8VIwUCurwUTlSFDoOH1UjhdSd6vQ06SDYaWpJ1cDnqfus1bFNEy+Obad7Ll3q+8n9/fzjXgs8/qfTk5zeeYHvwmmSVV0ua0NSKtj62vWrhno8UjakbAakbIK9iF6xdKrvJK8HszB+AqUwSAl6C2zlO81ul//y9uk/VNumTsOAelIXxz9/PVlZjAMV9R6ep0N6nGe+vbPOMyMLAG5GufEA8WAHiIMP0Ct5klE9hQxsbGaaY+RuqyzL6qG0JmKy8CSLt2hqTpWUIowiFaYNyKFqO6R+yhKNuoUF0y0sOuPUEaWJ7nn0jtMwd1DWPi7El0PxufqpJM0GHKY9VZIxO2A9UpJg1dZbKbYZyqfZAElJFohxa1y5FvynuY5AORPiuUWhW4Jfuzy7psDeNI/l3VAl4TzrIrGrJ8lSlPGDWB+kBVEaBtiSvLHCuaaZUDAdagCvzpNnCfZ09rAnV7tZnEH5LXqX0B8N4YOGhvC6kT+m/U3UxINvdChQZZq4OtNEzZv2WEDJJMNkJhlPYQAyS8wzqUsQnsGdy9KlvxyV8+KN8+/RCul5U7yIn0AVv2dVhbBlL5yuGBc71ZUsIZxBmyr1hzOIPTOjy5tjXMRdG1uyZA0ol/6m7q4brprAJeHSnHnKy1vsoce8PEsheh4ZV/IGCmK1xV859Pmi469AnatDxUgoKOiechEW+KvUF/6KJVS1DekP4TafqhMFqQw0k5Qio3bRALhT3nR20O/PGu8PMTgsTcY7wzmMXk5h1t0ZbJ8yfSdpkPvnTfcP0Ggp9I2Wmb7RMtc3WhaqRktJ5TXlRuvZgsnt/c67+vmnv23XySJ8TUVdcC6Xq9XyXVfgAukLi+Xq7eEf1d/vD6C0FhBsmDyoLD1Cwc3evV9txtu/AqzF0TM7eE37ex9u/fOP/waiQmOsxA0ep22P1hEGtvW5lD7GVCFvPMGArE/V2d+75f1eNP7rL4Ye3q+//s3oIjnx7VQHwk7imSzxKFhPWRY9wNuZWTpJpyM7PKlBT4Z8wkGZhbf3D5fbK+7f5ac/NotZHEdeocuPwsXDC9kkIv78V+U7NqwQZELNCW+3QSRvam2NG6SeYQdu10jRQAmsGO80sgeH3pjYXD567iM9vcq70gY/BRQIIbt0Uz16wON7XqgwDmpCEg5qzX102/75D8ixWUPfDhzbFvVk6v6C448zkG9u9WKAnPnRuwWIx5LWcRhcUOzkP3ZSa25u2VcTTvxMY6gjtM0tKAREfN4O56VDV1YSQ899eM08maYZprXaFRpc6IXRNMdFLKEXTq254xMkS0xpnYTAevqNyaNTC36boJSj8MzAXnc8zLN8NBOcTtn/fS5zE8d/d+ttR7DW3QOTeiL1ROrJx6sFVk8bsHraeVEi8ZP3CftWkDx3dzXLxKRmGSIlhLw58qFKKafUVU5JJL5zSoFF2zgFVY08THHz+W7D9cwlhQDDJD4PJT2+sWSCz7CgL9KoC/qmOyefEB4WtYojHE2I+G6ccOUTMUMnymw/GwdogaCovBgzwcJDUdGWmuu4BjrbfK6ex4G5+UJ3iwDOK9fjS4UeX5qp8KWSBhKITaONOJUE/I0U/I1WLAypzYjUpg4ffrLFpuPikxDoBWBNKY3xOGm2L1o4X3+brrn0GwFvutZcxN2p5q4+SOf6VNv20pk+1bbC4OlTbbeLOWxlvENeWG3+o24218olUCuXAbRy5fVQlrqxbwb4TNMdtO1ki1bH24foB4hp8mj/0sd/971UJ7G7ioGGXFZyWcEu62ORS4wuHCMkcm3P3rXV9ok2DetsmNaZKqP8DKN1rX2pjoeGd9TTw7K6b3P9sNhbxvH9+8l0htjbA5Q+/Tz1psQiagaGg78hwN/IXLqRYspfGjY8ec9a1rCi7rlK5IwLd+ufqil1mOkR8RwPuMHRmvNjMwNwSFzzAMIL1KtRTeTgbxTgb5SRe9a5Xaog6BOV2J51obsFsmrKgaopD+AxFzEep/55zN4YpwDtq40nQ8VuLV1bctELakU9y1ZUURJssDPYYDGUVlSRUyuqUyuqAE0a6Fcez8TpffbXZJ/m1N6fKLRPsK+AA1pt8+RZNtiKMuYGW5KLKORC0m4ZiNlpvtjzVH7YUzQ+/+ASn7THDG27B2WYrvs6L6+AxjGNv0RQnmlLUWPOPFDanF18WUQ3AdfXGg3/lkOzI42Et+6mIx/v3JwwuA8B3FWBo9Itz2AGfNosdgP0lLUGfytDLTZEn6uRDKV/RrBNe0MkNXZaHouNIsGSEddXZwmWLCTX1waPHTnDZ/baREqQ3L5qkkC5sHbFHhJam1tpKuvmbEnAsj6RgJ3dgZTlGVR6un+4q4W+Lz91lx6w7x9Rpw7YESX0HXruwMcKuk+P6Sx6Z4YYIJ+Rp2k+AZgsEIqJWRwNuJOx8THW0Wc8bxMhg1EjljveEdjDXjXninORDRvfkJWIjcZxIpT7kkcfhEnvb1OojsQP4yLuOeJshDoWqFOJNI72Ldvp4pRv47e2BL/0UVt0lFvp9PQ3UTE2m1eyWz7tluwagaBH+BMl44q+6xnjl9dDC75jHNxq6e16bjXrHuIQQ6IEI04PwKVMQdB5GpNhJgvyxO9cGG9GIFiQe7v8bj49UTRH44gOi+Irvr1/uDRTojKXUUPer+WKT993V8iWIKj+uV6I6iFVDdS70BKreBt87od/gZkovwyoxRhiynPQSq7Nt3m8Wv1aX09W9vX1GNKAsnJj8DSg5iLOGjK35FNvPKU82CnlXlwtw7xanqKkUPVnProhaf3RNI8Gi41cVI6k50GY0e8n9/fzj/sg4/E/UR0Il/bdo3bIp4dDy7zgvjg0l+BiXlmwQ88MD708NFzXCQSbSX1iT56NrLtBYV5yIEO2N05eUQd5gZfXO1WQRUKO8LGEvvbs/Nqq99u7eNQ7Zgq9Z3pCbjjT2Dmgemfe1LtlRgX50LxWECjgKUJW13EXqqTIa0UWoEjPLZd5pN36OWhTF5zjY+WLhBwj31aSAmbQWnsJkgseAP957bHa+bRCISqc1zEXNa992wZ7XIiD+0q4EMKFBMaFFCyWMiSSSHtLOlzj4g/UfrrougsOaRdotn2b3PGgeCxySvrklHhGisf87tZ4cTr5ypOvioKySFkmjVbWsj0zBT5P6r098xpWRPPQPu4QqXjyfpn5IISOibfUwxm6bCYG076p2scZrE3Y3Q0S8fR/xReAME0Awu0CEGEQgJRnSatz3U5cMm0udiqx0PWei4NuGm+PQZjABsC24AakNpota3aLTIe1NrsgM7ggztjawo3xIsQgEZ/OVAF8nqIDAS4UdiuHzjgtCtxO9KlqYxANxjE4fPoMjhdDpqAyUN61pKm+W8AckvYoUJLxBPXQmr/RWmmLKMXWJryVnxSb6755HtbhmWXA8e2bEjyeJmtcOA8dtXgCkk6Szg6kE/FZGwTVVQecGs4ypbljZzl3rGREi90VLXZp2SIW39yxMsGN0s5r6FgpMOayT9uoNntGQY3j4ox3Gi4SGmrIuZqC+djLnDS5f00e1eyNFG/UQZl5zbNFM+egXa5ULR1TledUeNDah7zWGWrqMh+AltZkJUsY6XFz3R92kBDlwu5UpnW9sn2zMIYCfrJBjLwGF0u15ke74dt/ghH8FsV453Zaqvyn14/qeJpbuvFOd3f26grH3FHffIpK+8HTyxa+bhVAo+owcdjj0UA5Llbk451BsTy+tguROi9EGsWcOIm+LFF4dlViV0WUe5AtonFFgJGUR4x+q9nifm9r56uNDS/Ln//anLY3aslphf4ZzZu1PY5MU3BGGWmLYF7LKrSAcmcB5QYCqhDEJ0I+hPz0/qFV4ZeGbYSruAglYU5hpqJ1FKsnAiNj9IVn+5JX450CxHePPDGDWK5bn8xR3h2x2Kkde7Wg/jJDG1DlXsrrwfYXmqZUCtoieAE+1Po0xDk4C2UHoEG5N8k2yXaMso3zlHrBDaY7JBNfnS813sn6WFP/nG450eQRTV6cNHlVERFNnkI9eeuf29/ClDKPJwlGgVWjDcjFaTukVXhGupgZln0bp45qOLrnubDjuevtDsraZ8iEnabHmmg741OSMTtgPVKSA6DwNFVtxkSerRsgKcke0XkarFZMLEKqtEFkLFqOVoQIPong8wwIPnnSO4JPI8GOh+bzVFWakn3yBKXxJqB9oqRFi6j1ktOTPJOOPJOOci7hjo09mScdLx85JRDv59tf7u76S92Ihcd7a0zCYrJ6uGueeLr9k/HWbFjaAg06zs2XVeTpUYrApiC7lhV/JgN1NVPI7dKacN20I6IqnfrQ3crx3tzIvXxIElhgJiyMBPQcpxqbt1LBL+IufbatribbbShzPMlHvRkPrPRtTBbDvBfIfIQQT0qHoO3pPlaOCCiRldV1/HwxPlwXbYwuAhmNIgtz4aICrbpGwA4BhgIo/ESJ3s0Btq1snGKoNJ+Vr3w/1GfXCvK1wtE7SS59gj7LtcEAAuN2LpbVi4aT9+9vN1sT7c8+O3viVsLL3DPTHCdjjl6J0/efnR62Z0Aa8AkbOtw0S+SqEUtUb8TKuhp7TgI3eAqXjfGrvhuo6rU9djYbdWoTUnuYHlzRUga8TToq/xnwvtvqkGlfi+czDJqC7oIs9Z7hcRaDiiBzIdhRR/3u4XylSdxGO+hWsuWKL3MbHNVJipGphMsAooSi8Mw/W9hW4ZHkhCG3n4dtIQMiNuxy80aN3HDYMZw/At4tX+XjnSr0QCYUeJtBU77stlk4b7P7mDBFwOStuZ+rmvuVc6AOMiWpDlitYmto7mf7ffn5pz+2tPp8Q760ifHzlCeE7xTsGm9U1/Dv9oJfq8nThb+f5cAJ8I1IbEhsQonNG0yxed0qNjurwxJshzUgvd7TngHI1VhyNKj1UqJuNkOba0jVmvZDizsGcqtxc8JTF0YxmyoAbwJWu6oZ25w1WEbMNcAzGVqzZyj0nmGqy9aewJm/UTiMLO1OdN+Q6JLoGotu5UF030Qmum9AogvrRFjeHbbt791RMB8kHlT4PsJdPCws+7o04grEw7zd3//wlf90aZOy2ws/EJm6kDqKKOMj9HkQoE14rT5u3uCiU7AJfqOS4zyQCUYW5m8sEG6cOdOERhU0BJ/HNlUdIC9TRRoTF5rNzYNvrp8z7aoI/Q7Gwax3SWep6kgZvelCGaUxKKM3g1JGPIlFGVWdK6M3USij0q8yeuNPGXEWNjmB4Wz6zGdoNpiNOfdST26GPARfrbQztWfCuc45d6q9ui+nuca0Soy5DAppTox5nRfimhiLfG4I56wLJ4Z3oQC4ebXNdcQIwrspMwPfgCaRcC7CQsGwBLXlOgzQTOakJ7XpLs3tQYY3LcY7pR8cyNWyuBpYFvg6mQ7ehb9JXHVzaZNEMHsPhWEdPspGipN2KtEidR4UduqBr4Gmvqjn1O/ni+9uZ6su8+q/f/Xq1SeARoBNHXM2sCIJkNZWrcG6q/T1WnVuWfC4fva7h/3AutOaUL2Za/83QaBR+NPvVDB/1na5F5i+7QV94f6FbQxqrONM2/04cspjd3eXOjEwvnyUS3gjAtNBv2SiE6WI847TLQ1KMHxahVdjLlgEaRWsVYk8fSIEbvpEu2yUJjnHNIng0aRJsAS6y3SI/h0w0h4i6w6VaJ7TMAxkEqx8Ay/HOy0Z1CIxdTsU3uowPUVFAMvE9IE+N+m3yhKas9rDdpMsGQ1yFuM//wES74m6K/6M5q0iLZjT3FWcZyCZJ5mPWeZxnza+eaw84zSPleax0jzWs5jHyjPLZPeZzWPNBM1j7dDl8TPahOax0jzWXsxjzTI8msm3X+w+/OKFjyhtebIWJaUetnFUcNoN25hcXXVF8ztfWM/b0F8h1fl1jddo3A2TZK5SWk2Vq3qrjuLJ3VYtFzNHGtzUYSLHztQGGRDig5A2BfCJZzkNWaYhyxF6PjRkmYYsxzJkOSvQ4q72F7bzlcDZnDQ9mvO7u/l4tXzfVd9mm/NjP2YFvJ41KlJ3zdlPN6LFZyhRxGFiWtaegHmJjDDZLtCivmKydSBgLoGAwWTcmmdm6oykvxM70WXUJjoakYnqjFf+6YDU9ZgLfxJk5+qW9eTs8g6Jpl3O4ulWdXkXbDBdhg11hu5QVzkv8EkynivXVn08Fbw88Wdc2roOcWTJhncroC0i3q0WHWDLdNEXG9CB6T1i8AI8raQcmK/pdzRTfjBDv2GghqMo+DmzgQZr8JY58Qd2gBoU2ExBFu7oQ2en+Djb0N1CMGC5JZgC/6iiCrY3s3XtOo9PGVSq8Bs5x/BtA9ongoS0iBobeZ/1R57JYDyTjqL7cMemKS3QfOTpeHlA7OQgvGBsW0DGh4wPaYe+GJ/ItsjeEsV4/ntpfEBw0ejfkMwRmSMyR70xR/GvwKAMVGzWX2GOQEDnE84f+UGWD4urLw0Lrq4INsMOZstnTjFYtWyf2QRD+Aws0ox+N2BJuvaIvYKXnOr5+RdZQSs5eSmkMP0gb7STKIAnUeieCe2J0MadY5985Y5oiImVf5tBz7/QXQKnZmWJk43M7njrE76uEynZPJ5kDgtEJEUjQ14C/kYK/kYrC58lf3tjDyNGGfp0jz8FfQimeQiIXmipZV8MwrVq7JhJIzk6hmTybbru7fRueb8Xmv/6S4gEigIumdUnvl0/LPaWYHz/fjK1cpPAuEkOhbkIgH11UKU5+BsF+BulC6FpIHWaq97zVCYayBX9PUepfw6IUi10F0ZWqjlQMHLzIRaNKrOI53jAtaZ2Xs+x4gS4z67OM/Kk4HCJpE++hoxc1yeM2GO6MgNMV+lEtN2NNaZiRptIFV6KGfAgpvEbHPwNEXmgpE0zhQyUmNbKuQRKXHdVZJvOLDipwwRKPJKjE3mg5BslGMl7Wte/SImSEiUlGoMSVeWVq85mTVzjEIh0n/8yGIvjkvdqDm01+VwMpeo+FocjdA7zpoS1a9hgyx8Qh0029zyeJ+A0B+VCPxAk1cTrSv4mH297qrmKxAEgQiUvKnn1vHGBS78RiuQK72lyJeuq2BKRSGaqdwwtkplJch4sktqUP3JcYAMIChMX5JEcnfNJrqiQOOQWkFugcQseE17COeFFuupMdJUcogifyRXrNT+Z570JLNCa23ee2NE4v7b0YmeUKgswqlRVGXE7cLK0Is7L6IcswCShEGEkgfSaqxRaRfkFBirJ997hhAOS5OcBaArXtu6a+S02sOGoCiSvqOe13t8trx6mK08QXj9RCQzlxwD9P04kfEYVmpYmPg0Y0lXsswjFPrr6CZCibt1YHjGGMx7XXDa64ewqmGNRRBl6uGYUcJkwcbWvQkwtY46CjflRhcHK24oWsmK9iSzIJnLtjGj/YQ7TF2D5SCE2p2JfpoHgHFOnAHUaA5CD4v244/3j8yIfdYZBzjrtHsSvPodlGvwc9kimHZ3eMsHtwFGtnJ9QtYRREqtKH1Ow7ZcrHPf7dPv2H+nSSnqjg8G/P0UxTNsZOVQxaiHHqOP3k/ndvQcAhpvGtZ/V0cBq4mnv9Gwsuu07nrzmLpQMXyj7HkhOg3GdlyJQ9tu7MunanutmtglpZlsI0JgrYZKKqu3SIB5MVIA1HfudyQVT3QVd1Y5t3rs3ttV0hjYpYJ2i7XgHL7T4JWiyxF9vmFnMlvkqtLhuAkIWCbaxVKihQg3MTonghZrBuGqf/AJRGpcFqRAEXFzjQlGZ4/n9PnQuMV+0qIVs5J3GexDGNeQwnxALZjrS13nlJI1R4GkM4LOQNiBtMABtAH1aW0n3oXUkbVDG4z/It/ti9/EX+6v9+uvfjC5SXUMEpDZX1UvE+3uP3y0Xy6DFYtjmNYVdrvcBL/oRE7urvst9BEUe5CaCCORkxvdCFQzA2EDMJ6g7G37Uy8Pmr9s4HUfV++XdeL5Y3S2dnQ7Zq9DtyfLO1AlxF8HChwgCz8dZmHPEQ30q+FUSyqeXL/aweJxh/fOP/ylD75CEVZFCTeoHd/8QJwnUu1sfZNVqsW1YBBhwwFwnW5b/4AlUDCVji8o7DxPl2bswSTWmcqpRn/jUv4ykmFKCJTjHN76VLnblCkvxUuUqjspVGWOQZp8sMMVTVEl4z9izpMcRxloZKKMCnPWh0A97Qt0AyTxGBILvn3UipB4h9XqJ1KtSwoL0SgPh4hNlgHhX8MB4V/wFkxiblEs2nMc1kWYIUaYBJbdLkNlMyW1sn92YAe3alphp1w/oGngVvaIa77xaz73vjR3f11Yc5YNWpkoD9kwq7t7ndN3Y5zScldS08gtFLbYS4enIduugenKyKpS7PM/cZVbg9kTtJSyG5GSO3AK/k6h+ZR9Pl09Zx5rAmJx6lz/MnGIP7b3RLdCZ2iC17PK6GbqfL767na12A7cVYU44zpoGxIDxsVEFJkpD5qjVK9El6d1Zelmf4uAC1uqXc4g+JO2Pynt6zokpMpUBcxFWXUDZSRcQDiIXpQ0I4yLuJtG2uHbGYm9crsuQ1paUSGTeSGczm+MuvOng7XSefS265NoVuIF9wwNfB95ISgXUTEuanTYx+EkD2Pv+TpkCw7rjBe6JbshKe8lG5H6atikgI9vTWXEYuSzc1EXiw8acZTqojLni7NejMEcWFYUq+d5d66A6d57aMAu7GTcdmppLaGpw7kXzzExtpPubaka6NPNxaUlbBOMKcNYlwUbVxqHMiLKgzeEu+1H+83pKOqVM6JtE2VI2oKuuUzUskiRqmGBMaSNihxgoO0TVATsEOSVQ4euNWx5FAkLS8zwYdTpkeKfc0yL9zaPqdT3vqgs7kqhndb0xef/+drP1ev1hAjCw0alVs4709+8m79++PfwLAVNfdHPQdHZR3850euIMUeWAO/jBm4uk3vp0CyzjIA+eNoaSc1wo+XX7ie3VAGClPeE6viTLQU+SveigfcjRIBC5c4tu4KPw5M79dgZ6keRwWzp7dmizNZQUSxZb3jfs0fPzVJQhjilDvLOeHWaI3Q406byBC6+kkfPYXT3KC1NeOHxeeOeqRJsXJqeltxlk0CLFnlbGRHGoYDprZS7Gf/IKCKROGZOGutw/TKdhYdTGSvLrycqKJMPLOJekEXcLPzJK25V4el/tq7gShwgPxCHyCTDM0Yqk7Civ7MBk4osz8SU5m7SOxBFpSs61H+f6dvndfCpxvNaO6YEeb7zd8KtuCHgf+fm+NSPCTQyIcJkiNczNyXvlWwj1LUwvmBpckONkVNh4F6ha6UT9PlwuHxZXX0ovkQGta+bgZfireWYGauDwZz3RBObmKkVmp7KvgeIZIaEyQibEvS5nKDU7Q2l/ztBh0djI88hEzbxLkYIY92fr+f1WSe4e6k+GOR00D0Lp2fZAR4D8hXrUdlhsX8weZuaTqc3nhe5kBOLO37mxvSloxH5EEQssfBROA6R90QD6zJjyyEgauiPky5AA8TQZpU+TUUSKORlFmbE1zjMl/WitGqhJ0eW6fIcZrKfrDsgDZuT3k9/fP7+/cyDTOatj8vBbPPzTPznVuiyNEWxa+3ETuJtPc/s+A6Zu7wgwFQlgiiURWYvN+fnurqgkefUihx8xjqjfW8A1Lugk1Xc3xs5NSMND0P42Hcci1HG9xfCbnMgGsH4cIiurJViP0/OtvJs+BCpKZKa7gN5bNEx3GsUi+uA89YJTyrMr5J0cTzDUySqhPBfzoI7XOyveT+Z349nvEBWDu0KFTUF0yHQ7sWMYaygG2F2f8xB3ltGx0tQDGxmcFkI7f3Cj44tQJssKCqYomAobTHmirg90vHyHWZGENyG6pU2kSVJYsOYz4LTKUBOUI0P0BFD0igVauDkontV9447KSh/YOyjSaiyYNafw06n+NiA+o2mS91meZ+Z2nnnw86zfUdV5fjHzOytWM/N4nu6JR3tAnih914PonRoDznwRXMLHr5tN49DcYyNP5oDPdSoKV3XSpZE0qIY7dUJ73kGFgXqNFD/zNCZ8pO/ygxpapwt0JY3ArYHcOCJPhIQth5mNvBMSxqG8Q9bjUN7YNOZrfXVJKJtKY3U9Mrm9n+2Hrf1te10LSUpFXVVeLler5buupjZLX1gs95Pktv+o/l7Sqfu1QJA3ywrT49P+8x9hpM28W4BzDyQZnfb5hhNwSTBB2V/zI4EX171SyoaFdyx4MhY8dxCGkC+tzzMEiMpSVVQmHZ2q8465Tc8b5sgnfBLNahQ3SXUfD12Y5fjYm1ahPsPjekKwEaxa1JtTV7eaF91ay49kLclakrUkazlYa/mRrGW/vYjTGFMwAqeFAqdpsFpVn0uKhFM4B9yNozslqH+16/5VJdq5vdYretwI+rFT8/CRzAOZBzIPRuYhjcg8fCTzoDYPH1XmIY9y+nU8RDAfUTtYiuwkB9cR7kKVhMO4iLsmEX0gETBEYYgsQrV4rowIQZWDpGYLO94Dfa7kY9NkZw30OfHniAacVm+NjPb3EExvJBxaixmORs37VwmJztZ7o5HdaBqXP2pGKa1VPlzprFzUUToVGVtEq+xHk+7Hbpp0jV+jyWybv48ljMD4BiQOJA7Y4qB+FKA4qGXq1EpkSXgsqmlbFE1LGMS0BFGNIpmW0I80gjc0+qKT4QRNUbmRI5ulkXdaYCEGeOG73yhMc0mAPouktcKZMWqc66pxLkt7c5A3DafY8GWTc2ox95rPNd4cSdh50ERqszpgsjpA8UNlQfUQrWVmPeY6BdpFtKTaOfmEZJQN6yT8zzKirOsiG7bxnQ3bUDaMxKED/e41G1Z1nw37SNmwIWfDsjyWbFhWnhEOJZZs2EfXbFieRJ4N+0jZsG6zYSpAZ55SNqyrbFie9OYgf3TPhlUxZcM+DikbZgwrzBllw3CitTwdZjYsd8+XEhjG6kBxAsPEC4bJs0CKc/r9ZL74bHU3WeyE4sM2ev9se6o+++3nX33+7a9q2rN2WPZfGe+/Mv7qF1/1L44HI5ydBzi5x+oFYqyuTGOZulW5QHwSpUR98lmcb8Yyp+2zlvISe3RJ560J58rr09gqET+7D4Zig+VByrHInccTdCgCXPqNIBGQFyUboAgI3VsGSIpx/YAUoRqQcvgoGylkVrJGFWJ79HYdJre3+8//YDZ9o/EbKfgbTC39ZELJhEZrQnUXOjnoMtX78mFx9aWZmDkPxZGv+MXu4y/2l/v1178ZXaQaQn/Vq83W8/utitw90J/MpJ4kUHfc7h8u72f77PrPP/1RuXQxvYbi8aZ3y/u9bv6vv3g9iqCV2Y0wMRsj785aGwFjBpd+I+CMGZqLuCcay9539WfSb3Ky+/KiFAO0+7nuLU3zZck2aE4tkTaPPoS591ACvYcyNu+h8irHpep+vfEeDE8cr2xTNOSLROOL2OfAD3ns5NE5Th//3QUrp3UvFdiMUgCUAqAUgFUK4LEQLEYXjnk3ShVQqoBSBZGnCnRJ+vQlt59Ln70k9wvpM1V2v0CkRIn8cLybvH/79vBvz8+GLom0ld3TxpijFqzrh8XeSx/fv59MZ8d+++judtSQKLm+3j/+n/+KYRGOd8IeIeNQa+LgbwjwN7I2R9MgF9ddvVoB+e+kRKxuPXCvyiJXVThQMLi579Do4Yh4joehU2HiYh7bcYCT7JpJ9jMzrVFN5OBvFOBvlJHHvHlvM71BF6UcYMxb6N4SWUHnQAWdxxbLFiSBFMv2NJbFBVxHfiKfgd4e1cczyNzv5knpAh6eM2Kt9Hakv9HKUT/GFt8uv5tPT+tsdVzDweyNtyJz1Q25hb5UrCKZSAxIJpii8YybE2MkbcHe0y1ML5gaXBCHGCNhY5GEKtlnQM8nMzI3SqfGMxikTQ3Uo/s+DE82BHgU9b7i29nKttW8Tama7DGiJReqkV2+KUpSs2OU9ucYHRaNjTxU6lQyLrkEwq6P9PBR5F75qYth6ohAMvRHLeHv399u/Fl2kzROwPx9R1nKi9ZT2eZn8FPH5eWWjo5B4YVglypzoUBVphadd01HNpyI6gxzC1wz7FSFDFLu65BTFPl5+COPFCfGtDTkepDrQa4HuR5JVCMcGsbAk5cRlZfxxCErUwpM6uQ2w3MoStBIprfLu8Nz/B2duww7lQckZ0nZEb3h7rrj+4fptLuGy0Zb+fVkBVtHXXLQ/QDX8FHKB4IfGaW3k3h6X+2ruDkcPMOYUNeg0h5PgHFMXnaUZbfHkHgjDF9rZi/vby0pSOZZQW7cFOSGFCQpSFKQ7gqyQleQm74qyA1IQVKJzLxERkCYcwLCFGy8qyCfAxCmv5nmR1QNCH5jalRKjmvjegds6fOxSE2PRfqSwukSq1JmiFyWXdRipTlpwKdSXfg0WwbFr1SnRaTxfBFbHcmMtF1/DeZei+INpiEgs4iqysT0MYyqoAZ9Qv0ddEvk6FTEY1MM+ZRy5Ae+bj+uFu+jUhTemPTXGib96+ffn5QnXsOqEO0DMsocr9fBTO/SRJk2wfY0UHbAlrzT6V+GD9kw3yaCnZEVQ3ke6ZyNkXe/oXQOpXMonUPpnIOFLnA92U106ZwNpXOiSedUUEM8VCOsranQ8L1eDN8rbUGZg6gV9kwaAdZQnPO2tqorH5javp0lPajVpHGnZwfjyIJfWIfQbRkGx5B19ruHye3WUp5WOurCvP+bbuJVZ/uoChFZ2+VeQkTbC6aeYs6ymthr2cE7hPPF/WqymM4OImZsuMpzM1ygZBcurMxY87fGnAZFS/ULvWDZ+mlFTyPDCkRrHRU7vjGvTjtSGNlsgul31w115TNJF6dthvE5NWw0Xc3sFhm26c78DG7juRsFVhwUoIYCa/nMBfCZi2iVzNNMO5M/LKCJGS196bljETMNFlGMLsgOKk4e82MKm1FWpsRnrs0pukR6BWtxDe96bFz8DqpQU4X6WcdXSVCXo2PuzS5ihMwxRqCaM7Tm3Mk2p47bHEkNuWJ2YK4WcwNqHN7ZX28DrCO0xM4JX5zkJNJS4Ei9dC7FOYEMjVnMqDbTq9pMxV1FtY0Gwrh5PT+3ioaOINB3T/wQkXFMvZTmFABVRlA1gqoRVI2gagRVI6gaQdUIqramwGfIgU9GoDRsUFolzhOU5jmC8wk/a4iYBgI0sycJOLmnOR0AmYKemYIw6WpZTZi6/vnIAyO8We+/t2TUEys5HFbBVLJ4qrfa1KWkJ4oGPVG/2OT2frafWfy37WUt+EBSUU+QXC5Xq+W78XyxuluGJwWRvrBY7gcyb/9R/b3EvrBfi2/daVSZ3fl+fNp//gNUw1eqcnNhrHLcYrb6eUKygrQvjiQsZdCabLM4MVmcUMyqfNA9EOZUZtAInQLyfUyMS8YnJyRL0nNi1KUkwSA9wyxJEKuja6qORl0dXVN1VFcdzRJOjFqEVya8MjFqEaOW5CQwYtQiRq0waOgsEdERpG8AXezotKobIkgngvTBEaRHZFOIIN2WIH3TNUF6lmTeCNI3RJBuJ9i2EInzteQxEaRvOiJId9sZWTHk5wJ2N8jME6ydYO0Ea+8I1r4rFJ7ltvqsa/QfwK7ACRFUHeKWUBV6QFXo/Ayh6orDbAVK35UuiSk1FFMqAN/poNyeXMphQdWzpCCoOpmCFlPgG6q+cYKq71KO/qHqm3OBqmv0RElQdYKqmwhjcfZQ9SypCKqOVLoohwlVT9NAJ4QSzX1INMcD+s7SxDs5V+jp4Jt6Mq8NdZyC6tfzxc1udT7M3tZ/AIdzkUeR7bgA+QW+2H38xf6iv/76N6OLVAP5bMJNqYsydV31suRHJ3V0txNBrZa6vj5wY/676smRttRId6EOBWBAhBczZ2+1fCIOfCIO4JN1IjnVa3LDv+XuPO+8LgGuePBynKU8EB5cAHdVGOGmXDTIRawgd9yXejnz3w4MES16WXUG05rLHSF17L+fcmysCwlBHVqLkeTcFZFOAFOByaVrzNbz+61R2F3lT4DnSYHPk/rs32nvd4AOB1NbxHrW4/7hTu0l3t5Ze4kv13x79JOjn8gMfCKB7jnaGD/lM6GdWZuhXGAPzQxynysOZV1nOw47s6xd+Dh/13gAd1Rb1gBlt9FTF4pus/1zS9YClsZd3h1O598hZ3ejLJy69Vg82W2l5QX0KB2l8ve+g43+/PNfMSaBNfguwMye1TYhNURp04fOCcS0nii/na189e807cNr8GEM0AeT6vpdVO2U+oc91Q0MlMC3tILdztCDeG5SX9qZ0RXQRNdG5VSMYp/o6jMA63ZaK0SMC4Wvm0O5CViC30fqE3eTaXgHVMNQz0+R13wU63mk7YgJxly4fgAEoxvqGDURYeanY9R13/wPWfYPLXJcA9O2T5TFsOwhwX4OkleS187kFf2JGwTYVTdIZpVjoPvXnmudoMx+VSfO2d97/G65sAUH66ADmK5ZI4rB8T7gRa8BTxC0ziWup7+OgIVMBykzgI4xcU78w9Yj/YiwkggribDyzAgrB2krxLlwOfeNsZJlZzoJgLpA+twFwmjcauO4VWNbMxmFHq61ITqdtZZOZ9NIMmkyKitjeW/r7cgg8D77ESgwgXoC6LDRhyAxSJM4MhrA6HLC4HJZS836W9tbpepbeWGaYNnZ87JtIL2ajHcRU9nrM8RUfTaKqwdp0IGfEWfeWpURdSdC2Kie1RzEmhZ17NH9fPHd7WzVJZBVBTFsqhDAwiB3FVyO/JPAN2BCwyNCJ4pzy5PzyB/IAH5KIPSZr5gm9kG5w1jlke6COHaPe26Yg0ZOKf6n+J/i/0HH/zwh8wVJAPAMm2xvQRkAygDYZgCUoCgOAkWhtTWfLaOW75ZNT1QMDoRdnqgYEvPALyrKLIbcvWZD9wRObpmxbomm6YcILdTjjLM+YdSwJbtT+g4KpABWuZGUhGikkM+PnjAAVQIl1ykLNnc5cu8IOoQ1Xufpgihk/VDIUijRy1DCsrkzO2nu7GhAhKq7E+Mi7oUgDA4GshJdyYUxWbslYIpsDobNMd0lLjrm+CML5tGCdToqnDRyqH1u6NpvDrxI15J/f87+vZzWALVyXM5vDsbybf0H2uT+1oPqoPWXDUUrByEdGNRiECQ3ZwAxOjar1ujE7ifdxFC6w8CtZH7ol8j1o5QtuXS0srG5dFRgHEiBsXAAVZtAoX25YkOteSjxzkzGO3sqdyBjmZ+hx2Hm1HPL5heKMM8nySo3mxxQZXrwrhcdJvqvw6xMVmfmO4v+OSXbXCKCf8h045luaJhu8vD133w9WTmwXkcAjNDxXmJcxN1JsOyYaZQgHkyC+AAkyLi5KfOCYbGUR8QybzoiDe2z4GRIPomnqiXbDaI9+X5yfz//uE95Pf6n19gDvK5uuHtQaaiunJ/WAq0whLDODqUOFw+NBZN/Zstur5vaC2S9PzH7z76Qu90vvZRoyC3ooWPdXfoavjj67LPZ5p2aJgFjNjIYldEsIN0q3cVytbvzP/8BrLoz9Vw09U1C228QsRizteFHg0KAdpxnyTjjtsw6z2cugtMGmr5ue9oy3fDyOE4bNz9tmf1pE2o8xk791ow9nubmI4WEK0eDHyThQjEr8lG+JB2bYUxderVWjganUWjNjp4IgMVp3yWdbtj+Y85Vt/Y9Nhs48kz9rg3IaMyXthtFiPgEJHkkeb4lD/NZ4XNCNfItmTd3Ul/1QxOrry9WX4HM6vtqHQut76s1hEUya4p+6/Xfye39LvP4809/276PheJPRZ0K93K5Wi3fddWk3KxlFHbg2Doc1gLBPFhW3hB1omnDpsAkhVU/TLAp0+3LIgkJ80U7Ym+9gTH12gbmTTwE6DwEmcg9GB7p2BjLdTnemQB7NeT3DPYsrPMvk5Jm4miJFfmvt17mu/ni4ZDr/vE/nKsa5t4sO5p7M1+Mnx7FpvaJ48+2rAaMBN+p+c2Iqt8285o0tYU5qr6MxRwOBzCoHfj8r58/UKE/9M8rKRoRtkqGKAMgP7lRAgJpEVghC1yLykQ23hmO4LUoEGmrwNxTrh/XDH5M+J4KcLmo/xWfrKKQCcXFCZiyIxfH3cUJklZE98x77JjkCZWWOytwZRV59JSgaEpQ5KApVaEekwSbBLtTwQ72It5q3rnHzGNT6wVyRTxgBjHyinjOelPic6x554Jq3l3VvPPUqebtXWGaFs5yPhD8iI3n6USxk+fxZYZwoHBUL/dQL8+TmOrlORvvzAduvRwE2DlzoPNegxTYtagYqjjDKJFBa1FZOd5ZBA+1qBiqOMMokfW9FlUUgckHWpPxCHQBlKp61CBF4SVVFdsxMFcVEzPXt3Hitc8mcY3rEdmC24+3CL4xlp1gwOckPUR66Bz0EOx9PKgJ9XvHrzDR9ZBmIUgRkSI6a0WkeZ7OHJa4FdEuAixToo4FMlzJli4SsldbnjwjIGUgnjzMUUm9IlxTvLSeY8mFoAqPJ6+whMJEphURa+/MmntNiwSVFDajORymGrmf/rCOE1vhIzsKcJkS0WV/3QBimfa3i93zQpc4KMKF1+UD+qJpejTPc3fz8Wr53lK92pWsTfJH0Kq3+3oesSC7umXYnTbqqNofZHGhcntCYKOu2weohlVFIeawXnvWEOGmuV5H5WXaDzR2iMdpoDENNA480Li0pHLEP6pdyL83K3hdx+2HGCfamngoMBzS+EwsFc1a5DsP2vBGPhj5YGAfrKN6Y3Rn1b7SSWc6tjMtG2DQlM+ebihZY7LGZI3JGjdY435uOD4IqQeyOWRrDKJxG8pCkH0m+0z2mexzk30ezEKdo8XuqXMl2+cKxH64VfmT29v9nv1B+bzLh8XVl4Y98MHRA43gf8tXS4GvlnbwaiZokOembnlh1INbTf4Qj5oKXkFOj8hxnwQUrYLspS7KIFNLLQ+sAB5YoXsmtCfKsGa7Yp985Y5oOBOUf5tBz79o4lBwd7otEU/9NHa4eHVlyZl7LTlLpjqN1FQbeUwnONlB2VeI8UwVLSuJFUxU1PkWa/EDmo3zhLxhbiPBO7MyAvlo58AnygF2D2jUcsWhzNCQtqVlA9RQIuTeWyIli5IK/FR5m3Nor3AWJnr5Bah/srzgRhXllSGIKsWkjyMy7cn797eb8XzhLzXskS6upf/SEcXKcdC16H04Sp2bqI7cc08r8An1d9AtkatO5x66J3w6bqYEnWWB+2LRJTP9NqRctJkp9QiXNGwkZd80ZqvvqSLYIndVgNmOw3MiQiI6rZ/ScIREZ7sj6wfhQB4wpKKIRVkAMHLjdvndfHqiB3g9R3kI9cfb0xxG9+lyDcrcyKVZA9GJquQK9alJKZvdIlPfwvSCzOCCAoWHvbJkUbDM97hmV7ATmQXweYrYxb1QRBc52NvGJudXMo4huryZPB3mYN7E6IIsg7FleOmtPKweH4Gz/O0TpqoM5OYbv9GN2tCRi99mATI/Lr7zxhkfvRvvkubboXddK4t5cN4XDZc19qYjKhhSE6QmolETXb1Yg3Zx1lwn7kGepBid+uuYmKOqSiKOerdcLIMyR0E5PPUgwQ7opVK0ovfRVtzOVgjBzRq8ugvPKX/t1EwFN1WexFccXhuok7WvrO6aKsNUGR5cZXhnVlFTOmsqDPe8MLzuSV04TxDrwoFMEAWTLdoo5rJynO5HpzXlMEtnXZI2XENJsQhvgJM14U1IMZyBYjB8SN9YE0e9IymG3E+Jam3Uonmjizen30/mi89Wd5PFTlV8mK82n21l7bPffv7V59/+qkZUXhOh/VfG+6+Mv/rFV8GhGsCWUvMLAMhyweOuXXWYbaYceI6kXKppzFQVvh9Qk+zFjWXMBP5CO9tGKXbKvNlElTcrqEUfv499bdrEnoCkfd2QzSEYHMHgdoQbscPgekK90QtEHTL1Rm6qtQqoj5LrLgHIkfYv9+sLGLhuxAWSjTY+8MyPmW6uu9iDEoPhnPaOYQnLKgX3nm5cXKeb82oeaJ1HohlwyM29pqSNb+bpFvZumNC5Ya6RbhHUa7IhiziPaChzjIYyaNm1ynFdipv+uBTHhAs3zy6F2i51cRpSx9OQHjUBsFFc7o1kbyu7ZG2LjQMh/HZG31Ieemn+Xe1GHiZDargUOMrh9FymTRye9Wea3N7v6KF+/ulv26ezKBCmR6yKl8vVavluPF+s7pbhq4TSFxbL1dvDP6q/l8ox+7VAKCNapnOOntZNQAwftHKVhJZHCda50rYkkniEw50a1uatT4Nluca67SQ7AQR0JOsqRADGRdylXyA4p5anyFjws/HOQthrKT8nst9gAv8CK2kx7hlCJF/jfrZ6N188HFzGH/9D7rmVv/P7V69efZJbsi1aWbKjGcDzxXh7Vpan7JbOHq9/XLuFoW9CDGA0yrRsrCaTqdraoxG5jro07QKQFbHB7g7CkOrQ2KwdrJCK2CHU8kNM75b3e1n4r7/YdVgF0J2griBRj3q3Dt7Vw/Sk/2x0d2tAC/znv3rviDHNJx3vkSFtvl+Fz8CNTA19SUPqNjR0TFMezHn2L59hWixdgWgG26fnE8ZeM8l0wOhalneH5/g70AIHsiqmt7kBcdfBwd2BgM1W+YWynk5c3iGlFwxyhY+HZ3kXLlPgRdmF2dwzbwgarCqRNXDe8w793vr2ZN4iN2+UQPdiFlPRH7PYV+ViHI/ZdhORqopKVQ3QXeur6DW5lSQ1cRl4yRku+pfJ/tfdM/xr6JaCvgijg5ttsAodCUxjlvrapnyQHiVm72fvJ3eTvRvgp4JgMu8RfK4Z8Lb6EoKyBxCzsKApCtj2Laa6vkV3Xz0fDGMG5QnIjfCVJ0CsBKn8Ri8v0tCraGchWbQWkqktZEPZqxeqQfJey955r9OHPaZm+4/rgNeTs9Q6KsqLs6l3uWa/e5jczlcbCbZRs6/7v+mmb9GZScfMUUmwGRtSP72HWXFEc/SwwmkjwTntcsulcnR1Q3M/hrddAl3eEj2KVI+wbnpJK7NWOu5VpmHoFerXsTBvpX6UOiATXPQ5Kw8+vhXw+FaUBNGtQhQuXqVNgnj2zYfmwRjSYIQPtp6B5xdafHMfrVgf1UAZrRoodWrgQtFd/8JFnqm67vcWWTPsuugAK8m4H95Q3REk4tBBEYcy5rstXjEMmphDtcrNF3UoE0Qd6oGWbOGJlGxB5KFEHkrkoUQeeo7koVnJcZm+1JFyH9hDn4ILog8l+lB/dGYs64w+FBhm2rlPRCBKBKIvEa8YEYFoFDFR5hoTEYVoDyhEzc9D6noe+kUiynJnElGloYOxiDLbXp++egGu5oMHSph2SiTK7Fse4HGXaiotAaYGAJjaqTg8qlGlPJsCWVjaheVXceKgAg/UqQJgvMls3+Wl6H6yLZI6KYmXuCNe4qy0jHcen/af/wAFMNYaHyDKRSfZQY+ybNJfi7PIp4LJk64YkRVlYc8Mi7pCNFE6+KF0yKoQtG66c2SsTdh4Z546IkXWn8mYWJF1axyAFrlBaCVdlnrjRQ6GxyNiZCJG1usqnow6J0aOy253iNFy4UbmLHxPHgxhS+TIRI48OHLkiLJAht4pT8O50D2mRr6BUCO3Im2j5kbmWHj/UHbDWwcIsETApRIBOF439kST47zd7ijXdJVfn8XTekvnUETF0R3tKY3DmyOWbmiohV/m7ftRDjbWb3Ar10T+GIU2kJR7Fh3997mEr2Q6ozedVC7yY3JZl1wjZ6JfjBMPtnTspK0i01a9IAE/E+nrkgWcBAdq5iWvOO9h1YaIwIkInIjAiQjcCxE4z0bxEoFTxoBciWgyBpFwgQNXlMjAB0YGzov+ubDEBk7NbcQGTmzgxAbeNRs4z3udoSc6cKIDJzrwPtCB2wdcxAdOfOBnzQcu0m7GPdV+3GgzolSMoGIEsBjR06A4Ne2DUcWw3DyFb3tB5omXOPKg2DAElu3FkIKKxwAY8JLh4wAdh7RyDwuceKDOKGgeFItk1PGILBPTO7gkKmLExkbkqpCrYuyqNBTFfIq0CotwcU4ZBynSutFEZtf1AEwdmZVdRGYsuqYK48CNoBCOK9jH6efNSqi1GcIaRnZ75wNGluDAyFJnLBdTwsi65GIwI2TXFmadYWQi7YMLDT8rArhhglxC3SpE4RKKEPUjl55+9VFuoLrox+FqKDdZnbA02hOWqk+Y5EryiJP8Q+OJSo+GoL94LeP5Aplqb4DOC9g7IWeCnAlyJsiZIGcimDMhfOWlTg6T3SQQ41tsAmUjcRkmsZIdxDAZBcOk4L3wPnpCVuGLL3JdJ+u15388pgDePF+0C15IkWFMbFpjD2xqZMTJTxhxQiB4zAhxFNNZXBWD8N8qO0x729GUlbXLVCQTtrfwSynpjBxDZ4R5eFIwpGCGpWACvR5cG63RxkuJIkBouZHXCGnKyAZnTEuWq8a0uCgjrASyjyknwxgh466OkUdNh9EW3iKuTZ2h33puiigh+gRP4sn5aDvtRVDnowOV79lJQHxUu/BDHu4mCV8VFeP/2SPvSCm1KSUWMTsZQW9JAThDb31HrrSFvrfQ92SIgakZySnJUqRxWNfSuh1v2H7lAKXfo6B/8v797cafmbULrKW/fzd5//bt4V8AEsxfWZrrOItU07aUT6LfbmX0zxVtsTht0SXyzPrr9v1rF2H5bl/sPv5if6tff/2b0UWqzuDKsYJxt2wWY7fsqV72lgW5rpeIlfVooc+a+NtQdQLmtSIBk3E/6vYGpG6JKLFPRIl5ZhuHqdZxrTg4xsonHWEPdTNyG3DZxeQOWB2e0XzE9hOISlKOFxr0jKQYhJ1iaMtnySpg+v1kvvhsdTdZ7HIcH7Zq4LPt4fzst59/9fm3v6qh9us8JLuvjPdfGX/1i6/6pxCALDOQS/iC4Wfct6ypbYahLsiqIvjzHU50gBKLopJiPB35Rpn7zZrQZfWLTW7vZzs/7ae/bS9rkaBMj9o3Lper1fJdV5PSmpP0inzliSu5XwuENGZpd1LxSgrG9lUgGnrlswSbQdq6KJKEFIjVkZa43tQvArygE7GuxeNuTJ0ppLqeannsgWVnNAi5M5/ZVOew8c462WtItxPkWyH1WbQactsxKzhZtVeYKLZulbd5AvtottP7yfxuPPsdYu+Se/EI1rgEuCrTdwfhHGVQF5Nx6IfVwpSV6Bq/L/XAMA1HSgozSC+R+g1O1VaekEdKHukAPdLKD6yn0zMcoR8ZzuHCdRSjEWRJIcMIIIF4/0B+1PCmsQUwhfIS38C9vdAG0fS2DQAMlLaMmyNeGEjnTc6rcZ5b8wE9yZ9PyQNQJpDk2R1i5iR5vBvJ44CqLZ7ksQbJe/Hadu5HzWtDJWKXFYsKL/NooCQDi9LPPMXhWiM+eBpdQ6NraHQNja6h0TWRjq7JM1xU8tSfANDkGfI0aPKM2eSZE4mkwTE9HxyTF/7CGiLrJrLuDsm68zyAB0Jc28S1HYZr+/gkElX20KiycxD/0Nv7h8vtnuzv+dMfzyA2Ogf/gtUbWA8bfIKKu7u1R8WdnhjLfqGtSZ7c3u6X5w/K/Jl1SlEvQkxdFnS8RopGyJaL8c6T9lwLNKjinEMdD7gkvXGVVO7Ck4OBNqBjmCF42mc3SFWBFIoKZJH44EgDg7IQUUxWTXxHLA+z9VYqrmZX43fzq6vbGUTtNmILLdrzfNewIW1la5O+y4JhpH5usFn9iYChVwQMRRoJAUNeh+7ezlYIGR9rsuquSBmavV/riQNGLA1FB3MjbxwBVMNzl0EQRpaOcx4ybLnxROxPBwjrALnbA4abdb/pVgdLWk50Mx2XDqmBliPXkVxHG9ex6HSwHtkgfyCoVNUpa+I9u/Zd0IZ+krJ0iRTKSNYVNGhwtp7fb9XN7kn/ZAFcw+okb2pSGqB/qDO+t8vv5tMTzcrZUa5ut12+CLdUpiw1wHdztal9PFvBTKEYdUxdSwrLgwXyamnWZ9xY2wB/MSOwKArkfmm0sshFh0K+PqtMB8iS1YlrDhCI8VYdXHUTST5iMAzNYGJgxphiTg43j0KTNljc0y1ML5gaXBDF9GZVNc5TS1oi/T5owJ8ZEOSRWaftP13AUrZ2Tb1ZUBWmW5BrfcPSWSiysy+SCVCY78OWyyrLvywYMmik5yULh51nI/e2CquxxEUZZ4FgTfUBXeztXAGloIDKn0+HybLpCO2keCp7VpSYpcTsOSZmy9gTs2vKy1Jetn952bUyLVvybrxnE2Los3GTacj3o/IvbXEhMQ35PreWMKwF/XhGrqNvhmg68K5GNeQg7zM6+XX/46Jbv+Mj+R3kd5DfQX4H+R1R+x0fye8gVYLpd+zzHjnNUxrUPCUN/IJ5KzXSvBaa13Jm81pcvezOMfdnafsCzEGU5x1K9ra/E7U/diD+H8nekr0le0v21sneZhHZ249kb33Z248qewtDxRqbTMokt8hcOaJ5tt4Y9RryY85vaVmZcr0vSRRJVBiJAj0hUNKM+C+r1NkmfSTJwpOsKu2FZH2MXrI+di5Z3FmyNgp3XZag6feT+eKz1d1ksROgD/PV5rPtCfzst59/9fm3v6pxBteHL+6+Mt5/ZfzVL77qHwkYcLQm5BK+JvFUCSLRF8RumLbFVgzxASHi5y0429RHxJwIkp4z3Yw7oxJBDOea7KbZ4RXh7GYsieBYzeq61ariLYJdhIjXkkpySXIZWC7xnhTo9kJkXzKXTdie+uUmt/ez/XSmv+0mvliMxhB1R/dyuVot3/nq6mwTMYsBGhfSWiDIYNZ1O7ahB1pWvrlwYx1DUhWBgkUTAWKyAKGYKPlo+zA4ZtwDOpXTVRJQqspJJ6RCOSEUbyAdsyqcX7M543hjQ/EGxRskl2cZb2zs440iYYS16ED+dutO9atYsBYfO8JaUEWYJIoqwrJNEpQD6ygHViRJP3JgRcLPNAdWJBnlwJBMhhhkDqxIcqq5x+SZ5FTbO/ea+14sS0K6EdKtphfSwEi3NdDFKgID3dZ9wLkpuUiLNEUeERWEnok6SsMtKzsndnEE9Qzq3S7ZuEiTkYfh9IHEkKtGWJEY4i9rRmKoEEOhW6cXF2dnaGsuDp6N5iNFl/qFYlTTo206fJSNFHpDssqw6lazrD/Ob9t9/gezQRWN30jB32BqDUSuBLkSpMMaXAndhU6EzXQsYwIcy5hgjmVsnJaTknh7HJuoutnD5fZ++1v99EfVpQe2EIrbTO+W9/t7/Ndf7M55qEe3yVJnJ1nqDmqDXPqN0Kwa/CLOGaw09UeZFchpyaTf5OS0+FjWgpwWhdOS69bJfEjvOC8tMx/gidQl0PUpg7k+lVclUaruRxOj5cNoy3dDjlRPHCn72syhvpI8Rg7p47+7EM1k2h4lXyg6o+RLb5Mvj3gLMbpwzLpSkobUACVphpqk0dV20peSUC599lITKqTPlEUhxLGxgz867ybv3749/BvxydEl97Z3OglRWFbP6V0/LPbhyfj+/WQ6Ow5YRne3o4YE1vX1/vH//FcMQ3O8yvYANocCJgd/Q4C/kbX50AY50u6AGAoq9U6QC4aU7uBSP3KZjAMFg5t7Lo3+lYjneBg6JCae67EFB/jerhl+P111jWoiB3+jAH+jjDycz884fx50WUsK5xVGotCtE7KRyIFGIg8Wphck3hSmU5iufHTcBo3Bn3h9a4mB5nruV/H+sFKepEBuacFjd/I49sm0gfBMPAZNYuV2+d18ehIr8Hrx9+APjLcqIUxvLwDbsDU0ZmnzE8gUU7QHc7XWNbuFUN/C9IKpwQU5Bswrq6pxnpaBMCYZ0CXMMF3Cxl4guyF5WVAVpluQa33WhzAsxxmPeoL4drayHT7YZldMjiiioyVU4/g0YAs/tlxWWf5lwXAuZnpesnDYeaVP6aNCLjmWJV4Bjlw7yxwbpL12Fwr4wnlTUNA7/eFaUrCkw8GjGEOxqpJWsyQeP3w0+GzXqbS4skupSvtHpFLv399u/EWdJvWfgIX/jsqbF63nui0G5qdB9cstXdWMLUEgAX7iB/wYB3PlqOMx8uQ6UN3AqW7AVYH7IaA3O1s9LT8wFj5KvAGRM1OYeNL+xdJxzgsfLEwat+rGNidxQQeoJ9EiSxEsOMaR8RM1Mk5Ro1nUeGMUNbaNS6CwkcJGChspbGwxOqzLsJGcCIobsePGG0jceBT79S9wtC8vgmv28uW+2H38xf5av/76N6OLVCe2kMjqaFrf/t7jd8vFEplxCbP229C943wf8KLXCvzu8cgw4SGJJsuUjqQbS/JWYcjbhuSN5E0lbzm6vG2ik7cNRN54ApK35d1hEf6OPN0OcViM1eiprE56Nltvd+BqdjV+N7+6up1BDslhfZZ3WFPZfDNmo88T46nn87TxdZ42dJ46nT6mOU8cwx+wT+1rNn/2u4fJ7Xy1OU3/1WfA7f+mm34F5wFIqhYB1na5lxYB2wumfnoOCm6bgjGe73hx1g5/qkoPaPHgWg+SWaOCLzRxh6ROBFVIQlZIdGW48a5W1c/SLp0J84HTjlqbD7payzPSRZgYX/LZyGfz4bNx4fogZCmaJdabJ9rSmXjGG/SE5DC35ioX+0blYhfOg4nXUqKABhP3djBxPHo8H+FOSJYexH8FjRll+pViWXVPwLIx7bU8Y8W8MdLKm7bsNHGqnBGnSpFm413LKHGqeOVUOW93MTNzF48YgI3T4sOsywuVtY6WJuW8j3dqerxf0CgdM5+IhPKHHnwqWCmDVzGRmZCDje5gu0a/ZTB+kk1AfhKRQnUPHTV43YIyXL3IcLGCCgQuJb2zUwmAnGVGR8tvtdhHO9j5HWh9g5ZRN9jZHc+jYO7COohrW2fXmIcgE72CTIh0Ym8uyEFvd9Dni/vVZDGdHcTU1IiLhIy41ygdFz9ibsJacSUG8GZN3uHi3D0KKeMAYvCKatCzfZ9pcwVM3wyK7SbAR0MudBc4n5J12uYJPJenj38nzH2VtK2Y6e6ryBcUOGNAEqdydRyz4XAl2/LVCuCrFb1XWvvtMVNbBTRJqB2mB0jbZCVy54LaEiPuGaIHlclN5wdXSckVQ3ba9MgzT5ZaE/Ee1biBfXyp7+WWnEOODG70lmixc59a0jQE9jsnsJ9gQT0nP3C/QcREmWtMlL2gDAxLjRWuY7Hpj1+BDKbzcR5S1/OQvmR/fCHLMK2ucO70URo6GAJLcG8IrDi9AOciAU42GmsxPAGUMgzeGMO4i5qQB1tRE4g9Y0p5PnOIfKrLFnRKHbNRNNCJvEGj1LXc5PZ+x/H1809/297RhjzsSENfLler5bvxfLG6W/pWBygUYxfSWnzrnCwuhROK9p//AMUwC/uGJeOScNZJgtCjLOuY3/AXWRLMUA3nJqLLZNFFMeSyUKmkz9XamXVI65Tdp+5JKdW14yzpvvd5Ta0ZuLM8KR1K6VDqfabe5973Pg+TElRAiJio95l6n0E+f5ZS73PA+ehqzZUlMfU+k4ON7mC7hpNVsN7ndcDe54wo6amy4CwcGfPNRkeFhego6VV1hYwo6YmSnijp+0FJnw2bkj4jSvpA1C7ks5HPZu+zZURJ31dK+g1R0genpM9yYivDMmlrIisjsjIiKyOyMoVXktLR8pqRJ66yoFxla6IqC0FVRtPdzjGUzomqzKd3bsdUlhHdqOdMYFiqsrVHpjI5Cieqssd0Q0FUZfgttms//CdrIiojojIiKiOisnMkKitYiVvPXveVp2xNNGVEU+abMCUrO6MpAyZZ7HynBdGUUV/ecy6hIJqyKOKhzDEegpKUnTX7qYDxmXRxHlLH89AvkrKswmaHeKS3grVKlRGQlIX0AZzLA75JyrqYEnV6NvOESMqoluYuLBUiLFUpz2feyx4nSdlagXTMUyIpI5IyJJKyPCGSMizCgpwRSRkOSVmeDpOkLBfdk5TR/Hj0+fGUDKVkKJGUEUlZz0nKhkkSgTxTgkjKiKSs7tFRN70PnwqWec9FTCRl5GCjO9iu4SQPRlK2CUhSllPLM7U8U8sztTxTyzO1PFPLM7U8U8tz71qeN4TSGBBKI6eO5wg7nnPqePYboA+n4XlD/c6ayjX1O1O/M/U7U78z9TtTvzP1O1O/M/U7U7/z3jGMvd954+I6bajbmQB+z3kE6nY+z27nglW4LsWmr83OG+p17rjXOa+CNploNGF/Wp0xzL9zVSCORueNTzBSAZqYOF/c7Jbgw+xt/QdwLnXweVlLyD5Qno/6PF924+ikju52B18r19fXB5n+d9V7Iu22UY0RNbvDgC4YMzdOlk/EgU/EAebSSTnrsV2Gf8vdY2delx1XQFk2Loo0UDePAO6qwOzmGVDv0Zm3T4gzBfSBQ0I5SXDSMuUBkTbcrTjFksGkXHIkYaj2x/TXzz/+L4hW2sgvrjo87g0ALysF8siyI3Kk+WK8PYzLDzOXHKLOpANj25YTpMlAq87QM/RbKbZ2+wrBntl18iX6t3D2OYosTAcmuhbA1Zdyvknm53n9/AEbSc8kqZQCg4NLrTMsyDmKumxPAlUGZEqd49+kirQ+BpVHYZv86I1i74i4Rvmmj0lMlSlGfGVJvkA1QLwHIeEj4fMrfIiPqpdMmIRLwgcqCMzW8/vtAdrd7U9DQ31AIB3JqcSdWaWf8JGN+Mg0enykrBgUq2gp7b0ANUKkvTg9yU8oRggIoCjwQQDSLnoDA24awYBkFjRmoRbfW+Px2m14mbiwyLTVhTEIJc/KbS4TP26z675FA1n2H/Q6LpWFt70OieS5cM5G+X5cUhKkJGJXEl29WINycdVbkmeQgjyD5d1hRf5unK5QDz7xT90PLIil7IjQenfd8f3DdIpcDMOqOn09WcHW0V/rRr2lRPVA8COjjO0TT++rfRXHEL9A7hLb19vlE2AaXJbJ5dl2raWqrjWpFLi/taQehZ/A6QYUOBFLS69YWqxn1xnYzxuY0E/CIMNPD7I34b1p7g+BN11qaK7ap+SUmXOfhLKSQwyRPWWItB3d42o0TCdqVkXw5zuc6ADgHQVG58KU7udGHRflNASroyFYha3rjFdMNzawGaKlVz5LF6OG1IsiSUjZ/ayhNVGh41KlEhUBURHQrCGaNdT3WUMl6yLbFXLQ0JoGDdGgIcRBQ2VFg4Y8OFQw3ovSH+8FedcxeNfOmeXxLjNhHx27bb0fZo8qIc0DOWztVSPKGPcjY1yNiDfe6+CXM6qTJec7aUVVA9hASgBrZYKzSnvb+GSa+zjvIA2lR6uuww9n4JACDVLCQW7FMrqcMLhc1tIw9K3trVL1rbzkQG1J7Mk8W5aoh5e125/PQMxb5rCYs8zF6efZtQB9Ku4HAviIhCYM4CAxgBXzhwE8nJzzBQHu3z8OFGCVhVIOOnQgaYc+ageBqB1uHLTDIFCBAbXDo6OhUg83KvWQE0iYUr51wee+xU3jVpp6C1UW/gF7ARPWsIlWBeGECSfcKlX5+eKEq8pzh/GNW4fxDXUYU4cxdRi7dhhn1jrOSS4jbDC+ATQYlwlH9B90wea4sA7zzKYhtGpj3Zu4CkGZMO+RtA/QU5kIDMpoa9tl54Ey2QNFSSfJviE+n85O0kxOiu6kdsQ1c4MF8C2TnGB2ZjWjGzPw9sIG4cvSccG4D2WMriLoTFifCXdllXXhTHmrhEu6qCBdBDl3BPkdRv53Z4QJU+RV9Rqn5DrLxBPm1/04uGN+1fn8MikJ9EugXwL9ninod+eZkoFG8VENDfHQQh0C/fYN9KsA7pQpqPfn/uGuNoD85SeaN48wbz7Uo4EG2tcz4bX9Rptoj3aigKRHzUNTO5spz5AHENnMQzedcg8cYS8UE2E44sTXcZn0isfJg3CjHRubOVoUt+EY9FwhJ5mf+cA0T73pcD67UN4fVnLKmK/J7efnd72bvH/79vCvnZLqSHPPFzW/6PkHcrQRHG3dNym66X90YzlvKzuZt9UR3lw1cAvjIu40qRwhd0XGJ06pMZ7bankIyJR5NmWmGejUchozGcb+G8aQsE5S9JGegoZ5i81BJKlwikZI6VpEI3JuB8Syczm/OVjot/Uf6AgMtdxW97Bfthut2oZ0nFBrbW6NnC2W2Bovi2TwjAC/nvW/w24h4IxS2741ympTVpvsGfmR5ERQ4fdsCr/CAZRvAqX35f/1sSCkBLwzGfDuqRaEDGZ/xp4HIfYrbQtCFNBSIlnHZ3jACOqR3l60l4hbe+lt0TBNdnYGbypZ/QwR7kVOgZlT4MoW1V+giW78L8ZF3P0KS8LgxmPPgx17HvmxN+U4C0W5hleUVsV6pAvNalQWE1k1SlEybSAupu8n9/fzj/s81eN/ugcGyGuGwI8p6p23T++JVuJBWEOHooWLc8KCCSSzoLNMFW0ZzWydzXSaKo/C3XpmXootZFxD+ZSe07zYL36hG0sg2QEYD5Yz/a8XLWjB55uiagjQJZiOkfciBrurWVHVYXup0uvXFmJ/s6IY7xwTD9SEgQ8ltzuUwvJQZqoHAF5D6ILpOA4lNz+UmfJQClVH805R12w5no7nI4WIH5SyGCnE5TnHJsvXqcZmIJza46SBf/7DjYt99u79arPdo/1f/1tzmmX7Z6e8vUVdqPfXGh8uhjQwwVhfq94jwHFIVcdB2liBmG3EVWmny/akwRJtvOHx3FGCz0uCj1niwcKeNNOOGluGY9tzyw30jN+cWth9aEhN+RT9C711ldTpoXgTMqP1sHgMrH/+8T9bltPQl9FGBpIzmdTcSivvm4tSTn+NJ1dXQcfDoLviIMgzkvQ3p+ICHz3dlBj1gePGBy71CU5mwku+rK9ekTDxirzhP6TbXbTFOHt6u6e10IQ9Sp1dIk7q0izntG0tYZeC5SPNYyZ2xAO6F++TWsTtnUEt4s9/xejdaFcvpmznVlsGomSHXIMhpfdZgVuVnQZxLyZ+yKuO30OZitZoFJU3qX/wU+XBExqE2dEgzODhllFax/DRK3zZbXy0juY4tT6XUlKnCivNU4zJYVDjeYYDw7YarYcDw6auzRY8P1MvsOkol3Wbs7xDsjcGBuVxfZd3oTitSp4F8KYaNqgvctNAGmJtAyRZLLzpen/+LGaUZYT4oigrRJTFbaEB/bMQA4nIYOmcZvxkt7qlhin0sO/1q9u4uUfwwu0ydjQGyMTHMK+BGlyM6TyQC+3p2v4TrqRajEsuRuFGrYaSBe5VFvgIWOzl2XjnqHS8zuqXEfoD2e0e1gFRfivT0Whui34KCxV+AUaAqUohvApgOy08UdtNSOEqA4ZFTa16PkqWj3d+iqXusF11Fq+i1j1dq672jqJjepHiKlDlqUiJxGXmc0dAj+Y/N4dgJuURgcZqtrjfu5Lz1QYx4oXNQ26d72Q0xclWBjlCsMubKNpcw90qtFYSgQ57ZqWVhMUNVJ7N01wkW2RESJcFFoU/fU/jZuR6oLnKAxFp1y2iDe94CnbTacLZ7x72Ou4071ePyvZ/g1MWwppAb6wwVWRF3IBsSBuWmF2Q6S7oqPNEMsKeie5PfwH/3LggnXUGxA6xePkzCuFIgD+h+olQdbk/wIEaw05huhfdGZZM71HnRiaCD8BEaDRRGo8UNgS8khhF0swkxHBPBqeT4XAystA6o/bjawVI26aXLD/pJQvhO5oNJcMHIWW8B1D81yboex+3fEEyekmnJ6MOVq4BWBJoCes646JTXSE/HCkMUhikMBSvEVZrHGssycnI7VL9+vdU4H8gXiPLFeRi448za5SGpr3SE8tYi6Do0lgJhH3BTtmIGLrWFUfSG4LrtcqnLhAR06q9XBy/4AWUoMPgmtbgpyw5qmxtl/dqdjV+N7+6up3BUYIanLNFn43vgEsHLzZZa+kAVbb68qX5/NgkwGLqrHTN++pf1u8+nK5knkbL4qL1aCOSZhr43SYpWTwGTz5KpjWOPHHqF3Q6mEP3tlGEV1JrzO8AHPOGgtfN0Be1910Jhfe9WC72Hun5EZxAzsZztbclBoBz0doRqjjqzzztTXYinKX2Rh3y+pgS5OiNJBUjMFrN1rZhe0+RIsYtWypgB2u73MtYKtsL+ppzleWIEUNrrsfYr+G4ratrhe0LyvOjmfhk+LzPxujCMJGRZ8Th4Z/Do38MrYbSJ7xKXzRUHmsrKo+1St7yUHmfAdN05Hy8U1wxU3UYbJx8NsoBjAYIXONrHsvSVjpRbM3L14EJ1WR7Jr20RAbeRNbJJjJ9o5PdJvJgXOOuXVJF1jU+izAXYBNUZIPKauDfF8pn+4OPybrng89wWe5YwF8O70D6ivQV6aswbxsVWHXvQJU0NfoxFyCX7WBdv9AJz7ZjPY2otAON9QTV84Y6H/Kp3xVnaB/zNdazKKIGY/gKKhcaEjlVRr+oMKp6akVAblbb+SxHwcfORjwt2K9R6qgYoHmcC7vh6z3dPUntlInFlMRWFIWVn3qcvtTprMVk9XAnaaujevL2T8b3D9PpeOGjc8AcgaUdeutrGU/7dhMk610HId6Cqp26xfpBuVLeegF+UBjcMm4AsktWpUu5JTizFzhzkcfiQTscTFN8QukZ9YxwzCl1FFyxSAqcoNYEtR4C1LrsC9S6vz5JGOC23fpIek2cj2Oqk7eJQsFeOEYX5JmSZ+rsmSLj1lXn3PRZeheW99zXbdG0YVWZbDWyronk3t7PVu/mi4eDJ/rjfxjsi4KWbSID93+wYqzPjjT3k4O9PcbLD7N+u9eJXWoQqSr4nGR0aF54scgRnEzY+AQmn8/jtXUNBsQ5BgNhladXzhlVG+dEUwhW5qWLXvA+Uhtor9pAy9wncQyhQOQUwdPy6JtDvb7X0YgNVVupqrW8LIkO7izo4MqC6OC2q4CCuZoQk8J5mNAyRiaFIBmpiJkUJo5MClVCTArEpGDLpFBWXqUvGiaFiRWTwkQlbwyxugWEQRN/Y4/KSsiSpT4SxnKej3eWwh6VFCsLIxpa2gubYsU9Q3xa1IvuqW2BuRZTfdX9ODB09PHc+x08enuiroIWQcC1ASygUOoMFGJYJ+fxaSwOD7M4PPpmLmfdXDEvNYo4rLm3YEeVcKuEc8LNRh/NHfAw59QXVvkpxqHvo7EozTvqyUJ+4SaUBuzN7Ug0YDchMSMx67T1cQ515tHlVbJ7HRe5bd+DCuJDyeZX2AVxyyNFxXPZabZbyj4V2qtyUBj/eXhs15ww/uGSsVXRV4z/vN8Y/yrDfZb5eQL85/EC/OemAP+qGizAf04AfwL4nwvAvyoHCvCPyAmMBuA/l33/Kkl6Ny+gC1MwkJ41Y9zvDyNIiUaTJLBlEoh1KIWiBzDqyRS63Xy5RoDJBsrUMOZBN1d1kXFskR5z0WOUWfGQWak6y6x0IAzGKZjsDFblB+zkub/0SwdHxS9ffRcKVDKOzBn7o/IZQR7jLhjpr8dI5ryrsMTN6u38wkhzIHSkHI4UjiGT9CS305N2xHHIUMrFw7vL2d2pV1wvp02ursaz3yGrXlewh+EqNl+btS+oIWukq7phiFgPlUL0Slxdyzc+nj/z+FuEFJ32EbfT7yfzxWeru8liFy9+mK82n2339bPffv7V59/+qtavUNuu/VfG+6+Mv/rFV/3DTTU3Jpih/I2fgeGYZ+4qL0F1r3ExPRbIl+dUnwkP00XbuBq7d5MUUDaI2cjKXHCkheCjCXcXPpW87czlgo13lmkoM5eV048D3T3qw9GbWc5VUiDWKbYvO7m93X/+BzOJbvyGumWQpsj7nSKv/vrJRsljmZYPi6svDSUV3rppdQ7O+jgaziCIsoSsa4cwPp7nu9Wx+2hHPQPIlrh9Jmi/y7lc+o2Al3M1F3Eu5+blYAA4WSf2PJN+k7vZ8xzYZpWMd0Gr1SY+KlNzv6AA+gWFhV8AVfol+BtVT8xEqVrPYAe7VK0b3CMoYJehrT5dpUB3t7DahUePoFB4BNWxR2CflTykDJNHP2PnaJzCUlRNmRQmDyRMfkTqiBHFyxQvU7xM8fIg4+VDNjmTsskvmeZc+kyZagZ1/lsq0ARlcDlYZFKwyLCeiEw60vA5BhGZBmQMClzAhlNS1DMd88XVwyFCDpnysBQOx8Gvbt6FivRGtN1y611l5qQ8wk4JcgW5V6Y/5PoXUTiML5cKsovzhcMmOu0QBvim8IKNbVTDOfgbRU8Ud95JuJWPGoJ7m3Cr8FCVLIF6sAwWZQ39OJ6sah+OpWEiFewyntNWF4G32sIJKD1GWaUiyipOq5KIvXCZPiEFCVyGE7KI/oUsojFkkWLrqjtW0VentICtU4uJ/vfJ4616wIjTsL+h77zA7rgKxNymX0K/zb5ma2nHBB7q8UiJkBIhJdL8Ip0pEX2Pf4pJgAOfb3Q5vzkIwdv6Dz4KOFu5W/7L26f/UK3P6QpaUBX+AOT8VWoKoZgofKwvRrd3owaleH198PL/vSM3vqEu63KAeLADxMEHqLVEhzQZydEGpckoAppkvXr65K3j5gcN/+ErxcjVKmUYY5c12oAcpbZD6od7Az5CzYtuYdEZp45mvuieR+8kDXMHZe3DHQAY5woR6hv95qsfGi+isRG3y+/m0xN9yes4h8Pejreye9XNFB99i4HZNB1d84w12IC11T1eWmvMLsgNLpjhsFyUTm0e0HKrv2YPAvkPtJ/DuG1p51KjzgnReA+IAUSuDCCay3YE1E2T/oGy08braGkakucTIUYY4b3kB4peU9NEmUm29c4WFnm8nSM/ULL7AbnbYejuT2M/ZSpqoUpFZc4cvOrDDDzKYiBHeYhaiQqT/S5MSjKfEyedn0ZBHPpLGH95Nd4p8f5zyfFO4XpcRcSBAdfLgrkBXM8BJ1QccJqGPqbwEhisYLW8Oxycv0MyPtOTpfsGNgltqrzXw+IxOf/zj//ZonbftCGN7mer09HmR60q+3vZFNL//FeLbkXQu8LIdq22D8QIDLkGFgc2S3EzREYHzv1EyjLhkW172kyAC5YmFcnu/iUkBSPCK5jXcAWj0BekLYapLXgH2sLAPIURfXU64USO36jkOO+FHIN24o3KMbGFJJd1K7S8Q+IPlKE0urVe3oWa7FaxDF+EpH3vCFyifJamyeq+D6MkiGV4QXzjZlC/aTaoJFUHqSr8StWbiKTqjYNUySdLEpEKA4WJJcGYfuTdLfmRsfiRtny4EWnk8D7nG53PqYodeUI+J1nHR3GrOg7b3vgVIQuDinLu3G3wa6UN5pzc1EEKImd+3dRvInJTv0FyU9+oRUSQm0puqmc3lXNyU327qRm5qWQdH8VNkJvaKze16MQGv/Yuj2S2+2228y7NdmfWpeMiKMJLSAqmIueAIBM9V0ZlBJAJUjBqBSPSoQGsKJTYS51ICGWBk2gTrDMn3zOukDz2aIykSHvmsfcPgyg4NSuQdXwUNzZsGK/vRJvu3PnCZIlsaPVgCmr7ba8Hnqn3VOwSBYWbwzSoOcGPcWpKoqRwk8yXb/NVULjpO9ysKNwk6/gobiWFm30KN7OUZJdk9yC7WUKI5WCHURLEcCBnP5Qc5D8P0n/OOsVFd2Yqhkcwk8ESy80zjsLpH718mMol1lnBVSC2/kh6RHW33SUkjwQ6hsDEr9GNGrC6mFBdXrflh8O7/cf0mRDItcY7kLQHFsKAopapJi/oJjZ7FbUM/pXG0eamLPq8HO9csci20WCeQ/NXKhCNfMgjpxmioH1axPiBj3pk2CyI8Lu3cBqCzRdazlxPy1moaDkPH5X6C1b6C6aJCdFnlgdwk0xXGmcrZKJX8LxEy3MB/IpyWFGbs6Qxx8l45/Fa6nHbTRX9scmmT+vbLHsnBRZ6ZZHplUWu1z6SYuIqNVLYTRXo0MZ0ayvM00fp0dSu2Xo1W9zvI6X5aoOYR9LwW2tIuoHjh9RyZK13MrXidLyGUMmpXRIpD62Jcw+yVKicV0mWKgtNnNs9DI6rrfern0c32bKxd+kxP/O+d6nWdF5uorcmid7NTfVurtKVLckGodggjVKzzfZ4W2idbVLMY7C5NPArQj9Qot+zIPJAFM/yH2+doXfzxcNhEs2P/6EAykrf+f2rV68+nfzhJVLqp/naBAcfYj0wz0YxDJHAlQTg0e6qOIgs/vpua/23JF0I8zGaJyo59qsslqu3h3+MA7opVHsphSI7im/mi/H2bCw/zFzmg+vmjEG1WfOR0WTpVNtfd5Ow9hWi7Cw2t21SmasmLEJoQmyTH1HbzKXKt0KjJJcVhkW1vagL9vaQu4i0ca3dCO0n/5X7gbbF7vZGq/ekrQbxlU/lq0idp90qbwVI3xZ1vXk/X3x3O1t16fGrrV2q9euNTQ0OKrdIApiZBpMR3mCo7ELBgtuF2e8e9jWF02i1jg7Z/00Qo+B6DuUL3D9cGlRgE3PYldkFU90FXeUkdU3Htek4UwxRjjw57dWlzxZRSf4e5RIIkFHsdR2gmhiIOCbzgbnh6iSMbER4HvVhzNbb7byaXY3fza+utpcAI7A1DSTNr61wLv1nbXVelfmKS0fKH2ttUzYJ2RcK2A0Ruy+Ue9fxcXg7JVUY7CsM1M53EJZiGIEDRsttSxocpQkQW3QkrVAm55Vrb0zMZSeJuSBdMGaZOYyLuEu/CEFTYxgRFZZDyfBOGWX+ytRfgzG61wCqvgmuqr4hF956WOGKtHzorNrKhOoUnRbpSkbhCYUnrlKcnnP5HIVHCD3iQAqFmm4i6ZIueU86RZERYcogAZJlcMKUfptJAlO+6MKIKVq6VZVdcBr3iWnFPBVlcLFUVwCEMa34chzzbFwVPH6mlX5LjHFqT4x3PlzY3XAcXtC3zYybvjS2xfI1HauMmxmkJ+pG4Xu32GiNFdjpneAEH+nQ9ybVWQPvDZupqmFTksFwtBod7pk5RjU2dgzj0LyRHYPhsmMoQa1AuWA6RBNGxiA4OwYfuhrj5izwT63qthmHnq1jS/VHapsXKi0MHNzi2tZoluzzp+xBdc4Esisvf65GXMJcIj7eGchwoZiesi3w9nBwGRr650paugBeEdPTWHAVjcWpqFY59WdTf/ZZ9mdXGfVno0M/qoL6s7vqz65ywj0NHKWZJkmCIWDqlkHqdB1Ep2tVxdLpWpWj/sxCVbdeee50nco2dCvjTVDsepJscnu/wzH//NPfdgkKixK2qIPsLper1fJdV50SFg2nF9JaIBhR7tSK8M9/gBzoS6fi6t4a9KiVHGh2Nasjiwunvifqe/ptTCbJ1D5W4722t9c41Pbk7FAL6nuivqcB9D3tDSElADrMfm13oDuEbreYbsLUDhpTW2XjXWq3a0xtdGfcPBEy3nsaPYfBojeUUb+cDdR0e5Q6xZp2J4ZY6NBKjPfGOgp4aKfLGTegc7tJaIhOZFQVYTDPCIO517hRgDA7VRadwia9NGQ6AR23pwIb6WhXRmhgVLxA1JFWOEcE4GLFx3tDgO892y63dhIt7nJb4BZ7CkRMk1QQEpGQiOeIRNyefU5QRPxkbJoRFrEjLOJenVMtYui10zQP2+jTmVWycbwhdn+7lGy811hBu3O41ZoK8zXNUMLM51HjvZ4Lu91eWC7r/uFyuxX7Rfrpj1Y7ZcHhr0rCmCe2WB2Pdnh+xITW6YJYtpo15rWEeTkQcqSFWt04XoMjuqC5q+qxUeqZ1bHOzY91YaWAMtUtmzJd5cg+bA4h1rpIPNFrsPL5o1z/rcIotGcMK4c/X6xmd/fbg3lYmv/v5H1fK73A2m9m796vNgel9POP/0aevIlm2O6eF08+7DZLN/l+cn8//zh7+/Kfqkf571up+h+qDy5anukHveJBvvObk58X4arrQbewqZrefNTOYauPtO6FsbINtjSkZknNkpq1UrOhltBewQ7skEWvZrUPSGqW1Cyp2SjUrP5FSM22GSJFqYFhEhXN1vP7rdLYff4ns+zK5fzmoCbe1n9wen3dnWa3y395+/QfqkOkgmABU1yL45+/nqwsihaijsh5OhDH2d7bu5EtMg75sDWMnrDAITQeIB7sAHHwAXrKO2txki4wqOdjhGCmLcvHoZT4J2/IqUUT+EFWiyh8Sxp9QN5k6zH1Q7nUqF5YMPXCorNPXTFRaJ5H78kNcwdl/cOTbko7VNlB0F48iTwWjiBKOXgAv/76N6OLpH91Fbeyiv+VjCGbpnguUh2kOvqpOvy/QUP2Kqjakl0RS5SJ9L4WPoVSSliuSJCMP86s+Sw0+Cr0TEmi0Ii2jRKKnXNXPmkMyQGFcHjriFDG/jwLM2b7RFAdaDNaevVtJtsaZRhpsm2AybbbAylCtDE17MJr5XEL36f0WtOnpBbjykObkrnpInLnPpE7790cPHbnVofHmImW++XV9Mv0LL03nPV5qlGrF6bWXCRE+uyf9FnRs3IUuO9PwlhqWzGhftZ12Blz76hdZVP5q7zKn0IzRNH+qM5nSQKupFkXqY/+4Ne2uedUMFkuUWyuLDE+UkLCLCWkU2WRtNO+VicXhBhYrNV0Esu6gVjeIRkHA+3/uG7Lu1DEltuN5V715mETozrbzqSEGk5Ckfkj0gbHfJgpBpeWVUox4KYYhG2KIR6NHHk6QuSdUVjDpdxRFRJH9XA4qnfpx/H2+LJR1yzV4Y+xcZQodkx6Iht1x0P9GoOHGrzCkRFNw5/fnUlaF9gUXTJJexQVhR/y2oqZh+9lJjj9a9rBgqU69RIJGbQosdCGwHU0z/AQ2/MQ2J5FMYqC7dmvuHONuAehc4a+WktkY8bXLCpnjNCuTU1uW9Opg8XDu8vZnURoXIcKXl2N51ezxUpSB/BynlLeT5K73lT4cTC6XxZp/TMQXBwBr4Or+VvpLKiY3q9iuihdi+keXAvjaI7xKJrktH28uPV6FBOiqeqjQyhZE8mGrCxfK5Ulw2ZXDdZe/uTQddtgrkSyerqvy+lULVe9Gx4YsLLdVNks9ZHkCXiA0igOUNqXA5Q2HaBoAvisoHbB3vb8ZAX1/Jg0Bciv8cXu6l+8qJL06DvzWoMttRZ2seqxtCE6vAOpL1Jfw1dfcb1ttK2QOSjNZjohxGqp/v/2rmbHkeNIv4pAGNDBTbiy/svw6L4Xn/bQhCEMSDYl09NTtLrZWmmNBhZrLCzvcWH47oMB2fBT+FH8JEsWu3uKzMiqjMzIv2JePB5NN1mVGf/xxRfn0bOwTLrcPz1w9qns1zcOPzJ/fFqv562JGUr5LuIrN461Y+xlh+fDhrr2sF+UvEch3kWntQWPyhjgaQulGCUjJIrzy8W71FzFCKO4iDAczZnIYaDwH0KghbUvs8wakildsS4VaSMsCnqMYKybFt6GoyrfeDZPeW+vsl0+bXKA96HdtV3oRhy3WN18gCTRVNu0mcqwT+AJOFH7xhgVXr1kRpLOGJcYId1gHDz+RrylSeZ8eMuWX090KtK4FZThauYYMTyN4SlBeEo8DAhJuvTDBJefh16zU9s8bMaaAZ6jcA6dG9xLKLs/fMXTOGzHYHWghhRn1vs1zD7I8e7bTdhBdqJWJSRicVdCYzORV/ZAMnEbM1NwES4htrzMrzElsGs+jRLxQaO0K8HsLVyibgiTAKuDd5QeADmmz/qDndt2/tZGc8sJONLNww3tq920/1P7ZW2DGFCisWpeoh1P9xt+Qc6UVYlXHErXhWgpGzOIlpA9ygSodowfEq/FzBx1D+2zR6MQjUJQRsH4yxljhqhS+1nKQg9aJf7glVqJqSjPk45TdUnHgKjhz/AVD4aueDjKSNSaxAPJir4JrZiNdIXWDljPO4YqIbwtyQykCYuYJUhJc+oyIDBv0f2I+BcjAT/dC/PKlYdRTqQhp409+1GFT2YWKG1l29iVWYLdxdXw61YG+XUVZlJMFe9tsu3G4r2MAuehFRSC49ytyrgCKLIWyYPyGnrWIvKpRPkAofCkOWjUbNhfOERzBrytquKeorinSHlPUVXO4p4i3J6iOm4GixqnoXFxMxha45jTVNsd7m7K+8nqYPeTeSpEgN6kznbH+KFWhMYq7qaZ0m6asp4fPHE9c72bZnpqgoiD5p1nd7b7RobOK0Q38BxdI3cm2k0gGZqvOnO5uycwU8JXeDFOV2TWq3kX9XixGyi8C5FKcz2hLq5zi9TFxmHUSn2iuNtoCruN6mzmxW6j8MxVJmGurOxO8uHobiTbWtK7meoiqHUXjk30RBgffFmmYPw2B4fphcvFzriVkbFpob3mNS6SEYUa3smvXMSBFjk7a+NsDy3XJSVgOroRL9xIhJIbKFvXuROkmVulkKeLK5yR4znQMb8307gVGbObblwYVN5pVr6vbvU/hkdG8HWoEXwMamJubDc31g50ypmHy6GiHtHoEU3owrtEHI/f7uH0ij9q0Mtix6FWvtH4Jf0tbJ3hcUjeN2D4cLN/Slfr/+hfTczbt/LR/RicDlx5ydnXMAt8AQR2K/IF2CnyNMnMJOs9ki/ACge/G8DaiogvYCU1qNekFEMMq8gXEPkCcOaEWeULMOJoHEcEY3wBTUal2pEvIPIFBMYX0KQ2kpLJ8QWsHPEFNHmcXo7Ty8pTO43ZdMCb6eWV0vQySLbZlPbzezqax1Uk7o3EvaqpR2EjNAiEuHdFQdzboLr+ZOoeWX1HRb10mWWbN/eG3TDdkxor39UxbjYfN4u0q1LTLjKx4uNjUdEl44ou6LsTuGoGRwLWcIBjhyQbELOE+bV0e4rINpEq/PMfWDfjYYM49h6NAcwrjyDUwWuhdFWlPtLRNI2Gk5uCUvu/+HyKWM3RHRlTcRl8HJL6BqEPQL4GwJ7oHelEyPwsr4HN88u7u/DXzgtYJ4h0VUyP4QfaXWlRPFoKz9g8tEOoY3bj6T75mOcEmOc8Gx7tdv2SotL3WzVBR0Z4l0/GGjXquUnnKBRnLgZX8oH2qyn75uulTUfvSinQdMYuB9f1SxBX1Ptx0ANp05oGBNYdaIQlEjXEwpoihx2Co5/eW8OGzgsaVl8ON80PodNuTYS505EcsaEDolqSqFlxusoW6QwMvmXGx3HEYz/CX+KNURmNEYUxkp9RiJDnoCDPx7ibHPIcTgQu2wc4RjX2jynGN/7EN6aDaxFIPcqPFJFfehY0yNRTPBIvPmzxnkJoHOJG32KIoUVgoUUZfabpMFw+gEn9xY/E5qqRIENfvMRxCXlPFV4uoHySWoFAQNLHxw4sIcRwDu6DSMYWmkVS7DOf3UlwEgAf9oWK9aCdYwLC/ftq99Te/Vx6L4/koOQvl3vx0rpR+YtCbRoFMz2y90ssCnp5TpQrjFzpQoUCFT+JGIcXxLBR9ymcfZJ8CAEhiDKFhleKnXuh2HkoUVA+FAVJjw4U+Zydr31DCNCLL5GPqApkRFUoRFTYWKoMwOeVXqhGCd2PzypS6sVShWQshZSoKEvCMxqNnwrf46eSKn4q+PhJvfDWlZmqYw/vYtAJAq7EDCGWU/qyJ66vxrpKrKvEukqUq1hXcVtXuXlZSnzxoxWEfGco9gxFC5/oTW0MWPhBNWMBqBnzQs2YeG7TT/1heuY7udQaUSWyXe6fHrga5NmE8La9ewKoyw2X2hQ1MdUb6NWLtSBoTzb2lYdYM5eHHmVq/iIFiNxycWtb/CIv8T38UVZucdtqXKLWDVHAr1hiZNx50E0UAbiJwgs3UYSSwxaWIAEl0pyW1lLXKNQ4oeaKdr4Lt3LsU2qlrlGuMHKlEIqUvqeuBVXqWkKQAELWrnwm3aKJmaJ6pphNOlPMLoSUL6CkGgWUWBakKTe3Ey42t3JMpfe7r7frSyqzfp3iJHrzgyW9czNrJIaHQGknk0g7M1HarvoVBfWcUiFKlbUTZaaF0fEn0Rm0iFUAFrHywiJWoWUxFWkWg4C4pRUtq9FPWlDWCceiihnnEG7GItwYYVA3tOtJN7TrC32CiPRefgy/nU4M2uDDaeTyS49Ed+GB4C5CCowXZGExisiry9mmgJCPuZjTXMw+k9kCRHDklAsBr8ccxo0fBjZ+pAYop+jlTj5XyJ0RUEiJsbVtTTZuZWB3hDWzwFvXIiBWI7KIChtPZROIp2L47ix81y6G5kZQQ9cjXDR+hDeeZTDJvBSDsieVqNToTpWg+r0Yhn/QLkFNm0y9tJCk6bwLGjT9oWXZzz3F0OTiur8TZFjll+znetgwaIS7slzh4KZUkje29mIGKPbpn8oZYBJvXsZaAW3mPFOaWQ7re3+95VG0cSP6WIiXZjNP92CN3CxAvPe0OtjR7qH+97952r3zzwtjk+XwGQxtUcceRl+Tb+RDS+TXRH2M+uhMH9EPZKtuBqk271kVt5dw3zMUeWJi8rSsgH2e/7lRLtwLclMbjBHKBN5AtVXfBHhRHAeE8tlUA+4WDCUr6iKH9GC0qAIn/QG3w3txDgJzeetpf0DvZKjOr352/zAbUKOvvuoe7Y9/gTmJxZZPvFUKiYHKxjBQQ85XfLKZdB0C8xlpn8NNU11VixJIdySvfa8prHqKKFr5l46rbZZYUtu1ls6uUQoruvrKXH/GurGyDrtYg+LDcOIjf7vIu80S63drQqK1rVtDi+pdG9tVyotSakCU5IPmuKEmrA01qfaGGkyqJb2rJWNGFfDW6LJg7r3xGOe1IHa7kc0jsiEcXz+4Xd4/brpg7K/H2AlfqGJ5/6pWu/1+99EVko37hXbXRZqHP6Cfv9yHeDoLTDkLSGnOCnedJMy5rGbwLM6eWQMUDyfpsvqXGdU/wDIYroKpPheYGsAxXGHA8S5U68csT3m1JHG5vMKYqAhncuUgkSXzQ5wW8FRKhgSyvFQ5/vAnZ2E1ZEuUpPIMy3B4MTueAi/ZKGi0xIcxof8R3vfhD2tI60PCM+9SBwNAE1fyifB18856O3t3GTAMyuI8+2T+Btq1ypfLm9TKgkk1UIXCGFaR6tbzzqUoiq/qSTDdk2CYnpKx4hyDysG8eNXabciFakUFyDHOVqpsvttv2sfO227331+0Tx7u1dsnuqWSwb6JgHRSVRpT6ck8zGcwun5JVtlW0ExXQTMJBQUU8a0Po18rXwhaM1CBpXtgYIsRp8t54g6st5AH68VCaliF1KwmLKQu6AqpjQ+wissXMIixAJu4Nlc4A3BFzrBxF8pbqZRyDvsXnZD94t0Fq/Tbg97Yt3txZtpMJp+rdk7GZETa5OSJDyZnYc7KiLLisRO0Bq1cyEArc9TQwua77eNBDI8m5veSRFAYmzSAVLRzWMJ9DiiGxPQsLzuemCkDpUdyKLpea9FSnpqZsfXS0T0bLFfkw+1lVR3MXetg3tPBHgrv9Yl6M12v/4k3cLndeWFHkG0sylXYeBg08SmpiU/tipcY7atM+tVN5uaZ/clc8pPJCKQsF009I6WsIJWywrqU5WObVi1UtDMxwDmHZmB5u4krdsPH3yrsK2iH+x/t08fV5uFSE8t+geN+P7/fEMNWf9G9ngZTwEigCxSc9aKrojg/kcen9RqVCMIvnGoswzI4RdP2a8RqEgeh/FtIM4rE7Zy3okLFmXAZj14kgcyg6kjBNc6Pa5xXnDWPeh71/Prm0nVMBh81ZHGkN470+j/SW6RxpLevtqjy4cjUxgCdmoRlOa/P4LZLl/0a1eFHunRw3prgrEDvYL+xdow9fvvzlqBuH6MfOt2j5nxEp2V8AUwikegWhOgDzyMji5obMQ9mMA8F84U7RkMypfEVhSJTjkVBjzUC66aFt+GlYXwHVRIB82w1OcCz1e7aDjpnlRXeZi9SXYZGgYjIVlxGk96QmPfiGis2VuMSYxCV237KpXY+vGWrryc6FWncEqr9auYYMTyN4SlBeEq8ERWSdHkscmj5eehdsRGsjlVrBniOxvn+pcfN/uO2fTrFoz/8WeJifnf4gmfuvC7Ja97uBxVmF2fW+zXMPsjx7ttN2EF2olYlZCrOmGgAlUmvObcvmaITBYTzUz5jbpy2qK+yiWvVfBolPobaMEtB2wYsUZekA3JaJCUKKfoatOdY4130o5tt+2K3deAbap0dvC1haFsyFM0jbxWD3lQrvyQm+7SlAW5E5A0ucHGKQVuyRrZ6l6AtyXyibrsuOFZpaBLMF4seBhUT3QvzymUERzH6IFHzouYZ1Ty6J9VmSBPwTJbF9SwlKAwujb7SpQRl6clSgrKYxaUEXZQa6lKCsrKfrN86S9Zjt0xLzMuZeep/2f5RaRhrNSplfqQPtw7Th5rKC5ntxWBrd2fcAW+1O6s9Fy/rY54WHwnsWuUy3boNJt2SLvHdokp8jd0hLNMFVdMPhLZ++Kg+mXfW3R7tukj1XV4Ns3I13hBpV7g9iZeTZWavzlmEoDRGqUPtPTxGaZThW3eM0num77JxUYnKfDNsmR3DZoCA3PAxDpDVkJ4OhhO9YsFR5blA1k3eQaGnREwwv15MKnggPAt14bmkk0WHybnBbctu554weiXpv0lmnFSlN7MlvWOHkVnnHLTlzVLj3pl3jalfw0bR71ktXsRejhZM2932EQd6It1VqhIipp3A1c7/oSkHUoThHAzd7PLe1u+lFJNOTZCJScUCTkxiFOVD9YCRqiibpIoyUTKnFpFVqa+Dc1ElrVXICRB9VU6wJGALaWzE7Y+pcD4zvztp+I7CtqrbGflqJqmVcINnapbf2MXhqhGeh/my0WpFqzUZqxXosQzUTRBmmI90cLMLu4fTG/6owX8zPBv3z3/ofrSqxTrfnbD57iBtd5u7+cft3R1u7dLpkHYPoEEaBqkCpsl8iwuJnl9KjefViYWhmKWpqctlZLCIDBaqsUBDTxEXLIPFkoLBomaGh+yXccheSdTrxOrUh3Vz79+Q/ZJqyF7Siw/hQ/pY6eX946YrK/71iE1VCL7yfsNltdvvdx9dIQ4UQrQb7iwotItZG8+ExYpv+W++eVreb/ffX/KZ98f9up/B353AVTM4EjBd2pI+JMi5wU4sDxpqRVJHokv6TAdEETVlCjVVlaGgpihEXh411cw7d6tu8b3ToFjIwxXyfDaGvDsrnJNNP7VHGere8O8OmtmoxvcwL+5Wcc44y2uA4Hp5dxc+u7UAJ0KkNeJRS4uU1Bfyq81HrUcITpCv5BNB31xhrEtbALQyZCpHr70FczEc+dvANiJ/fZAsWS+ozM0ZDfNL34LerxA0AMxdDq4NkiCuqPfjoDnWTrHqmcklNQvila2izkAiUVSpLEehY8qrH+iJSmw5V2Kz0VrQaKkJFPbxaSUXi12UHzKRgsl9IBN9oHbUo8roNwmvIl3fqAuPyj6TzBxNW+ROZSyNfGscwyfnEdC9A56tVoWgK52d6iofkRdrnz6uNg+XViDrByZfm4goZUfcBgJK2aOUAJTIf8DA1lztaFCVYFoeV2gMPrI9h4m8yKH8HqW6oUShOVMyvyPZ2Ckz0ymra33FtSqn8sFgNfNgZ6ym2FucrrF6i2ZndQjNDmftm8Tj+XqPbb/C2Pz97uvt+rIblZ7h54+na8qoQzk/G6sCvOb8wjluezWDxvi4UAxQDLU3GMQ5KU6PlW1GHpLNyLn8GyQzk7mx068Xqr/OO4WUqtdjqmeo0J5poPbM6nHT7mnzadXmeiLPYah84mr9GSMNl0YPqUsx8+ZHP6bJ3PZjMNPLsdESVqOlSekbLUZNujz287ogsRPqU4gQnlZgMLz1paKtIWsGrH+93Laf7R+W7bEK+O3B2n52sAGf/erzd5/ffPb5F6f//fzLLz5pQ9/6dr897357/sW7n33xzr4Rpu0nSCIQ9T6EKKbJa9K2QasuVvJ2NKhORyrodLCZ4kFBURrYFWkKQ10RIjPiKFCMfQwzfYwmJ1dL05akyXxpUJiMoPC8XiG0FEbpuk42sIy9gtgrCKBX0BS2qcWCc9uxuu+gug/GrsX47EXTBLeNi8xAK+0DYvJp4qCbSkndVOqvAA/D6dT2VB2nsxsj61wtS29mWXpz0QInpPQWpNJbeC29OfS8lpdeZdDG25uX9ZNAxenSzqcJIywyDO5iTdC/wca2t3o1CN3JYvLl5NxH7818cAnwmVzIEffvq91Te/dzSTM7vFC2919+udwLS8HjYnrV2gLuCpyU1nBvGIz2XJMkKrAxZDFLGAkR3ch12M2BnPsvBb45IPgQgjZjPpvKBuCSIFqroE9VUOOaVI1r69FaBT3DeQokK2DlvCs6KUnZizeSj/saZNzXKMR9aK+p4GhD8bQsgY5U1Ycy8PNVdr/RulGWwm9p44AZ+DSaod/kRVIh6Gl0oj86yaVdG88yrcNwJOAZHAOq95lOvaX85eOPodNlIz6fxewpVr0c5TenBmcxi+WvWP6K5a9Y/orlr1j+4l1EV4y4/ID8rS1Ycf9WgH1B1Dymov9J9OYVB/wPXkEHfyMNJanBsCWP6GoqPxw6qKu0mUoGv6H9QaJzSzhef26X+6cHrvJ8Nr6xbe+eTuUumwVWRd3NkbqbU8aOEFi0GPvKQ+xcys9gFmpOIQeWeJViHRS/yEv6AX+UlVvcthqXqHVDBB2LI7DFBCB30E1U6N+oA3EsFUGyX0OfquBQGlKH0lhP9uvZQE2RHOLCsEEWS6xl+VPXF6jQOzHF4V8xGA26JllUWTqSaCT6/oqsxkn4Itnk44WluKSMyZ2nkzUXFrNm2/ly4VW+zBeeHHIT/eT24u/tGDtRXDL9lm9lM0/XSsldME7RF/znhrFLUeowhhZV40+lr+I38qMm6C+KOhp11L2OKjySLdqFAYXn3TAl+Qyel2G1/c1JMt/3/2Ki4XlQht1/vH/9P9ABQUIkqocIqiqtqKSCmW/NK36L6LkSz+4fZgOm6quvTkH3nxxF1emAImsIUGZNgDK0AL1uGBHu89RZhvomRgSeIfeBSUdsoIwRenVfAS0q6TSdN4u4lZQ4exADmFExNcOygseaGDEvqXf+yXSshHwecaA0zRsE7E+lAcu5VohlO3GAZesVvBJDL9ZHv5xEb36wLXduqLzFU2QQmCGTADMUIjCI6ldUovlOuQ/MJT6wJBkYPeIHdUb5sF3uGtnkrmmQhA3RlJ+HRrQRj3bizahw/A879sRox54Y/JJuJiIZg1p9shO0x9SEdJ24IAgjzMQqMBMb7kfGcRGWTn5ehKUzz+auQD6t9E1gixnFHBUf7ddBkzAaLuTfuOb/tR+Dj1D7YgkTj+nkVGg9GFnSF8bgQ+sLjMMCyyFQmYUIbo/qARjRxmMKce9MCNaA1BMxIH75KuI0xxNBYyLDEdEMjtEMnNFkyQTovwXSRxAQJF5OQjJfQgKsE8nmnZsOn7Y7J0QSlyKCf6TUVaRSVznDE5eikQKLgWguptsuILptwTh+CsWprKDagLxt95uHx4P2nG74byMeaXHZpdh8/O3++4Nkdr/9PxGZIGPDmKH9L3av2XZMOBAMGdma+tS+NPz/9cPfscf1kw/0q2xEuAirtz6E9rbqP6ciHYqId2unGY15NOZRXW0Zc1unrm7GJyCXUzTmpt4p2v9o/6P9D8n+G3v3a3YZck4VQGWkuJVpu4fTOfyIgSiuwQFX5V9fDI+bDVn+us+jtXsgWo3Cm3bRwe0erK1AT9OEFkIH3qKjmYo1cvQUJ1q8kqQUg1JrEuMnFvyDlbkQgnNITPdNFzOWD/cSM5Z//IsCtSnqTQfAazdERkjcRtP8jJRqbDFVJfnzyCgTAmqT2cX3iScb5fEzKYqQZbCpdWtdndmZST89G6E+D3fwpJVHj3t4KJ+SniUWE+miPqMH8dBOwpp550YMdIWlkblYFRc2+fEyDhuG1yYzgXnomQHQ/6Mf+QbeSJyDRiUnpJfwudbixkCGuwZRVOWh+BACm1Q6o0kwJaHS80WpKtzOhsDHGs7MlanhbXsRCOD6g5Xa0i0l4JqxhicBmkNxbejzG8N0QcOBd0Y0wZGTil8u4AYyf7aZCEpIFaunua9Q7MkFduaYkD685QOZ2USB9xg4ViVYw7agdY+9zjHVLc30OjGXZNkFb+0B+RCn4IwGcguyQN54wsG8jbCFqMoeqLKt9xhI5zDGhPexNWHFbWLtf6HJcYg7iAU8IwU81XllqwIvX5OrZh7Stm7RtUXmx3ssTNPPxnkP380u4DgbywtJCEoWg0uOhAxf23HvA+tvctZlf61KAuAZw0VJDT0Sd+vdhiaD8BknZdnB/d+2xR+DUAJVYHSaXTspqyOWPExXYAyYdV5QvbwKCJm1FZVmWwhckSXXCq6YiPeN2V+Eb5DDN5qQ311bpSJAZDZdc8l7QEbFpSL9KPK9R1BBa2i70zGF+uZpEzawA8XEZTN7AkXvTRQk0Sm6LilLInJiMlHbMynlqc4D3QwDPBIzOI4spTK78+M/zQktsoDz8tMXXRwUlBSKDHr79HG1ebiMxuvzwZP55htiOy4wVfIFEZnzl7Km8h/AzM2CZYy+taPh/WmrB+S2QLj27gNYUcgmodhbeVlvsexJoBGo+5j55d3dEalLJJrYg5QqcOMVOsGYj4F5MQvkjYmgpMZEmpHK1NryyWjGr2b/9st/n90kg75u883T8n67//5ybLoPAO5+xs0OL22nCK3NSsc+7pBeZ5g9XOmYX/z0gdJeEbY/5UUQsm2/PbYGqG3QGNA9fxHONwGTLltlGb1XD94HPROvVni9llOlKJvdhGa4oIByINNBnDa4+wf2BIXnnoD7Ec7Er3+93Laf7R+W7bHF8O3BzH92MD6f/erzd59/+UVPK3sq2f3KvPuV+bufvQvP4KMrPjrPQFU0yidoFM/CD94/gP6NJcmlg7vbtPuD4Jr1cNn580L4AdP5n5n7Guk+s5nihULN6y1oRUs1K6rmYaULPdEyBmIZi2As4+WPyIfE6cSsv0gNn83n/ulM7xllzCKtgeYtZmUZnzo+14q55FhsCLDYILJMpa5lInXjkxmjMNxWxNk7QYXAOGtG2ge0gCadN42W9+dOEn/OLOPPifDfdkHrGk2RbHgHNXKXGivmXUhgfZealuwL9qY5l/0C2kLmj+xLHNv5mjRLK/CkZb8Sn294G91O/1TNANPDeaY8N8uRRXutl7on5rMSWav73dfb9YWxOstjT69oCrIOxcVsLFJ+jYuFpFHW4uo88yE+BaSgV7Gl70pdNhBtxZ4j0p5fxKHpRQft1XK8/ide91GNopNIvH/7f8PPiowX8j5I7eXzFdiR//An6FiHn1xMOIzfjG0Ts0yiz4r9m8GTSZ37gdTC7Bwn8Lx6OZ/X/t3hp58F0v5iF9iXCtF9DY5ZP27br+83e9Sotb23ZtBbW4jrGBTXcbJSJN6HYchzDj8uS8cy5EMQkKPishT+fQI77tFMHSwWBah+xigkT/nbKVDLZ77pQ3kRuWWz3smM5nxV/6d5S8I0gzqMFwkqymMKUV7qmnKYwjoUiYEoL3PrZvLh2qrhTsWQStyIyzm8shJmYC8rQiI55Zg2mNmpKXU5OK7mBbgpzfQEucyLqHL9w2+kxvaK/6KoG1E3NPnx8I8k1hQpReNdRh1SwX546QRx8Hj/EINH+uBREUojI93mCvW3ULRVekZHNaAnreJ6B4FZjCxOJlicisZHtFaLZmQqVFEaaEkMmhq91d10tZDz8CULY21V62QjetxaFbdWTW1rVekt95K9EMVYL6AVUZYuhtZS81Y5pV8N1caqhJR6pDN362SceDnfFkO1dvdCLbzeC7WIe6GiInunyLbeQ3ctlGB4sAwKhzyclUTssQnscekF9lioGFMBHQOiDQKNgRnmYnwQrqRseC8izDgMmHEZKMwY0AUb0OJOsHnVKe3OkKqK80hxiQmRZIpNOfRkYnGcTCwL+5OJo++TKp1oJk+DMvoEnK82hotOxfNuGYR95PShSiJ2ynYCVyU+4UO2L/OoP1z8/BP0HR+Xv33//vSn3IZ7/iO27W+Ob/tt96Rvf9FyME9wMRSm1Hjoff2nv1F/P3QWAcDORkoEUVZsyooqpM/wLUX7Hu171Fk39t3wbaq7hmu+dUU3rGrfrR51NPbR2Edj78bY2zxcdcsfiKQGGsw79mzR/EfzH82/G/Pv+PWm7hCselcAq1GlhHM0UfOtan6cBDIxCVQlK9V2olHplx4BqpK12gvY1CbE29ypvY1b7YwVuKvvlZz8K2rJ6Wr7m5Nsv+//xW2WBYOv+gC+Tw9Khr8ycBACZBRi0kox+BGgWMVKidqGY0DhBjFklpQOeVskjt8Qoj0GxSGmwzyS72loxgxc7gti/6o8kn5E0g+LZo1NhvSjKgmLFU5jLWd0B7FoYKZooDjQ4lII5VPwwm9uFLOptssrsjemKzQYvBF2uRpwIeItwAQiaVIDzCGCLNYweYiPia6FCMfu6qx06Pu1TX9pJG280vDEHI34QjCT8olTBJPv8WaxjkPPceh50FBUPg49t1c/9NwKhp5bUM2bOPR8fUPPVR2HnrWHnuskkKFncSOHYRs5ieNGDhO7eWuNHCZ/KoqTzqnS7HiVzDt77t/seIYWzBwrmBm81ceaYObilMyaYObyp6IomIW1EfxMPIKfi9cPFdDKWd5wx80m1hHdtU/bG2TCWN+HyqXeQW06QifKjxIfJV5R4hdGdpI0iQVA+BpUEe7X211HlPPPf+h89ugU6eNmf9kgSPuyuG3nhx/5uG2fHlXwCn/8CwVa7P3rI5x+6886kDE9IJsUrELp5sYyA20L09ACu9cKF2WeMfs8FV+LitgLEWgJrG43DJe7Y9Q+esYRuW0Sq8BEJ8bZEV5+jfSppC/NaxluGOuSSo7EFskrKO832dkucWgVh1x5WuAyh6nzpH3TQReX9/fdifyXXFFW1lyI/VpKUHxMh2rc2r6xnndW3kAxTPxGGZ0DRX+vZDj/WidSdcU0rzfiwTOo38Zbl4wwspfKeZ2ZrAhzNANzrCsjWOLFKUqSDYdU5zQsCZ/fVQFrKsjbn5x6m72iq0BSDGdcy93FlrFwKJy1053MRSHQuccyvOZeI+6Qae43RZxqilNN9qaa6umsMm5K71WH3uhFhQtM4ZqcTOH8q5mTOUxeuRsH7TQkuRVhHwPVZWPpeZftkG5vHh5BKgmbnba3xzj92t88b7WpddO0zUFto5c2chW3lIJrvwV3xhtgxv5kSWKicRdBXHJK0jht3Ll0A57080ZXjVg4C14nyZrphitiUZOjJrvUZKp3UNN/Ge+aRrBcBMtNESx3dFIRLKcElssSVKOdUm+jIx8V6zRi6TQ9NunD6rvmhcA1D3Wb+/XJ5f3jpuvu/fUI88HrD8v7lnK12+93H10hR0R3dfgD+vnOZHBnQaFlii1cStGSxZMcSyTkns5YT4kkH+aVpTBQJdp8/O3++xNM4l8//I9qxYjlKa9eJC6KF3wjDkeubyKySH7IDX+VgAxV0eCaN7gA6PosgOtuao4DJ509M5YOYVhKEFa4NGqF+WfzVrOgDGQN5hm1uTqizc7LVbqFKlS34FZWAC3AddiH8R8eKwmhhVHTOHZW5/vqKzs+F6+1KBS9xIcxoScXStfhD3ug/KaedxG8vdGdiWkDIkaZd17X7kkPp1Qh2e7n63Vb2nUumRSMJRZcoSpuypH+830SjEMUmdxq3gUeioZA9dxZWOculR4aZ8ZiEDMWrzo4TMa74zu/c3wdasU2oIJw5tI23+037WMXAW733xOOb7+dmcW5bVVN831e+2jqLRufLCzjk0kYHyvz3hZPCKoccS+OGBnPGGpk8/3u4fS8P14BeP2sgPPUuoWsd99/+pW/a4FdlG7Qe7R6xjIbYJaBW4hI9dEeJCuDsDVEXBN1v4e1eyCqpUk0qF4ObvdgrUCVseLaGuzGUC2sjoDTCDidJOCUVRFwqgg4ZY11dkafaMQSRzRiiYBGLCqCkiJwYp0mMSKcaETYmI0IFx5FhAuiiFCQNqWpORDQSEKLEHyVAopOrTkWUGgLKKmqS/fIKDsum4xRaGVpPjV3F8umgWu9D2XTEDW5jG2TGO729CgWQN0ybqS1Nwppp2o6COQtkjO4x0E87jZ384/bu7v7DT62EyiSwmSMaTCQmdm5LInGftD2zTuH6AwzKzys4G+CwDE1wTgmXu+ujnsl7i7QkvXKRs1RdpQgYx5MyMedS4eLyAIhY1NvhNsspMZGuLahyiJFjfOOehaBr7GC09fJbPI9+SnyM2aVs+aol5j02FL1p7mSlYG1VCN+fdjW1M54KKyZIuudvkhVMSWqioxl8w6x5JqqYsoKI12CSo+XkVW+XwaENwnk+j0Lzq29NlX3V0H8ebfcuOTE8M/QqD4qyjmLzH867+IkL2gzvLwaRugGPGHWyBMqZg07N2YZBx3JN8Ij38gaP8g3vDRhGZ0Js8LPYekQb8SLJtFng6HwyDNKmEQIvEeWd0e3Yi3xcfPuh/G1uxFnolXjUB2VCUC3pGsLueIhWFJV+fdInb2HOc03XZQIQJCHShTDLjA6E9iZAJEHCkNh5PWcZYw/PX7AT89//IPgqrFllCTt4/dfDmsOtHul/fC//vB/Qz6YPhgUJ55uQ7vBhq+Fb2dQNvUmJc51BtNThzQAzMt7b6gffOWZGexczHsm5KqM4Q96OANGhTOAMIutgMbzA1gAKHx3wxLoUyKHuvnmqSusXgKn+ju6up+xsgSTvkr7+LSSq6ZepL6ZKJCR+0Am+kBtc57Q59IBdRHk09TcozQ1kKD7mbQRRlPV7TTHQpwJN2xw5/figVzW1HlfhyJe2Hy3fdw/dt/4e7kmuR/eEeiNDbu9+93X2/WF0TibMjmdhKlaLuRE2JhbeXUiN6Jrs+eEinCMK30o9WwQL5Cf4lhzVo9c2fI+xkkEJ5Y+4NNnFFqfwdtA1MzDSebfv/0/wzxwoIrlfQTEy2MoIB/gpjrwglLYgkHnwCxUhoVhP1mtRHEAYfBk0lDcZmqqHkCgPrxOI2cLdEu7qkoz+ntMFLzr2qFBbcGSGB8pS3IjwGjNY08Vjz0zd+wDBV0LEMQUgiAK4DHssjr2/Pz/2efnXg==',
+ 'group.kurt': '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',
+ 'integral.kurt': 'eNptk8uO5DYMRf/F60YiUnxIjSA/EmQhiuTESKeqU+UaYNDof496linDG8MS7gF5jz+2vx+3Y26v9PLzbXvdModyGtU+2vay3a+P24z1fb8c8e023n75eW8d/DWQZR1YoyA0rLOPiVNL05HDE6ROncKAOFwkqylNlp6ddIhJHSMR01aWx3tc/L69/vGx5f72hfvtC/P7r++36/v1vh/79XKCbq0AtihASWorLrNmQ+Ugr9oVdDbO7KNXXERjqLVaBYHw2crYPl/+D4x/H+NtP348saQoGAoCgyq5R7HEZosHzis5wgw560AM0oQKWIGQtVUtku2E9Xb9ts8nUEgqdp82NBq3WRuPnKA+eYqzRgmdX/DI0mdwwjSR2btqTepxArrH8YTRPluV1Vq1uR6KjnNIs9mZVzy7D1lb7WAWSApFsIeQJJtZJzvBXB7/WNyeSLW2YkKgDc1A10a8Tpg1S6ZKwTXp6mwUstZA06SAL52Kt2BiOmvpMo7HmYvUSUqsjucovbbwgRHcmrt0H9yRCy3wLF5hkLHwaLbEUCxztKwnqLHE+3Hf78/eO5UohMtoKSvQ2cOgpTA7QXpMThwICamxlpqqiOqtCayhxtkC5/Vy7JfHqX4UKdZdaEluHlykc9WJMmbrVG1AEIB5WWNE7dZ0YaW36BG95gnN47Z/H8f+PZ5nM6Ra0mnKhCUGS3FbyJoDa3RpuW4UDGcEqNyKlyAitxzZiFdlf660I97XP/3x+fkfLqhMQA==',
+ 'interval.kurt': 'eNptks2O0zEMxN/lf15B7MSxs0K8COJgOzZUlLb0Awmt+u5kOdIqlySO5qfMzNv243a++vbaXv7tttctU5nSWh0q28t2Od7OHut+d7jG+bfuP/x7twbfFamvQZ2iA0eF1qf79KDgBgYUSkFqDAlqBRLV3cWBSco6zNk8etDSmnGKw7xsr1/ettzt33Gf3jGfP57Ox9PxsrvujocnaJECKFGgZWPTxMyagkzRZuXBwC6UOXRU7NaNoNZqFTrEdCm63V/+B8avm+531z8PrF4YDDsCAXObM4olii0eTFrKEWZIWRUxGidUwGUJEkvl0lOesPbHbzt/AEVPxjHdlENIvAppLtemk/dJHCXY3+GRZSy3E9x69zGYa7YRT0CXuD5geLjUjtWr+VotBrp2MR9ES57m1L5cHWAW2BhKxxG99SQzG82eYA63nxbnx4JUKdYbsKDZSp9lVgevWTK5F1w/XZlpaSYCnNYLTMNapgQ1as9SOuj1dn5SiDZaL7Eydi2jSkzFCBKZs4+pNJBKW2Avs4I2o04qtorBWFwl63b/utSucVpdfLvf/wLfHuuP',
+ 'lambda.kurt': 'eNodjEkKwzAMAP+icyixLVt2vlJ6kGWZQreQ5RTy94rchmGYA177sglMOFwEE/TOFHvFUDjDAOtvX0TNv/lTG9+uyvSTfUymVRxmJE6FGwm7GGITahGTjFZI6NTV+9pTzk6TywUx+Jg9kx9Ji72azvptK0z3h403nQ2P8/wDIVMtqw==',
+ 'logic.kurt': 'eNplj0FOAzEMRe+SdQVxHMdJhbgIYpE4NowYMUM7XaBq7k7aJd1ZT9Z7+lf3dTlt4o7xcL/c0ZlVJmsRS83u4M7L5SQ6+Lx8TPJ0fxr0swZKg2oyDqVLq6yZsmCmagLchSR1YvXK4psFNV9EyUBaSlIKM1osOlxdV/3uZ3d8uzqb5lvr5ZZ5fV5Py7qcp21avuv8kM7ZQ8jqIVrkVi2YoeXApLEjFwaWTGalFgyppUaAiA0hgXbJvrr98D+oP5c6T9vvQyt5hhZSAALm2LveJuU2etBpmFVbC2RYQ9DIBggBIQbijOyTZbe/D9um65h53fc/2ghvBQ==',
+ 'matrix.kurt': 'eNplzsFOwzAQBNB/8bmCeLxruxHiRyoOu7ZXRBQoaSIVRfl33F65rUajebu5j3Veihvp8Ljc6MwksSmFo2R3cNfvdS6t55+yzNPt6dHq8buAY4/BzCWQShYDhIBBQHQEgavGgigFJWcNrAWCGqr5CkpDjIFL7Fu1XdpXvbrxtDmbznfs5c68PrefVc7T8vtPjUPyigjPPiWqtQ1q6IZlX1nZt6YKtiBAo2Q+eATfP0o5dNiy29/62tIuXd32/Q/YjUx7',
+ 'modal.kurt': 'eNrtWM2OmzAQfhdrj2yLsU0gqnrota162FMVRZFj7C6qAwjCqlKUaw899hH6aH2S2pBV2cXsYhVIqFY5YGbsYf6++QIH8LXM9wwssVOtwBIIQRdEbDEKaQAcUKRlzriS79KIylfVJiW9pR7xlRQhuEBbKHAYEEIxC3hIuI+IF3lh4KEFJNQPQtcjKBRiyyLhRy71XIEwxMGCLJStiGc8iQqwXK2V4T3P1PIACFSCA/iSUqlvlQerFbj5/PHdpw/qTJand7zYqNXvH7/A2mlt2MS7rFJ//6nUDcXVFXOfP2BtryVZH00y/XNAXkqugxKxvoI3OqlvXz9IsIwTrcKuXtMtV0kAygUZM7qP0+T6vU5cnHOm78AyKaV0AP+W5UMnC9oe8Ewm6shV6CLNd7rJKNNR6sup8FnOd3HBNyLnxW0tYmnCZFmoAJtSfaZ5f0dlyYvKv+pZhrQ7q9qxQcq61p5RyfTTj2pNvHM2aj+XX7runF3XVj1uITRgC81nFE4dSU+sDAY5S9DBDtDdjAe6qTGJRig8ND3Xtoqwy9X/h7Zqa6jPOMIXPI6mBrEVhEkDwmpDWVxnacKTwgLBmwr6dYJPS2NSaBLpLepiUj8ukoEaneEZ2wBDcy2edu908C/sdB4asOtTCtKcplP9a0EDwwGZp1LXpNKJ7pEZNElmrALFI9hrSVqJwyOwER7IVdsJ1mmmaozhiOp5Npr5wHfu+XhGnxSeoPZahfuwPhn1PdZctBdynSW5epdJrr3Y04Ip8SyZcmp+mZRdbN51RhjidizyrxPZv+yJTMgZxgDs+tB3rrf0B0U7Hv8AAXuCxg==',
+ 'natural.kurt': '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',
+ 'number.kurt': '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',
+ 'propositional.kurt': 'eNrtW1uPqzYQ/i+WzltoMea6Oqp0kpO3Vn3oU7WKVoSYHnRIiIBUlVb577XDrpYFk4AZLpv1UwiQ8fibmW/G9uQZ/TyleYAezMXlCj2gMPQdK9yaxPNdtEBZckoDyu4f0+SYZFEeJQc//uXyMnv6wzcsmz11XR0bLtWxGZrO1g+NMCShazgWNXfE8RzsBK4Vhp7vEcPe2lsLE0K2BNuY7gJX95msHT3Swy5DD48bJjinR3b5jDzCbjyjfxI/5l+ZJo+P6K+//1j++Tv7zVO0P8YRzZ7Y9csl2ixKL3z5Vvn+HW025wVKTzHl8sKIf6KvfD6//SqcYxwd+CuOza/9LWV6IP+w02gc7bnaUUoD/gv0cDjF8QLR/45pa1XrrzHR/BX2UdH8S6DX7uDLbGpvbc5simGS7pmqfCz2IPSDPLtA2X7KDPu3KXeZ6rs5gBlNQtASStCqpaAk5TKS9MaElnXxmzOzGvP8Y0r3UUafwpRmP4pgCJJDEJ8yBnz5Lrdo+fu/fnyi2UWfixeAAc9vXXxtAW/pD2agDbeGHwcccS5dmpaWipYULSla6oPXkLT07ZPS0krRkqIlRUt9pvkhaGk5K1rqM4oiJ0VOn5Gceml3TxQlydLvyYlde+bVjaaxOcojO8mI7aPpG9dwlyxxDYg3VxG3ZrK15xFfEms5HcdF2e6H8hIO5e1QKC+nR9nph/IKDuVgKJRX06PsdUcZPsU1V29SwgxIYaS1sIY0IZqcIRqG51DhUFJOq3luX7cdxtRm7Y4lbx0bUpjTWlijqc0WGjpCU1vDx/5joaFgSVSUrxYSuF/xyEZ1D3555CCBK1doBuuGOnScaqXKwVdL1W5L1ZuC1oOveavDqePMz2x5dU6qmFQx6R0x6f2fwN47k6qjXcWkKp7UofEMXOiDM+laMaliUsWkkzPpWjHpatZMCjmq4lfFr4pf59FBJNBWsS5cBjvXz6PIQL1JMDzLSIeO3qxUV33UVgSsmzM5I2To33H7EtatmfQvMZzvuIEJ6/ZMOpgYznfcwoT1np1ia0Ccd0PhvJ4BzqpXDKxXTKpPaqjGs/rAkK1oLCo0rM+0Gc0S9WvB9Y/1EOZCCvNaC2v0JavFdF3RwAJfskfqdbOae93s5l43p7nXzRX1uhWPPCQIoyqFGm6vVJWnJ1qvJyXD0nAaQxKlfLekMSTD8KJhGF6vbQttx85SRjlLVbWTwgmXcMqT41B7XhLGf9nnGm7vy3AHqmeaPBl2i6YqvuorRIeoaBrjoZaAXyNCaES5GNa4ww+QWq9MCreaFB6J47GI42uGdoBJgbT792dlqHGZkNxINh1pXAonbJVwYkNp0SFPk6FPDKZfVmAxU4vFteaPV52g6J2YGiZWf/poVQR008zWeNBCajZNylkISOoFk1q8ev32MQp3gchPksFOiMZJB9SdilCCyE/zyUaW9B+jay8fkvyp+BC5tpwd3XLBm6RAlN3GUztsZIDyoCWXzcchjq42r3mbJa59Qj/OqGT5Y5ZdZJvkebIfJ7O38KJGeN5ycB0FME+SbBZ4p/SwlNA5FzO6Aj+K7Kz1hGf33RGuhaCjCH9mhK9xXpQP1cHryK6GF9WZwj0Py1XpQKWDPunAUemgXzqwdZl0IO/fUiFdtjITrvEBIA4JGhZ01z3+yiTxmxvDRKzGKbJPZgCK5uKwtgsUxisUoPGB0WJ4H33JX0ab5bON5x8+LMRBSbJN1Nyol6bd87Cvbm5dp1A5C1w53oxT2ePN7okKhJVsd7oNiqolHV0VkKMVkLYHUEDWlyqLD+N9bY9yHQP4hM8epD1iMv7QeNzOcL1bsyOBZ5c+s295zAUc9o4xI743R2iSgGJdyVDXuN+N30UhUc/dcLoJi7zz+X+vFb02',
+ 'sequences.kurt': 'eNptkktumzEMhO/yr4OWpMSHgqAXKboQJbI16tquH4sgyN2rZFkb2giiMB84M2/b79v5Orbn+vR52563zK6cXkvrtj1tl+PtPGK9X+LvLQ4jLl8+P67Jr04sawLRLNkVKs42RG1oVKGlQ1Ec0tQMjCwBCZmrO4CwRXPA5PClNeMUh3nZnr+/bbnbf/BePjDfvp7Ox9Pxsrvujoe+v0MvYSQLwJpVvSdlljRSjjqLNkUdxpmtt0Li4oylFC8oGHMY9O396X/gWrPvd9fXO5aAopOsFVC1zhngSeaLh5OXcoQ7cZZOFFUTC1LBSqxWFCTtAWt//Lkbd6CQVGpzeNcwtlGMew7UOXjIZA0IHR/wSGgjOHG4yGhNtWRt8QB0iesdRtuwIlRG8bFOjUaji/lozEue5+yyXG3oHlQVQaiFVFlRu7fqDzCH2x+P8x2pFAOXimrkjrocmWXgKAmZKkBr05VZh+pmqOkCOJ0KTAuuXB+ldOjX2/lBIWqrArEyHh1asZidIthsTmmzcyOGusADZsFenYW7+SqGEoxuWR6g+ire62V333ufFQIqSUuBJTh5hqOlMM+KOWNwUidMTI1laqoS6TQTXEv1ZeCPpXaN0+r92/v7P1TKCeQ=',
+ 'set.kurt': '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',
+ 'vectorspace.kurt': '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'}
 
 if TYPE_CHECKING:
     from importlib.abc import Traversable       # (what `importlib.resources.files` gives: a packaged directory)
@@ -8691,6 +9229,7 @@ class RunState:
     strict_mode: bool = False
     trusted_paths: list = field(default_factory=lambda: [])   # the `-p`/`--path` directories, e.g. with a teacher's theories
     untrusted_names: set[str] = field(default_factory=lambda: set())   # the names of texts being checked (`check_text`, the shell): never trusted
+    theory_text_names: set[str] = field(default_factory=lambda: set())   # ... but a text that is a theory of Kurt, word for word, is trusted as it (`theory_of_text`)
     source_overlays: dict[str, str] = field(default_factory=lambda: {})   # absolute file names whose current text comes from an editor
     kurtc_enabled: bool = False   # write and use `.kurtc` files (`kurt` on the command line does)
     generating_enumeration: bool = False   # reading the rules of `generate_enumeration_rules` (they contain sets themselves)
@@ -8717,7 +9256,7 @@ class RunState:
     # position -> sort, with how they got it), which `commit_line_sorts` stores when the line is checked
     line_var_sorts: dict[str, frozenset[str]] = field(default_factory=lambda: {})
     line_var_placed: set[str] = field(default_factory=lambda: set())
-    allowed_bare_operators: set[int] = field(default_factory=lambda: set())   # (ids of `(+)` at an operator parameter, `allowed_bare_operators`)
+    allowed_bare_operators: set[int] = field(default_factory=lambda: set())   # (ids of `_+_` at an operator parameter, `allowed_bare_operators`)
     qed_preferred: 'Optional[Formula]' = None     # the last line of the proof `qed` closes: tried first (`eval_qed`)
     applied_variables: set[str] = field(default_factory=lambda: set())   # (the variables a line applies, `R(x, x)`: relations, no statements)
     operator_parameters_facts: dict = field(default_factory=lambda: {})        # (`operator_parameters`, the places of each fact, by operator and fact)
@@ -8744,6 +9283,7 @@ class RunState:
     _checked_exports: 'dict[tuple, tuple[ExportBundle, list[tuple[str, Optional[str]]], list[tuple]]]' = field(default_factory=lambda: {})
     _load_resolutions: list[list[tuple]] = field(default_factory=lambda: [])
     event_sink: Optional[list[dict]] = None
+    held_output: Optional[list[tuple[Optional[dict], str]]] = None   # what `log` writes while a line is evaluated (`held_back`)
     shell_start: list[Optional[tuple]] = field(default_factory=lambda: [None])
     current_lexer_state: list[Optional['LexerState']] = field(default_factory=lambda: [None])
     used_symbols: set[str] = field(default_factory=lambda: set())
@@ -8753,6 +9293,7 @@ class RunState:
     ignore_sorts: list[int] = field(default_factory=lambda: [0])   # `ignoring_sorts`: a diagnostic-only retry, never the live search (todo 38)
     place_links: bool = False     # `formula_place` as a Markdown link to the file and line (the editors' hover)
     line_numbers: bool = True     # the number of a source line in front of its output (`log`)
+    all_lines: bool = False       # the empty lines and the lines with only a comment too, as written (`--all-lines`)
     var_counter: int = 0          # the fresh variables (`new_var_name`)
     bool_var_counter: int = 0     # ... and formula variables (`new_bool_var_name`)
     all_errors: bool = False      # after an error in the main file, go on checking (`--all-errors`, the editors)
@@ -8815,6 +9356,8 @@ def is_trusted_file(fname: str) -> bool:
     # trust comes from where a file was read, never from the name of a text
     if fname in run_state.untrusted_names or source_name(fname) in run_state.untrusted_names or fname in ('<stdin>', '<shell>'):
         return False
+    if fname in run_state.theory_text_names:
+        return True
     if fname.startswith('<embedded>/') or fname.startswith('<chain transitivity') or fname.startswith(ENUMERATION_SOURCE):
         return True
     packaged = packaged_theory_file(os.path.basename(fname))
@@ -8836,7 +9379,7 @@ def check_not_frozen(ops: list[str], keyword: str, filename: str, kb: 'Knowledge
         return
     for op in ops:
         if kb.is_frozen(op):
-            raise KurtException(f'EvalError: `{keyword}` can not be declared for `{op}`, it would change the meaning of `{op}`, which comes with a theory of Kurt')
+            raise KurtException(f'EvalError: `{keyword}` can not be declared for `{out_symbol(op, kb)}`, it would change the meaning of `{out_symbol(op, kb)}`, which comes with a theory of Kurt')
 
 def check_chain_not_frozen(chain: list[str], filename: str, kb: 'KnowledgeBase') -> None:
     # a chain generates `$a op_i $b and $b op_j $c implies $a op_k $c`, with `op_k` the later
@@ -8974,7 +9517,6 @@ REPLACEMENTS: dict[str, str] = {
     '\\to':       '→',     # mapping arrow
     '\\times':    '×',     # Cartesian product
     '\\cdot':     '·',     # a product, e.g. `λ · x` for a scalar times a vector
-    '\\mid':      '∣',     # divides, e.g. `2 ∣ n` (not the `|` of `{ x ∈ A | ... }`)
     '\\langle':   '⟨',     # angle brackets, e.g. for a scalar product `⟨a, b⟩`
     '\\rangle':   '⟩',
     '\\perp':     '⟂',     # perpendicular, e.g. `u ⟂ v` (not the falsum `⊥` of `\\bottom`)
@@ -8983,6 +9525,7 @@ REPLACEMENTS: dict[str, str] = {
     '\\prec':     '≺',     # e.g. an order `a ≺ b`
     '\\preceq':   '≼',
     '\\inv':      '⁻¹',    # the inverse, e.g. `a⁻¹` -- one symbol of two characters
+    '\\T':        'ᵀ',     # the transpose, e.g. `Aᵀ` (a modifier letter, but a symbol of its own: `xᵀ` is `x` and `ᵀ`)
 
     # numbers
     '\\leq': '≤',          # less than or equal
@@ -9167,32 +9710,32 @@ keywords: dict[str, str] = {
     'format':      'choose print representation, i.e. one of "sexpr", "normal", "source"',
     'summary':     'print where the proof is: the open blocks, the claims still to prove, the latest facts, what could come next',
     'load':        'load file(s), e.g. load propositional, number or load foo.kurt',
-    'list':        'list loaded files, or retained content by category and source, e.g. list natural or list const natural',
     'save':        'save the lines accepted so far (in the shell: without the ones that failed) as a `.kurt` file, e.g. save session.kurt or save "session.kurt" (path is relative to the current working directory)',
 
-    'syntax':      'print the current syntax',
-    'info':        'print everything known about one symbol: its declarations, its `def` (if any), and the theory facts that mention it, e.g. info four',
-    'prefix':      'add prefix operator with right binding power',
-    'infix':       'add infix operator with left/right binding powers (lbp, rbp), note: lbp > rbp means right associative',
-    'postfix':     'add postfix operator with left binding power',
-    'brackets':    'declare brackets (the delimiter symbols become constants)',
-    'arity':       'set arity of a symbol (without it, a symbol takes any number of arguments, unchecked)',
-    'binder':      'declare a constant binding operator',
+    'syntax':      'print the declarations of how symbols are read: all, or those of a symbol (`syntax -`: both of its shapes, `syntax _-_` the infix one), with its `tex` and `lean`',
+    'info':        'print everything known about one symbol: its declarations, its `def` (if any), and the theory facts that mention it, e.g. info four; alone: `syntax` and `theory`',
+    'notation':    'declare how an operator is written, by its shape with a power for each hole at an end: `notation _+_ 60 60` (infix; lbp > rbp means right associative), `notation -_ 72` (prefix), `notation _! 82` (postfix), `notation (_)` (brackets), `notation _:_→_ 25 25` (mixfix), `notation f__` (`arity f 2`), `notation g(_,_)` (one argument, a pair), `notation sum_(_,_)_ 65` (a binder\'s arguments, the power of its body); a shape is written without spaces; alone: every notation',
+    'prefix':      'declare a prefix operator by its token, `prefix - 72` (the same as `notation -_ 72`); alone: the prefix operators',
+    'infix':       'declare an infix operator by its token, `infix + 60 60` (the same as `notation _+_ 60 60`); alone: the infix operators',
+    'postfix':     'declare a postfix operator by its token, `postfix ! 82` (the same as `notation _! 82`); alone: the postfix operators',
+    'brackets':    'declare a pair of brackets, `brackets [ ]` (the same as `notation [_]`; the delimiter symbols become constants); alone: the brackets',
+    'arity':       'declare a function symbol by its number of arguments, `arity f 2` (the same as `notation f__`; without it, a symbol takes any number of arguments, unchecked); alone: the function symbols',
+    'binder':      'declare a function symbol a binder: it binds the variable of its first argument, its body (the last) is read with the power of its notation, e.g. notation sum_(_,_)_ 65, then binder sum',
     'flat':        'declare a constant infix operator to be flat',
     'nested':      'declare binders whose variable may be a list, `forall x, y P` is `forall x forall y P`',
     'sym':         'declare a constant infix operator to be symmetric',
     'sort':        'declare optional term sorts, and subsorts as a chain: `sort set real int` (`int ⊂ real ⊂ set`: a `real` fits where a `set` is required); each sort name then declares positional signatures like `prop`; alone: the sorts and subsorts',
-    'default':     'the sort of the symbols of this file that get none otherwise, from this line on: `default real` (after `sort real`; not across `load`; alone: the default in force)',
-    'prop':        'declare statements: `prop P` (a statement), `prop even 0` (`even n` is a statement), `prop ∧ 0 1 2` (the places that take statements) -- statements are no sort, no object',
-    'calc':        'switch calculation on/off: `calc on` computes the symbols bound to the calculator (see `builtin`)',
-    'builtin':     'give a constant symbol a meaning built into Kurt: a calculator operation (`builtin + add`) or a role of the engine (`builtin iff equivalence`)',
+    'default':     'the sort of the symbols of this file that get none otherwise, from this line on: `default real` (after `sort real`; once, at the top level; not across `load`; alone: the default in force)',
+    'prop':        'declare statements: `prop P` (a statement), `prop even 0` (`even n` is a statement), `prop _∧_ 0 1 2` (the places that take statements; an operator by its shape) -- statements are not a sort and not objects',
+    'calc':        '`calc on`: from this line on, a step may follow by computing the symbols bound to the calculator (see `builtin`) -- once, at the top level, like a `use` of the true equations of numbers (no `calc off`); `calc` alone: the setting',
+    'builtin':     'give a constant symbol a meaning built into Kurt: a calculator operation (`builtin _+_ add`) or a role of the engine (`builtin _iff_ equivalence`); an operator by its shape',
     'chain':       'declare constant relations (at most three, each with a statement as its result) as a chain, with automatic transitivity -- with `--strict`, its rules must be proved before it',
     'var':         'declare symbols as variable',
     'const':       'declare symbols as fresh constants, i.e., they have not been used or declared before',
     'alias':       'add some aliases for a symbol',
     'local':       'mark a label (on `use`/`show`/`def`) as local: the labelled formula/symbol is not exported when this file is `load`ed elsewhere, e.g. `use %A implies %A local "restatement"`; at the end of a declaration, keeps the symbols in the file: `const helper local`',
 
-    'theory':      'print all formulas, or print formulas that have a certain top level symbol',
+    'theory':      'print all formulas, or those in which a symbol appears (`theory +`, like grep)',
     'cert':        'show the certificates of a line in long form, as checked by the kernel, e.g. `cert 17`; without a number, of the last line with a step',
 
     # formulas
@@ -9200,7 +9743,7 @@ keywords: dict[str, str] = {
     'def':         'define new constant symbol using an equation or equivalence',
     'inline':      'a definition applied while reading: `inline $a > $b iff $b < $a` reads `x > 0` as `0 < x`',
     'tex':         'how a symbol is written in LaTeX (`kurt --latex`): `tex alpha \\alpha`, `tex sum \\sum_{$1=$2}^{$3} $4` ($1, ... the places of its arguments)',
-    'lean':        'how a symbol is written in Lean with Mathlib (`kurt --lean`): `lean + $1 + $2`, `lean pi Real.pi`, `lean Obj ZFSet` (the type of the objects), `lean real ℝ` (the type of a sort), `lean complex ^ k_cpow $1 $2` (the `complex` profile of an overloaded operator), `lean - opaque $1` (no Lean meaning), `lean Nat member $1 ∈ S` (what `x ∈ Nat` means); `lean "add-eq" intros; ring` a line of the proof in Lean of the fact "add-eq" (raw to the end of the line)',
+    'lean':        'how a symbol is written in Lean with Mathlib (`kurt --lean`): `lean _+_ $1 + $2` (an operator by its shape), `lean pi Real.pi`, `lean Obj ZFSet` (the type of the objects), `lean real ℝ` (the type of a sort), `lean complex _^_ k_cpow $1 $2` (the `complex` profile of an overloaded operator), `lean -_ opaque $1` (no Lean meaning), `lean Nat member $1 ∈ S` (what `x ∈ Nat` means); `lean "add-eq" intros; ring` a line of the proof in Lean of the fact "add-eq" (raw to the end of the line)',
 
     'show':        'plan to prove a formula',
     'proof':       'start a proof block to prove the last planned formula',
@@ -9222,6 +9765,101 @@ keywords: dict[str, str] = {
     # inspection for files
     'breakpoint':  'stop checking the file here and continue in the shell (at a terminal, or with `kurt -i`), otherwise show the state',
     }
+
+# `help KEYWORD`: examples, each explained by the comment on its line (todo 73, step 4); tests/test_help_examples.py checks
+# that each is accepted (in the context its test gives it)
+KEYWORD_EXAMPLES: dict[str, list[str]] = {
+    'theory': [
+        'theory                    ; every fact: the axioms, definitions and theorems so far',
+        'theory +                  ; every fact in which `+` appears, `_+_` or `+_` (like grep)',
+        'theory _-_                ; every fact in which the infix `-` appears',
+        'theory Int                ; every fact about `Int`',
+    ],
+    'syntax': [
+        'syntax                    ; every declaration of how a symbol is read',
+        'syntax -                  ; everything about the token `-`: its shapes `_-_` and `-_`, their powers',
+        'syntax _-_                ; everything about the infix `-`: power, flat, sym, chain, prop, sort, tex, lean',
+        'syntax c                  ; what `c` is: a constant, a variable, an object without notation, ...',
+    ],
+    'info': [
+        'info                      ; `syntax` and `theory`: every declaration and every fact',
+        'info +                    ; `syntax +` and `theory +`: all that is known about `+`',
+        'info Int                  ; how `Int` is declared, the facts about it',
+    ],
+    'notation': [
+        'notation _+_ 60 60        ; infix, left and right power (left > right: right associative)',
+        'notation -_ 72            ; prefix, with the power of its argument',
+        'notation _! 82            ; postfix',
+        'notation [_]              ; brackets, no power',
+        'notation _:_→_ 25 25      ; mixfix: a power for each hole at an end',
+        'notation f__              ; a function symbol of two arguments, `f a b` (`arity f 2`)',
+        'notation g(_,_)           ; a function symbol of one argument, a pair: `g(a, b)`',
+        'notation sum_(_,_)_ 65    ; a binder\'s arguments, its body with power 65: `sum i (1, n) i * i`',
+        'notation                  ; alone: every notation',
+    ],
+    'infix': [
+        'infix + 60 60             ; the same as `notation _+_ 60 60`',
+        'infix                     ; alone: the infix operators, as `notation` lines',
+    ],
+    'prefix': [
+        'prefix - 72               ; the same as `notation -_ 72`',
+        'prefix                    ; alone: the prefix operators, as `notation` lines',
+    ],
+    'postfix': [
+        'postfix ! 82              ; the same as `notation _! 82`',
+        'postfix                   ; alone: the postfix operators, as `notation` lines',
+    ],
+    'brackets': [
+        'brackets [ ]              ; the same as `notation [_]`',
+        'brackets                  ; alone: the brackets, as `notation` lines',
+    ],
+    'arity': [
+        'arity f 2                 ; the same as `notation f__`: `f a b`',
+        'arity                     ; alone: the function symbols, as `notation` lines',
+    ],
+    'binder': [
+        'binder sum                ; `sum` binds its first argument; its body, the last, with the power of its notation',
+        'binder sum_(_,_)_         ; the same, the symbol named by its shape (as `flat _+_`)',
+    ],
+    'flat': [
+        'flat +                    ; `a + (b + c)` is `(a + b) + c`, the same as `flat _+_`',
+    ],
+    'sym': [
+        'sym +                     ; `a + b` is `b + a`, the same as `sym _+_`',
+    ],
+    'chain': [
+        'chain = <= <              ; `a = b`, `b <= c` give `a <= c`, and so on',
+    ],
+    'prop': [
+        'prop P, Q                 ; two statements',
+        'prop even_ 0              ; `even n` is a statement (a function symbol by its shape)',
+        'prop _&_ 0 1 2            ; `A & B`: a statement of two statements',
+        'prop _<_ 0                ; `a < b` is a statement of two terms',
+    ],
+    'tex': [
+        'tex alpha \\alpha           ; a constant',
+        'tex _+_ $1 + $2           ; an operator, by its shape',
+        'tex f_ f($1)              ; a function symbol, by its shape',
+        'tex g(_,_) g($1)          ; a function symbol of a pair, by its notation',
+    ],
+    'lean': [
+        'lean _+_ $1 + $2          ; an operator, by its shape',
+        'lean f_ f $1              ; a function symbol, by its shape',
+        'lean pi Real.pi           ; a constant',
+    ],
+    'builtin': [
+        'builtin _+_ add           ; the calculator adds with `+` (after `calc on`)',
+        'builtin -_ negate         ; the prefix `-`, by its shape',
+    ],
+    'use': [
+        'use 0 < 1                 ; a fact without proof, an axiom',
+        'use $a + 0 = $a "zero"    ; a rule, `$a` any term, with a label',
+    ],
+    'load': [
+        'load number               ; a theory of Kurt',
+        'load mytheory.kurt        ; a file next to this one',
+    ],
+}
 helper_keywords = ['with']     # for keyword `pick`, e.g., `pick y with F(y)`
 
 keywords_with_parsing = ['use', 'show', 'def', 'inline', 'assume', 'case', 'let', 'todo', 'parse']
@@ -9242,11 +9880,12 @@ class Token:
         return f'{self.value}'
 
     def clone(self, new_value: Value) -> Token:
+        # the same place with another value: the spelling (`origin`) only if the symbol stays (`⇔` is not written for `_implies_`)
         return Token(
             label  = self.label,
             value  = new_value,
             column = self.column,
-            origin = self.origin
+            origin = self.origin if new_value == self.value else None
         )
     
     def __eq__(self, other: object) -> bool:
@@ -9282,6 +9921,7 @@ class Reason:
     label: str = ''
     admitted: bool = False        # the line rests on an admission: a `todo`, or a line admitted after an error (`Formula.admitted`)
     certificates: 'tuple[Certificate, ...]' = field(default=(), compare=False, repr=False)   # a step: the certificates behind it (not printed; `foundation` walks them)
+    cites: list[str] = field(default_factory=list)   # a step that cites an instance by its rule (`equal-elim(A-succ-zero(13), 14)`): all it cites, flat (`unused_lines`)
 
     def __str__(self) -> str:
         # the text Kurt prints -- the only place where a reason becomes text (with `render_step`)
@@ -9297,12 +9937,16 @@ class Reason:
             fields['rule'], fields['uses'] = self.steps[0][0], list(self.steps[0][1])
             if len(self.steps) > 1:
                 fields['steps'] = [{'rule': rule, 'uses': list(uses)} for rule, uses, _ in self.steps]
+        if self.cites:
+            fields['cites'] = list(self.cites)
         return fields
 
 def step_reason(certs: 'list[Certificate]', filename: str, line_id: str, label: str = '',
                 own_lines: bool = False) -> Reason:
     # the reason of a checked line: its number and the step(s) of its certificate(s)
-    return Reason(line_id, '', 'step', [c.step(filename, own_lines) for c in certs], label, admitted=rests_on_admission(certs), certificates=tuple(certs))
+    cites = [r for c in certs for r in c.cited(filename)] if any(f.instance_step for c in certs for f in certificate_uses(c)) else []
+    return Reason(line_id, '', 'step', [c.step(filename, own_lines) for c in certs], label, admitted=rests_on_admission(certs),
+                  certificates=tuple(certs), cites=cites)
 
 def certificate_uses(cert: 'Certificate') -> list['Formula']:
     # the facts a certificate uses: for a `pick` block the existential it picks from, its rule (for
@@ -9322,6 +9966,16 @@ def rests_on_admission(certs: 'list[Certificate]') -> bool:
 
 def render_step(rule: str, uses: list[str], parens: bool) -> str:
     return f'by {rule}({", ".join(uses)})' if parens else f'by {rule}'
+
+def cite(f: 'Formula', filename: str) -> str:
+    # how a step names a fact it uses: by `line_ref` -- an instance of a rule that a rewriting step
+    # needs (`Formula.instance_step`, not printed) by its rule, with the lines of its premise:
+    # `equal-elim(A-succ-zero(13), 14)`, `equal-elim(A-zero, 10)` (a part computed, `calc`, isn't named)
+    if f.instance_step and isinstance(f.reason, Reason) and len(f.reason.certificates) == 1:
+        rule, uses, _ = f.reason.certificates[0].step(filename)
+        uses = [u for u in uses if u != 'calc']
+        return f'{rule}({", ".join(uses)})' if uses else rule
+    return line_ref(f, filename)
 
 def line_ref(f: 'Formula', filename: str, quoted: bool = False) -> str:
     # how a reason names a fact: its label, or its line -- with the file, for a line of another
@@ -9353,6 +10007,7 @@ class Formula:
         self._heads: Optional[dict] = None              # its subterms by the symbol at their top (`formula_heads`)
         self._arg_heads: Optional[tuple] = None         # the symbols at the top of its arguments (`arg_heads`)
         self.written: Optional[Expr] = None             # the formula as written, in the order of the operands of its `sym` operators (only for showing it)
+        self.instance_step: bool = False                # the instance of a rule that a rewriting step uses (`conditional_rewrite`): not printed, cited by its rule (`cite`)
         written = run_state.written_expr
         if written is not None and written is not expr and symmetrize_all(written, kb) == expr:
             self.written = written
@@ -9748,7 +10403,7 @@ def gaussian_expr(value: Gaussian, kb: 'KnowledgeBase') -> Optional[Expr]:
 
 Matrix: TypeAlias = list[list[Fraction]]
 
-# the shape of the arguments of a function (`arity g (_, _)`, `arity sum _ (_, _) _`): one entry per
+# the shape of the arguments of a function (`arity g (_,_)`, `arity sum_(_,_)_`): one entry per
 # argument, `None` for any term (`_`), a tuple of shapes for a tuple of that length
 Shape: TypeAlias = tuple[Any, ...]
 
@@ -9766,11 +10421,29 @@ def inline_text(entry: Optional['Inline']) -> Optional[str]:
         return p if isinstance(p, str) else '(' + ', '.join(param(x) for x in p) + ')'
     return f'{" ".join(param(p) for p in entry[0])} := {text(entry[1])}'
 
+def shape_notation(name: str, shape: Shape) -> str:
+    # the notation of a function symbol with a shape of arguments, written without spaces: `g(_,_)`, `sum_(_,_)_` (todo 73, step 4)
+    return f'{name}{shape_str(shape)}'
+
 def shape_str(shape: Shape) -> str:
-    # `(None, (None, None))` is written `_ (_, _)`
+    # `(None, (None, None))` is written `_(_,_)`
     def one(s: Any) -> str:
-        return '_' if s is None else f'({", ".join(one(x) for x in s)})'
-    return ' '.join(one(s) for s in shape)
+        return '_' if s is None else f'({",".join(one(x) for x in s)})'
+    return ''.join(one(s) for s in shape)
+
+# a function symbol with the shape of its arguments, written without spaces: `g(_,_)`, `sum_(_,_)_` (a tuple in it; `f__` is none)
+TUPLE_SHAPE = re.compile(r'([^\s_(),]+)([_(),]*\([_(),]*)')
+
+def parse_tuple_shape(text: str, keyword_token: Token) -> tuple[str, Shape]:
+    # `sum_(_,_)_` -> `('sum', (None, (None, None), None))`; `g(_)` is `g_` (a tuple has at least two elements)
+    m = TUPLE_SHAPE.fullmatch(text)
+    assert m is not None, f'BUG: `{text}` is no tuple shape'
+    name, rest = m.group(1), m.group(2)
+    if rest == '(_)':
+        raise KurtException(f'EvalError: `notation {name}(_)` is `notation {name}_`, a function symbol with one argument '
+                            f'(a tuple has at least two elements, `notation {name}(_,_)`)', keyword_token.column)
+    tokens: list[Expr] = [Token('SYMBOL', COMMA_SYMBOL if c == ',' else c) for c in rest]
+    return name, parse_shape(tokens, keyword_token)
 
 def comma_items(e: Expr) -> list[Expr]:
     # the elements of a list `a, b, c`, `(, a b c)` -- one node: the parser collects a list into
@@ -9971,6 +10644,7 @@ class ExportBundle:
     postfix: dict[str, int]
     prefix: dict[str, int]
     brackets: dict[str, str]
+    mixfix: dict[str, tuple[list[str], Optional[int], Optional[int], str]]
     arity: dict[str, int]
     arity_shape: dict[str, 'Shape']
     inline: dict[str, 'Inline']
@@ -10010,7 +10684,7 @@ class ExportBundle:
     sort_how: dict[str, tuple[str, str, int]] = field(default_factory=dict)   # how its symbols got their sorts (inferred, default, ...)
 
 # the fields of `ExportBundle` that are symbol-keyed attributes of `KnowledgeBase`, of this level only
-EXPORTED_SYMBOL_ATTRS = ('infix', 'postfix', 'prefix', 'brackets', 'arity', 'arity_shape', 'inline', 'tex', 'lean', 'binder', 'binder_power', 'nested', 'flat', 'sym', 'alias',
+EXPORTED_SYMBOL_ATTRS = ('infix', 'postfix', 'prefix', 'brackets', 'mixfix', 'arity', 'arity_shape', 'inline', 'tex', 'lean', 'binder', 'binder_power', 'nested', 'flat', 'sym', 'alias',
                          'used', 'lbp', 'rbp', 'nud', 'led', 'const', 'prop', 'builtins', 'roles', 'frozen', 'declared_in')
 
 def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula'], set[str]]:
@@ -10046,6 +10720,18 @@ def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula
     for rbracket, lbracket in child.brackets.items():
         if f'{lbracket}$$${rbracket}' in symbols:
             symbols |= {lbracket, rbracket}
+    # a mixfix shape, `_:_→_`, is the head of its terms; its parser entries are keyed by its fixed tokens
+    for shape, (parts, _, _, _) in child.mixfix.items():
+        if shape in symbols:
+            symbols |= {part for part in parts if part != '_'}
+    # ... and an operator's shape, `_+_`, its parser entries by its token, `+`
+    for shape in (*child.infix, *child.prefix, *child.postfix):
+        if shape in symbols:
+            symbols.add(op_token_of(shape))
+        elif op_token_of(shape) in symbols and op_token_of(shape) in child.vocabulary:
+            symbols.add(shape)              # (a declared operator of the file, `infix ++` with no fact: its shape, too)
+    # ... and a function symbol's shape, `abs_`, its arity by its name, `abs`
+    symbols |= {base for s in symbols if (base := child.function_base(s)) is not None}
     # aliases are pure syntax sugar for an existing symbol -- axioms are written with the
     # canonical name (e.g. `not`), so an alias (`¬`) never itself "occurs" in a formula: pull in
     # any alias whose target is exported, to a fixed point in case aliases chain
@@ -10053,7 +10739,8 @@ def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula
     while changed:
         changed = False
         for alias_name, target in child.alias.items():
-            if target in symbols and alias_name not in symbols:
+            shapes = {target, infix_shape(target), prefix_shape(target), postfix_shape(target), child.function_shape(target) or target}
+            if shapes & symbols and alias_name not in symbols:
                 symbols.add(alias_name)
                 changed = True
     return exported, symbols
@@ -10089,7 +10776,7 @@ def compute_exports(child: 'KnowledgeBase') -> ExportBundle:
     sorts = set(child.sorts) | set(sort_sigs) | schema_sorts
     chains = [list(c) for c in child.chain if all(op in symbols for op in c)]
     origin_keys: dict[str, set[str]] = {}
-    for keyword in ('infix', 'postfix', 'prefix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym',
+    for keyword in ('infix', 'postfix', 'prefix', 'brackets', 'mixfix', 'arity', 'binder', 'nested', 'flat', 'sym',
                     'alias', 'const', 'prop', 'builtins'):
         value = selected[keyword]
         origin_keys[keyword] = set(value)
@@ -10167,6 +10854,16 @@ Nud: TypeAlias = Callable[[PeekableGenerator, "KnowledgeBase", Token], Expr]
 Led: TypeAlias = Callable[[PeekableGenerator, "KnowledgeBase", Expr, Token], Expr]
 Mode: TypeAlias = tuple[str, list[Expr]]  # where the str is one of ['root', 'sandbox', 'proof', 'assume', 'case', 'let', 'pick', 'expect']
 
+class ShapeEntry(NamedTuple):
+    # a shape in the forest of the parser (`KnowledgeBase.shape_forest`, todo 73): what follows its first token
+    shape: str                     # `_:_→_` as stored (`_:_to_`), `_+_`, `-_`, `_!`
+    kind: str                      # 'infix', 'prefix', 'postfix' or 'mixfix'
+    rest: tuple[str, ...]          # the parts after its first token: `('_', 'to', '_')`, holes `_`
+    shown_rest: tuple[str, ...]    # ... as written (`→`)
+    shown: str                     # the shape as written, `_:_→_`
+    lbp: Optional[int]             # the power of a hole before the first token
+    rbp: Optional[int]             # the power of a hole at the end
+
 # `is_var`, `is_const`, `is_binder`, `is_flat`, `is_sym` are asked millions of times and look up
 # the levels each time; each level remembers its answers until anything changes what they depend
 # on (`var`, `const`, `binder`, `flat`, `sym`, the fixed variables of any level, a `load`) -- each
@@ -10181,6 +10878,7 @@ class KnowledgeBase:
         # general
         self.parent: Optional[KnowledgeBase] = parent
         self._symbol_memory: tuple = (-1, {}, {}, {}, {}, {})   # see `symbol_version`
+        self._shape_memory: tuple = (-1, None)                  # see `shape_forest`
         self._theory_index: Optional[tuple[tuple, dict[str, list[int]]]] = None      # see `theory_candidates`
         self.declared_in: dict[str, str] = {}        # the file that declared each operator, see `declare_origin`
         self.property_origins: dict[str, dict[str, tuple[str, int]]] = {}  # exact source of each listed property
@@ -10212,17 +10910,18 @@ class KnowledgeBase:
         self.postfix:  dict[str, int]            = {}     # left binding power of postfix operator
         self.prefix:   dict[str, int]            = {}     # right binding power of prefix operator
         self.brackets: dict[str, str]            = {}     # keys are right brackets, values are left brackets
+        self.mixfix:   dict[str, tuple[list[str], Optional[int], Optional[int], str]] = {}   # `notation _:_→_ 25 25`: the shape's parts, its outer powers, the shape as written (`_:_→_`)
         self.arity:    dict[str, int]            = {}     # for non-zero arities
-        self.arity_shape: dict[str, Shape]       = {}     # `arity g (_, _)`: the shape of each argument, if not all `_`
+        self.arity_shape: dict[str, Shape]       = {}     # `arity g (_,_)`: the shape of each argument, if not all `_`
         self.inline:   dict[str, Inline]         = {}     # `inline $a > $b iff $b < $a`: the parameters and the right side
         self.tex:      dict[str, str]            = {}     # `tex sum \sum_{$1=$2}^{$3} $4`: how a symbol is written in LaTeX
         self.lean:     dict[str, dict[int, str]] = {}     # `lean + $1 + $2`: how a symbol is written in Lean, per number of arguments (never changed, replaced)
-        self.vocabulary: set[str]                = set()  # the symbols a top-level declaration of the file names (`const pi`, `infix ++ 50 50`): exported (todo 28)
+        self.vocabulary: set[str]                = set()  # the symbols a top-level declaration of the file names (`const pi`, `notation _++_ 50 50`): exported (todo 28)
         self.local_vocabulary: set[str]          = set()  # ... declared with `local` at the end (`const helper local`): not exported, so no exported fact may need them
         self.chain:    list[list[str]]           = []     # for chaining operators, i.e., 18 = 1+17 <= 20 < 21
         self.binder:   set[str]                  = set()  # set for variable binding operators
         self.nested:   set[str]                  = set()  # `nested forall, exists`: the binders whose variable may be a list (`forall x, y P`)
-        self.binder_power: dict[str, int]        = {}      # `binder forall 17`: the binding power of the body of a binder (none: one tight argument, as `f x`)
+        self.binder_power: dict[str, int]        = {}      # `notation forall__ 17`: the power of the last argument, the body of a binder (none: one tight argument, as `f x`)
         self.flat:     set[str]                  = set()  # set for declaring a flat operator, i.e., ($a + $b) + $c = $a + $b + $c
         self.sym:      set[str]                  = set()  # set for declaring a symmetric operator, i.e., $a + $b = $b + $a
         self.frozen:   set[str]                  = set()  # symbols declared by a trusted theory, see `is_trusted_file`
@@ -10326,7 +11025,7 @@ class KnowledgeBase:
         if role in BINDER_ROLES and not (self.is_binder(symbol) and self.get_arity(symbol) == 2):
             raise KurtException(f'EvalError: the role `{role}` needs a binder with two arguments (`arity {symbol} 2`, `binder {symbol}`)')
         if role == 'setbuilder' and not (self.is_infix(symbol) and self.is_binder(symbol)):
-            raise KurtException(f'EvalError: the role `setbuilder` needs an infix binder (`infix {symbol} ...`, `binder {symbol}`)')
+            raise KurtException(f'EvalError: the role `setbuilder` needs an infix binder (`notation _{symbol}_ ...`, `binder {symbol}`)')
         if role == 'setbuilder' and self.role_symbol('setbrackets') is None:
             raise KurtException('EvalError: the role `setbuilder` needs the brackets of sets first (`builtin { } setbrackets`)')
         if self.bool_sig(symbol) != needed:
@@ -10404,42 +11103,50 @@ class KnowledgeBase:
         lines = self.parent._loaded_files_lines() if self.parent is not None else []
         return lines + [f'load {lib:<{run_state.comment_indent}}; level {self.level}' for lib in self.libs]
 
-    def _entry_str(self, keyword:str, key:str, value:str|int|tuple[int,int]|list[int]|list[str]|None = None) -> str:
-        if   keyword == 'prefix':   return f'prefix {key} {value}'
+    def _entry_str(self, keyword:str, key:str, value:str|int|tuple[int,int]|list[int]|list[str]|tuple[list[str], Optional[int], Optional[int], str]|None = None) -> str:
+        shown = out_symbol(key, self) if isinstance(key, str) else key      # (an operator by its token)
+        if   keyword == 'prefix':   return f'notation {key} {value}'         # (todo 73: the declaration by its shape, `notation -_ 72`)
         elif keyword == 'infix':    
             assert isinstance(value, tuple) and len(value) == 2, f'BUG!  Unexpected value for `infix`, got {value}'
-            if key == ' ':
-                return f'infix " " {value[0]} {value[1]}'
+            if key in UNSHAPED_INFIXES:
+                return f'notation "_{key}_" {value[0]} {value[1]}'
             else:
-                return f'infix {key} {value[0]} {value[1]}'
-        elif keyword == 'postfix':  return f'postfix {key} {value}'
-        elif keyword == 'brackets': return f'brackets {value} {key}'
-        elif keyword == 'chain':    return f'chain {" ".join(key)}'
-        elif keyword == 'arity':    return f'arity {key} {shape_str(self.arity_shape[key]) if key in self.arity_shape else value}'
-        elif keyword == 'flat':     return f'flat {key}'
-        elif keyword == 'nested':   return f'nested {key}'
-        elif keyword == 'sym':      return f'sym {key}'
+                return f'notation {key} {value[0]} {value[1]}'
+        elif keyword == 'postfix':  return f'notation {key} {value}'
+        elif keyword == 'brackets': return f'notation {value}_{shown}'
+        elif keyword == 'chain':    return f'chain {" ".join(out_symbol(k, self) for k in key)}'
+        elif keyword == 'arity':                                             # (todo 73: as a `notation`, `notation f__`, `notation g(_,_)`)
+            power = f' {self.binder_power[key]}' if key in self.binder_power else ''      # (of its last argument, a binder's body)
+            if key in self.arity_shape:
+                shape = self.arity_shape[key]
+                return f'notation {shape_notation(shown, shape)}{power}'
+            return f'notation {shown}{"_" * value}{power}' if isinstance(value, int) and value > 0 else f'arity {shown} {value}'
+        elif keyword == 'mixfix':
+            # `notation _:_→_ 25 25`: as it was written (the user's `→`, not the canonical `to`), with a power for each hole at an end
+            assert isinstance(value, tuple) and len(value) == 4, f'BUG!  Unexpected value for `mixfix`, got {value}'
+            _, lbp, rbp, written = value
+            return ' '.join(['notation', written] + [str(p) for p in (lbp, rbp) if p is not None])
+        elif keyword == 'flat':     return f'flat {shown}'
+        elif keyword == 'nested':   return f'nested {shown}'
+        elif keyword == 'sym':      return f'sym {shown}'
         elif keyword == 'binder':
-            power = self.get_binder_power(key)
-            return f'binder {key}' if power is None else f'binder {key} {power}'    # (as `binder forall 17`: read back it declares the same)
-        elif keyword == 'sort':     return f'sort {key}'
+            return f'binder {shown}'           # (its power is a part of its notation, `notation forall__ 17`)
+        elif keyword == 'sort':     return f'sort {shown}'
         elif keyword == 'prop':
             assert isinstance(value, list), f'BUG!  Unexpected value for `prop`, got {value}'
             # A bool declaration written for a left bracket is stored on the combined internal
             # bracket operator (`[$$$]`), just like its calculator binding. Print the source
             # spelling so listings and `save` output can be read back.
-            shown_key = key.split('$$$', 1)[0] if '$$$' in key else key
-            return f'prop {shown_key} {" ".join(map(str, value))}'.rstrip()
+            return f'prop {declared_name(key, self)} {" ".join(map(str, value))}'.rstrip()
         elif self.is_sort_name(keyword):
             assert isinstance(value, list), f'BUG! Unexpected signature for sort `{keyword}`, got {value}'
-            shown_key = key.split('$$$', 1)[0] if '$$$' in key else key
-            return f'{keyword} {shown_key} {" ".join(map(str, value))}'.rstrip()
-        elif keyword == 'var':      return f'var {key}'
+            return f'{keyword} {declared_name(key, self)} {" ".join(map(str, value))}'.rstrip()
+        elif keyword == 'var':      return f'var {shown}'
         elif keyword == 'const':
             if key == ' ':
                 return 'const " "'
             else:
-                return f'const {key}'
+                return f'const {shown}'
         elif keyword == 'alias':    return f'alias {key} {value}'
         else: 
             assert False, f'BUG: unknown keyword, got {keyword}'
@@ -10470,13 +11177,20 @@ class KnowledgeBase:
         return f', {shown}:{line}'
 
     def dict_or_set_str(self, keyword: str, key: Optional[str]=None,
-                        ambiguous: Optional[set[str]]=None, source: Optional[str]=None) -> str:
+                        ambiguous: Optional[set[str]]=None, source: Optional[str]=None, plain: bool=False) -> str:
+        # plain: for `arity` alone, only the plain function symbols (`notation f__`), not the tuple shapes `notation g(_,_)`
         some_dict_or_set: dict[str, str|int|tuple[int,int]|list[int]|list[str]]|set[str] = getattr(self, keyword)
+        base = self.function_base(key) if key is not None else None
         def select(k: str) -> bool:
+            if plain and k in self.arity_shape:
+                return False
             if key is None:
                 return True
-            else:
-                return key == k
+            if keyword == 'mixfix':
+                # a mixfix shape is found by itself and by each of its fixed tokens (`syntax :`, `syntax →`)
+                parts, _, _, written = self.mixfix[k]
+                return key in (k, written) or (key in parts + (mixfix_parts(written) or []) and key != '_')
+            return key == k or (isinstance(k, str) and out_symbol(k, self) == key) or k == base      # (`syntax +` finds `_+_`, `f__` the `arity f 2`)
         if isinstance(some_dict_or_set, dict):
             lines = [(self._entry_str(keyword, k, some_dict_or_set[k]), k)
                      for k in some_dict_or_set if select(k)
@@ -10498,13 +11212,13 @@ class KnowledgeBase:
             ambiguous = self._ambiguous_origin_basenames()
         lines = [f'{line:<{run_state.comment_indent}}; level {self.level}{self._property_origin_str(keyword, entry_key, ambiguous)}'
                  for line, entry_key in lines]
-        lines.sort()
+        lines = sorted(set(lines))      # (one line for the shapes of a token, `const -` for `_-_` and `-_`)
         return '\n'.join(lines)
 
-    def dict_or_set_str_all_levels(self, keyword: str, source: Optional[str]=None) -> str:
+    def dict_or_set_str_all_levels(self, keyword: str, source: Optional[str]=None, plain: bool=False) -> str:
         levels = list(reversed(list(self.levels())))
         ambiguous = self._ambiguous_origin_basenames()
-        return '\n'.join(node.dict_or_set_str(keyword, ambiguous=ambiguous, source=source) for node in levels)
+        return '\n'.join(node.dict_or_set_str(keyword, ambiguous=ambiguous, source=source, plain=plain) for node in levels)
 
     def sort_names_str_all_levels(self, source: Optional[str] = None) -> str:
         ambiguous = self._ambiguous_origin_basenames()
@@ -10530,7 +11244,7 @@ class KnowledgeBase:
         lines: list[str] = []
         for node in reversed(list(self.levels())):
             signatures = node.sort_sigs.get(sort, {})
-            for symbol in sorted(signatures):
+            for symbol in sorted(signatures, key=lambda symbol: (out_symbol(symbol, node), symbol)):     # (by name: `: ` among the others)
                 origin = node.property_origins.get(sort, {}).get(node._property_key(symbol))
                 if source is not None and (origin is None or origin[0] != source):
                     continue
@@ -10558,7 +11272,7 @@ class KnowledgeBase:
         sections = []
         for node in reversed(list(self.levels())):
             all_syntax = [node.dict_or_set_str(keyword, key, ambiguous, source) for keyword in
-                          ('prefix', 'infix', 'postfix', 'arity', 'chain', 'binder', 'brackets',
+                          ('prefix', 'infix', 'postfix', 'arity', 'mixfix', 'chain', 'binder', 'brackets',
                            'nested', 'flat', 'sym', 'alias', 'var', 'const', 'prop')]
             if key is None:
                 sort_lines = []
@@ -10569,8 +11283,8 @@ class KnowledgeBase:
                 all_syntax.append('\n'.join(sort_lines))
             for sort, signatures in sorted(node.sort_sigs.items()):
                 lines = []
-                for symbol, positions in sorted(signatures.items()):
-                    if key is not None and key != symbol:
+                for symbol, positions in sorted(signatures.items(), key=lambda item: (out_symbol(item[0], node), item[0])):
+                    if key is not None and key != symbol and out_symbol(symbol, node) != key:
                         continue
                     origin = node.property_origins.get(sort, {}).get(node._property_key(symbol))
                     if source is not None and (origin is None or origin[0] != source):
@@ -10589,35 +11303,68 @@ class KnowledgeBase:
         files = self.parent.loaded_files() if self.parent is not None else []
         return files + [lib for lib in self.libs if lib not in files]
 
-    def resolve_loaded_file(self, selector: str) -> str:
-        normalized = os.path.normpath(selector)
-        has_directory = os.path.dirname(normalized) not in ('', '.')
-        matches = []
-        for filename in self.loaded_files():
-            candidate = os.path.normpath(filename)
-            basename = os.path.basename(candidate)
-            stem = basename[:-5] if basename.endswith('.kurt') else basename
-            if candidate == normalized \
-                    or (has_directory and candidate.endswith(os.sep + normalized)) \
-                    or (not has_directory and selector in (basename, stem)):
-                if filename not in matches:
-                    matches.append(filename)
-        if len(matches) == 1:
-            return matches[0]
-        if len(matches) > 1:
-            choices = ', '.join(matches)
-            raise KurtException(f'EvalError: `{selector}` names more than one loaded file: {choices} -- use a path')
-        available = ', '.join(os.path.basename(f) for f in self.loaded_files()) or 'none'
-        raise KurtException(f'EvalError: `{selector}` is not a loaded file; loaded files: {available}')
+    # The fixity tables are keyed by the shape (`_+_`, `-_`, `_!`). A question about a shape asks for that symbol; a
+    # question about a token (`+`, `-`) asks whether the token has a shape of that kind (the parser, a declaration).
+    def _has_fixity(self, attr: str, s: str) -> bool:
+        return any(s in getattr(node, attr) for node in self.levels())
+
+    def is_shape(self, s: str) -> bool:
+        # a declared shape of an operator (infix, prefix, postfix or mixfix), not a token
+        return (any(s in node.infix or s in node.prefix or s in node.postfix or s in node.mixfix for node in self.levels())
+                and s not in UNSHAPED_INFIXES) or self.function_base(s) is not None
 
     def is_infix(self, s: str) -> bool:
-        return s in self.infix   or (self.parent is not None and self.parent.is_infix(s))
+        return self._has_fixity('infix', s) or (not self.is_shape(s) and self._has_fixity('infix', infix_shape(s)))
 
     def is_prefix(self, s: str) -> bool:
-        return s in self.prefix  or (self.parent is not None and self.parent.is_prefix(s))
+        return self._has_fixity('prefix', s) or (not self.is_shape(s) and self._has_fixity('prefix', prefix_shape(s)))
 
     def is_postfix(self, s: str) -> bool:
-        return s in self.postfix or (self.parent is not None and self.parent.is_postfix(s))
+        return self._has_fixity('postfix', s) or (not self.is_shape(s) and self._has_fixity('postfix', postfix_shape(s)))
+
+    def symbols_named(self, name: str) -> frozenset[str]:
+        # the symbols a query names (`theory -`, `info f`, todo 73, step 4): the name itself, the shapes of the token (`-` ->
+        # `_-_`, `-_`), the shape of a function symbol (`f` -> `f_`), the mixfix shapes it is a part of (`:` -> `_:_→_`)
+        names = {name, *self.operator_shapes(name)}
+        function = self.function_shape(name)
+        if function is not None:
+            names.add(function)
+        for node in self.levels():
+            for shape, (parts, _, _, written) in node.mixfix.items():
+                if name in (shape, written) or (name in parts and name != '_'):
+                    names.add(shape)
+        return frozenset(names)
+
+    def operator_shapes(self, token: str) -> list[str]:
+        # the shapes of the token `token` (`-` -> `_-_`, `-_`), in the order infix, prefix, postfix
+        if self.is_shape(token):
+            return []
+        return [shape for attr, shape in (('infix', infix_shape(token)), ('prefix', prefix_shape(token)), ('postfix', postfix_shape(token)))
+                if self._has_fixity(attr, shape)]
+
+    def symbol_of(self, name: str, nargs: Optional[int] = None) -> str:
+        # the symbol a declaration names by `name`: a shape as it is, a token of one operator its shape (`flat +` -> `_+_`),
+        # of two (`-`) the one with `nargs` arguments; anything else as it is
+        function = self.function_shape(name)
+        if function is not None:
+            return function
+        shapes = self.operator_shapes(name)
+        if not shapes or name in UNSHAPED_INFIXES:
+            return name
+        if len(shapes) == 1 or nargs is None:
+            return shapes[0]
+        for shape in shapes:
+            kind = shape_kind_token(shape)[0]
+            if (kind == 'infix') == (nargs == 2):
+                return shape
+        return shapes[0]
+
+    def symbols_of(self, name: str) -> list[str]:
+        # the symbols a declaration that doesn't say how many arguments names by `name`: each shape of a token of two
+        # (`const proves` for `proves_` and `_proves_`), else the one of `symbol_of`
+        if self.function_shape(name) is None and name not in UNSHAPED_INFIXES and len(shapes := self.operator_shapes(name)) > 1:
+            return list(shapes)
+        return [self.symbol_of(name)]
 
     def is_binder(self, s: str) -> bool:
         memory = self._symbol_memory
@@ -10702,8 +11449,10 @@ class KnowledgeBase:
             return s in self.const   or (self.parent is not None and self.parent.is_const(s))
 
     def is_chainable(self, s: str) -> bool:
+        # (a shape, `_<_`, or the token at the start of a continuation line, `<`)
+        shape = infix_shape(s)
         for c in self.all_chains():
-            if s in c:
+            if s in c or shape in c:
                 return True
         return False
 
@@ -10722,9 +11471,10 @@ class KnowledgeBase:
             max_op: Optional[Token] = None
             for op in chain_so_far:
                 assert isinstance(op.value, str)
-                if op.value in c:
-                    if c.index(op.value) >= max_index:     # e.g. `a = b < c = d` gives `a < d`
-                        max_index = c.index(op.value)
+                value = op.value if op.value in c else infix_shape(op.value)      # (a token of a continuation line)
+                if value in c:
+                    if c.index(value) >= max_index:     # e.g. `a = b < c = d` gives `a < d`
+                        max_index = c.index(value)
                         max_op = op
                 else:
                     max_index = -1
@@ -10743,7 +11493,7 @@ class KnowledgeBase:
                 if op in other_c:
                     idx = other_c.index(op)     # might raise ValueError
                     if idx <= current:
-                        raise KurtException(f'EvalError: chain `{" ".join(c)}` is in conflict with `{" ".join(other_c)}`, creates a cycle')
+                        raise KurtException(f'EvalError: chain `{" ".join(map(op_token_of, c))}` is in conflict with `{" ".join(map(op_token_of, other_c))}`, creates a cycle')
                     current = idx
 
     def is_frozen(self, s: str) -> bool:
@@ -10933,7 +11683,7 @@ class KnowledgeBase:
         return self.is_lbracket(left) and self.is_rbracket(right)
 
     def is_declared(self, s: str) -> bool:
-        # declared in some way before its first use, e.g. by `prop A`, `arity f 1`, `infix + 60 60`
+        # declared in some way before its first use, e.g. by `prop A`, `arity f 1`, `notation _+_ 60 60`
         return (self.is_var(s) or self.is_const(s) or any(self.sort_sig(sort, s) for sort in self.all_sort_names()) or self.is_arity_set(s)
                 or self.is_operator(s) or self.is_binder(s) or self.is_alias(s))
 
@@ -10948,7 +11698,7 @@ class KnowledgeBase:
         return None
 
     def is_imported_operator(self, s: str) -> bool:
-        # an operator that a loaded file declared (`∘` of `group.kurt`), not this one: used on its own, as `(∘)` at the operator
+        # an operator that a loaded file declared (`∘` of `group.kurt`), not this one: used on its own, as `_∘_` at the operator
         # parameter of `group`, it is no new constant (a constant is no operator parameter: a second such line failed)
         here = run_state.current_line[0]
         if here is None:
@@ -10989,28 +11739,61 @@ class KnowledgeBase:
                 return table[s]
         return None
 
-    def get_infix(self, s: str) -> Optional[tuple[int, int]]:   return self.lookup('infix', s)
-    def get_prefix(self, s: str) -> Optional[int]:              return self.lookup('prefix', s)
-    def get_postfix(self, s: str) -> Optional[int]:             return self.lookup('postfix', s)
+    def get_infix(self, s: str) -> Optional[tuple[int, int]]:
+        return self.lookup('infix', s) if self._has_fixity('infix', s) or self.is_shape(s) else self.lookup('infix', infix_shape(s))
+    def get_prefix(self, s: str) -> Optional[int]:
+        return self.lookup('prefix', s) if self._has_fixity('prefix', s) or self.is_shape(s) else self.lookup('prefix', prefix_shape(s))
+    def get_postfix(self, s: str) -> Optional[int]:
+        return self.lookup('postfix', s) if self._has_fixity('postfix', s) or self.is_shape(s) else self.lookup('postfix', postfix_shape(s))
     def get_lbracket(self, s: str) -> Optional[str]:            return self.lookup('brackets', s)
+    def get_mixfix(self, s: str) -> Optional[tuple[list[str], Optional[int], Optional[int], str]]: return self.lookup('mixfix', s)
 
     def is_known(self, s: str) -> bool:
-        # whether `s` is declared or used somewhere on this level or above
-        return any(s in node.declared_symbols() or s in node.used or s in node.brackets.values() for node in self.levels())
+        # whether `s` is declared or used somewhere on this level or above (a token also by its shapes, `union` by `_union_`)
+        names = {s, *self.operator_shapes(s)}
+        function = self.function_shape(s)
+        if function is not None:
+            names.add(function)
+        return any(not names.isdisjoint(node.declared_symbols()) or not names.isdisjoint(node.used) or s in node.brackets.values()
+                   for node in self.levels())
+
+    def _arity_raw(self, fun: str) -> Optional[int]:
+        for node in self.levels():
+            if fun in node.arity:
+                return node.arity[fun]
+        return None
+
+    def function_base(self, s: str) -> Optional[str]:
+        # the function symbol whose shape `s` is: `g__` -> `g` for `arity g 2` (a binder, `sum`, has no shape); else None
+        if not s.endswith('_') or s.startswith('_') or s.startswith(('$', '%')):
+            return None
+        base = s.rstrip('_')
+        if not base:
+            return None
+        arity = self._arity_raw(base)
+        if arity is None or arity != len(s) - len(base) or self.is_binder(base):
+            return None
+        return base
+
+    def function_shape(self, token: str) -> Optional[str]:
+        # the shape of the function symbol `token`, `f_` for `arity f 1`, `g__` for `arity g 2`; None for anything else
+        arity = self._arity_raw(token)
+        if not arity or self.is_binder(token):
+            return None
+        return token + '_' * arity
 
     def get_arity(self, fun: str) -> int:
-        if fun in self.arity:
-            return self.arity[fun]
-        elif self.parent is not None:
-            return self.parent.get_arity(fun)
-        else:
-            return 0
+        arity = self._arity_raw(fun)
+        if arity is None:
+            base = self.function_base(fun)
+            arity = self._arity_raw(base) if base is not None else None
+        return arity or 0
 
     def is_arity_set(self, fun: str) -> bool:
         # unlike `get_arity(fun) > 0`, this also correctly reports symbols explicitly
         # declared with arity 0, and is what "already declared" guards must use --
         # `fun in self.arity` alone only checks the *current* level, not ancestors
-        return fun in self.arity or (self.parent is not None and self.parent.is_arity_set(fun))
+        return self._arity_raw(fun) is not None or self.function_base(fun) is not None
 
     def get_alias(self, s: str) -> Optional[str]:
         if s in self.alias:
@@ -11053,13 +11836,33 @@ class KnowledgeBase:
         return found
 
     def get_arity_shape(self, fun: str) -> Optional[Shape]:
-        if fun in self.arity_shape:
-            return self.arity_shape[fun]
-        return self.parent.get_arity_shape(fun) if self.parent is not None else None
+        for node in self.levels():
+            if fun in node.arity_shape:
+                return node.arity_shape[fun]
+        base = self.function_base(fun)
+        return self.get_arity_shape(base) if base is not None else None
 
-    def add_arity(self, fun: str, a: int, shape: Optional[Shape] = None) -> None:
+    def object_sort(self, symbol: str) -> Optional[str]:
+        # the sort a declaration without places gave `symbol` while it was no operator (`set f`):
+        # it declared an object of that sort -- an `arity`, `prefix`, ... afterwards would make that
+        # object a function symbol (todo: `set f` then `arity f 1`, 2026-11-27)
+        if self.is_operator(symbol) or self.is_arity_set(symbol):
+            return None
+        return next((sort for sort in sorted(self.all_sort_names())
+                     if sort != 'prop' and self.sort_sig(sort, symbol) == [0]), None)
+
+    def refuse_operator_after_object(self, symbol: str, kind: str) -> None:
+        sort = self.object_sort(symbol)
+        if sort is not None:
+            what = 'a function symbol' if kind == 'arity' else f'an {kind} operator' if kind == 'infix' else f'a {kind} operator'
+            first = f'`arity {symbol} N`' if kind == 'arity' else f'`{kind} {symbol} ...`'
+            raise KurtException(f'EvalError: `{sort} {symbol}` declared `{symbol}` an object of sort `{sort}`, so it can not also be {what} -- '
+                                f'for {what} whose values are of sort `{sort}`, declare {first} first, then `{sort} {symbol} 0`')
+
+    def add_arity(self, fun: str, a: int, shape: Optional[Shape] = None, power: Optional[int] = None) -> None:
         if self.is_used(fun):
             raise KurtException(f'EvalError: symbol `{fun}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(fun, 'arity')
         if self.is_prefix(fun):
             raise KurtException('EvalError: arity of prefix operators is one and can not be set')
         if self.is_postfix(fun):
@@ -11072,8 +11875,12 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: arity of symbol `{fun}` has been already set to {self.get_arity(fun)}')
         self.check_bool_sig_max(fun, a)
         self.arity[fun] = a
+        if a > 0:
+            self.move_to_shape(fun, fun + '_' * a)
         if shape is not None and any(x is not None for x in shape):
             self.arity_shape[fun] = shape
+        if power is not None:
+            self.binder_power[fun] = power     # (`notation sum_(_,_)_ 65`: the power of its last argument, a binder's body)
         self.record_property_origin('arity', fun)
         self.declare_origin(fun)
 
@@ -11091,59 +11898,96 @@ class KnowledgeBase:
         for sort in self.all_sort_names():
             signature = self.sort_sig(sort, op)
             if signature and max(signature) > nargs:
-                raise KurtException(f'EvalError: existing `{sort}` signature of `{op}` has more than {nargs} arg(s)')
+                raise KurtException(f'EvalError: existing `{sort}` signature of `{out_symbol(op, self)}` has more than {nargs} arg(s)')
+
+    def move_to_shape(self, token: str, shape: str) -> None:
+        # a token declared before its fixity (`var ⋆`, then `notation _⋆_ 70 70`): the declaration is one of the shape now --
+        # also of a second shape of the token (`prefix proves`, then `infix proves`: the first one took it already)
+        siblings = [other for other in self.operator_shapes(token) if other != shape]
+        def source(table: Any) -> Optional[str]:
+            return token if token in table else next((other for other in siblings if other in table), None)
+        for table in (self.var, self.const):
+            found = source(table)
+            if found is not None:
+                table.discard(token)
+                table.add(shape)
+                symbols_changed()
+        found = source(self.prop)
+        if found is not None:
+            self.prop[shape] = list(self.prop.pop(token) if found == token else self.prop[found])
+        # (and how it is written, `lean fst ...`, `tex abs ...`, before `arity fst 1`: also a profile, `lean complex - ...`)
+        for key in [k for k in self.lean if k == token or k.startswith(token + LEAN_PROFILE)]:
+            self.lean[shape + key[len(token):]] = self.lean.pop(key)
+        if token in self.tex:
+            self.tex[shape] = self.tex.pop(token)
+        for signatures in self.sort_sigs.values():
+            found = source(signatures)
+            if found is not None:
+                signatures[shape] = list(signatures.pop(token) if found == token else signatures[found])
+        for origins in self.property_origins.values():      # (where each was declared: `const fst ; set.kurt:237`)
+            found = source(origins)
+            if found is not None:
+                origins[shape] = origins.pop(token) if found == token else origins[found]
 
     def add_prefix(self, op: str, rbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'prefix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be prefix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be prefix')
         if self.is_operator(op) and not self.is_infix(op):    # infix and prefix at the same time is allowed
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
-        if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not also be prefix')
-        if self.is_flat(op):
-            # A prefix and infix occurrence have the same AST head. Flattening would erase a
-            # unary prefix around an infix expression: `f (a f b)` became `a f b`.
-            raise KurtException(f'EvalError: flat infix operator `{op}` can not also be prefix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
+        if self.is_binder(op) or self.is_binder(infix_shape(op)):
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not also be prefix')
         self.check_bool_sig_max(op, 1)
-        self.prefix[op] = rbp
-        self.record_property_origin('prefix', op)
-        self.declare_origin(op)
-        self.nud[op] = lambda ts, kb, op_token: [op_token, parse_expression(ts, kb, rbp)]
+        shape = prefix_shape(op)
+        self.prefix[shape] = rbp
+        self.record_property_origin('prefix', shape)
+        self.declare_origin(shape)                            # (a file owns the shape, not the token: `-_` and `_-_` may come from two)
+        self.move_to_shape(op, shape)
+        symbols_changed()                                     # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def add_infix(self, op: str, lbp: int, rbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'infix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be infix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be infix')
         if self.is_operator(op) and not self.is_prefix(op):   # infix and prefix at the same time is allowed
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
         self.check_bool_sig_max(op, 2)
-        self.infix[op] = (lbp, rbp)                           # to nicely list all operators
-        self.record_property_origin('infix', op)
-        self.declare_origin(op)
+        shape = infix_shape(op)
+        self.infix[shape] = (lbp, rbp)                        # to nicely list all operators
+        self.record_property_origin('infix', shape)
+        self.declare_origin(shape)
+        if shape != op:
+            self.move_to_shape(op, shape)
         if op == SPACE_SYMBOL:      # (the body of a binder with its own power is read with it, `binder_body_power`)
             self.led[op] = space_led
-        else:
+        elif shape == op:           # (`,`: no shape, read by its own entry)
             self.led[op] = lambda ts, kb, left, op_token: chain_relations(kb, left, op_token, parse_expression(ts, kb, rbp))
-        self.lbp[op] = lbp                                    # for lbp lookup during parsing
+        if shape == op:
+            self.lbp[op] = lbp
+        symbols_changed()                                     # (the others the parser reads by `shape_forest`)
+        self.check_shape_forest()
 
     def add_postfix(self, op: str, lbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'postfix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be postfix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be postfix')
         if self.is_operator(op):
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
         self.check_bool_sig_max(op, 1)
-        self.postfix[op] = lbp                                # to nicely list all operators
-        self.record_property_origin('postfix', op)
-        self.declare_origin(op)
-        def led(_ts: PeekableGenerator, _kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
-            return [op_token, left]
-        self.led[op] = led
-        self.lbp[op] = lbp                                    # for lbp lookup during parsing
+        shape = postfix_shape(op)
+        self.postfix[shape] = lbp                             # to nicely list all operators
+        self.record_property_origin('postfix', shape)
+        self.declare_origin(shape)
+        self.move_to_shape(op, shape)
+        symbols_changed()                                     # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def get_declared_in(self, s: str) -> Optional[str]:
         return next((node.declared_in[s] for node in self.levels() if s in node.declared_in), None)
@@ -11175,18 +12019,18 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: all operators of a chain must be different, found duplicates in `{c}`')
         for op in c:
             if not self.is_infix(op):
-                raise KurtException(f'EvalError: all operators of a chain must be infix, operator `{op}` is not')
+                raise KurtException(f'EvalError: all operators of a chain must be infix, operator `{out_symbol(op, self)}` is not')
             if self.is_var(op):
-                raise KurtException(f'EvalError: variable operator `{op}` can not be in a chain with fixed transitivity rules')
+                raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be in a chain with fixed transitivity rules')
             if self.is_binder(op):
-                raise KurtException(f'EvalError: binding operator `{op}` can not be in a chain')
+                raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be in a chain')
         self.check_with_other_chains(c)
         if len(c) < 1:
             raise KurtException('EvalError: chain of operators must have at least one element')
         for op in c:
             signature = self.bool_sig(op)
             if signature and 0 not in signature:
-                raise KurtException(f'EvalError: operator `{op}` in a chain must have a statement as its result (`prop {op} 0`)')
+                raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` in a chain must have a statement as its result (`prop {op} 0`)')
             if not self.is_const(op):
                 self.add_const(op)
             if not signature:
@@ -11199,12 +12043,14 @@ class KnowledgeBase:
             return self.binder_power[fun]
         return self.parent.get_binder_power(fun) if self.parent is not None else None
 
-    def add_binder(self, fun: str, power: int) -> None:
-        if power < 1 and not self.is_infix(fun):
-            raise KurtException(f'EvalError: the binding power of the body of `{fun}` is a positive number (`{space_rbp}` is the power of an application, `f x`: a tight argument), not {power}')
-        if self.is_infix(fun) and power > 0:
-            raise KurtException(f'EvalError: `{fun}` is an infix binder: its body is the right operand, `infix {fun} ...` gives its power')
-        if power > 0:
+    def add_binder(self, fun: str, power: Optional[int] = None) -> None:
+        # `binder sum`: the function symbol `sum` binds the variable of its first argument; its body, the last argument, is read
+        # with the power of its notation (`notation sum_(_,_)_ 65`), without one as a tight argument, as `f x` (todo 73, step 4);
+        # `power` (for code that builds a knowledge base, the tests) is that power of the notation
+        shape = self.function_shape(fun)
+        if shape is not None:
+            self.move_to_shape(shape, fun)          # (a binder has no shape: what `arity` moved, back -- before the checks below)
+        if power is not None and power != space_rbp and not self.is_infix(fun):
             self.binder_power[fun] = power
         if self.is_flat(fun) or self.is_sym(fun) or self.is_chainable(fun):
             # Flattening/sorting a binder changes which token is bound and what its scope is;
@@ -11216,7 +12062,7 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: variable operator `{fun}` can not define a fixed binding scope')
         if self.is_used(fun):
             raise KurtException(f'EvalError: symbol `{fun}` has been already used in a formula')
-        if 1 in self.bool_sig(fun):
+        if 1 in self.bool_sig(fun) or 1 in self.bool_sig(self.function_shape(fun) or fun):
             raise KurtException(f'EvalError: first position of binding operator `{fun}` can not be a statement place')
         if self.is_infix(fun) and not self.is_prefix(fun):
             # an infix binder, e.g. set.kurt's `|` in `{ $z ∈ $A | P $z }`: its left operand is
@@ -11258,27 +12104,26 @@ class KnowledgeBase:
 
     def add_nested(self, op: str) -> None:
         if not self.is_binder(op) or self.is_infix(op):
-            raise KurtException(f'EvalError: `{op}` is not a binding operator with a prefix form: only `binder` operators can be `nested`')
+            raise KurtException(f'EvalError: `{out_symbol(op, self)}` is not a binding operator with a prefix form: only `binder` operators can be `nested`')
         if self.get_arity(op) != 2:
-            raise KurtException(f'EvalError: `{op}` has {self.get_arity(op)} arguments: only a binder of two (the variable and its body) can be `nested`')
+            raise KurtException(f'EvalError: `{out_symbol(op, self)}` has {self.get_arity(op)} arguments: only a binder of two (the variable and its body) can be `nested`')
         self.nested.add(op)
         self.record_property_origin('nested', op)
         self.declare_origin(op)
         symbols_changed()
 
     def add_flat(self, op: str) -> None:
+        op = self.symbol_of(op, 2)          # (a token, `flat +`, names its infix shape, `_+_`)
         if not self.is_infix(op):
-            raise KurtException(f'EvalError: operator `{op}` must be infix operator to declare flatness')
-        if self.is_prefix(op):
-            raise KurtException(f'EvalError: prefix/infix operator `{op}` can not be `flat` -- flattening would confuse its unary and binary forms')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` must be infix operator to declare flatness')
         if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not be `flat`')
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be `flat`')
         if self.is_var(op):
-            raise KurtException(f'EvalError: variable operator `{op}` can not be declared `flat`; flatness belongs to the concrete operator it matches')
+            raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be declared `flat`; flatness belongs to the concrete operator it matches')
         if self.is_used(op):
-            raise KurtException(f'EvalError: operator `{op}` has been already used in a formula, declaring it "flat" now would change what that formula means')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` has been already used in a formula, declaring it "flat" now would change what that formula means')
         if self.is_flat(op):
-            raise KurtException(f'EvalError: operator `{op}` is already declared "flat"')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` is already declared "flat"')
         self.check_bool_sig_sym_flat(op)
         if not self.is_const(op):
             self.add_const(op)
@@ -11288,16 +12133,17 @@ class KnowledgeBase:
         symbols_changed()
 
     def add_sym(self, op) -> None:
+        op = self.symbol_of(op, 2)          # (a token, `flat +`, names its infix shape, `_+_`)
         if not self.is_infix(op):
-            raise KurtException(f'EvalError: operator `{op}` must be infix operator to declare symmetry')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` must be infix operator to declare symmetry')
         if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not be `sym` -- swapping its arguments changes the bound variable and scope')
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be `sym` -- swapping its arguments changes the bound variable and scope')
         if self.is_var(op):
-            raise KurtException(f'EvalError: variable operator `{op}` can not be declared `sym`; symmetry belongs to the concrete operator it matches')
+            raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be declared `sym`; symmetry belongs to the concrete operator it matches')
         if self.is_used(op):
-            raise KurtException(f'EvalError: operator `{op}` has been already used in a formula, declaring it "sym" now would change what that formula means')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` has been already used in a formula, declaring it "sym" now would change what that formula means')
         if self.is_sym(op):
-            raise KurtException(f'EvalError: operator `{op}` is already declared "sym"')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` is already declared "sym"')
         self.check_bool_sig_sym_flat(op)
         if not self.is_const(op):
             self.add_const(op)
@@ -11311,10 +12157,9 @@ class KnowledgeBase:
         # parsing (the right binding power is baked directly into the `led` closure it
         # creates) -- `binder_nud` needs it back for a condition's right-hand side, searching
         # the parent levels the same way `get_led`/`get_lbp` do
-        if op in self.infix:
-            return self.infix[op][1]
-        assert self.parent is not None, f'BUG: get_infix_rbp called for non-infix operator `{op}`'
-        return self.parent.get_infix_rbp(op)
+        powers = self.get_infix(op)
+        assert powers is not None, f'BUG: get_infix_rbp called for non-infix operator `{op}`'
+        return powers[1]
 
     def add_brackets(self, lbracket, rbracket) -> None:
         if self.is_used(lbracket):
@@ -11343,12 +12188,15 @@ class KnowledgeBase:
                 token.value = f'{lbracket}$$${rbracket}'
                 return [token]
             if lbracket == '(' and isinstance(ts.peek.value, str) and kb.is_operator(ts.peek.value):
-                # an operator alone in round brackets is the operator itself, as a term: `(+)`,
-                # e.g. `group(ℝ, (+), 0, (-))` -- while `(- x)` is still `- x`
+                # an operator alone in round brackets, `(+)`, was the older form of `_+_` (`shaped_operators`): an error
+                # since 2026-12-04 that says the form with holes -- while `(- x)` is still `- x`
                 op_token = next(ts)
                 if ts.peek.value == rbracket:
-                    next(ts)
-                    return op_token
+                    name = str(op_token.value)
+                    holes = [h for yes, h in ((kb.is_infix(name), f'_{name}_'), (kb.is_prefix(name), f'{name}_'),
+                                              (kb.is_postfix(name), f'_{name}')) if yes]
+                    raise KurtException(f'ParseError: `({name})` is no longer an operator as a term: write it with its holes, '
+                                        + ' or '.join(f'`{h}`' for h in holes), op_token.column)
                 ts.prepend(op_token)
             suspended = run_state.space_suspended[0]
             run_state.space_suspended[0] = False           # inside brackets, `f x` is application again
@@ -11365,6 +12213,42 @@ class KnowledgeBase:
             return [token, expr]
         self.nud[lbracket] = nud
         self.lbp[rbracket] = bracket_lbp
+
+    def add_mixfix(self, shape: str, parts: list[str], lbp: Optional[int], rbp: Optional[int], written: Optional[str] = None) -> None:
+        # `arity _:_→_ 25 25`: a symbol written around its arguments, its fixed tokens between the holes (todo 73,
+        # step C). A term of it is `[_:_→_, f, A, B]`, its head the shape. The first fixed token starts it: after
+        # a hole, it is read like an infix operator (with `lbp`), else like a prefix one; a hole between two fixed
+        # tokens is read up to the next one, as inside brackets; a hole at the end with `rbp`.
+        fixed = [part for part in parts if part != '_']
+        shown = written or shape                                # as the declaration wrote it, `_:_→_` (the canonical `_:_to_`)
+        shown_parts = mixfix_parts(shown) or parts
+        shown_fixed = [part for part in shown_parts if part != '_']
+        if self.get_mixfix(shape) is not None:
+            raise KurtException(f'EvalError: `{shape}` is already declared')
+        if self.is_used(shape):
+            raise KurtException(f'EvalError: symbol `{shape}` has been already used in a formula')
+        if (lbp is None) != (parts[0] != '_') or (rbp is None) != (parts[-1] != '_'):
+            want = ' '.join(w for w, yes in (('a left power', parts[0] == '_'), ('a right power', parts[-1] == '_')) if yes) or 'no power'
+            raise KurtException(f'EvalError: `notation {shape}` takes {want.replace("power a", "power and a")}: a power for each hole at its ends, '
+                                f'e.g. `notation _:_→_ 25 25`')
+        for i, token in enumerate(fixed):
+            starts = i == 0
+            # (a first token may start other shapes too, `_:_` and `_:_→_`: `check_shape_forest` says if they can be read together)
+            taken = False if starts and parts[0] == '_' else \
+                    (self.is_lbracket(token) or self.is_binder(token)) if starts else \
+                    (self.is_operator(token) or self.is_var(token) or self.is_binder(token) or self.lookup('lbp', token) is not None)
+            if taken or self.is_var(token) or self.get_builtins(token) or self.is_arity_set(token):
+                raise KurtException(f'EvalError: `{shown_fixed[i]}` of `{shown}` is already a symbol of its own here -- the fixed tokens of a shape are new symbols')
+            if self.is_used(token):
+                raise KurtException(f'EvalError: symbol `{shown_fixed[i]}` has been already used in a formula, declaring `{shown}` now would change what that formula means')
+        self.mixfix[shape] = (list(parts), lbp, rbp, shown)  # (the shape becomes a constant at its first use, as an operator)
+        for token in fixed:
+            if not self.is_const(token):
+                self.add_const(token)
+        self.record_property_origin('mixfix', shape)
+        self.declare_origin(shape)                              # (a file owns the shape, not its tokens: `_:_` and `_:_→_` may come from two)
+        symbols_changed()                                       # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def add_var(self, s: str) -> None:
         if self.is_sort_name(s):
@@ -11450,7 +12334,7 @@ class KnowledgeBase:
         else:
             max_args = None
         if max_args is not None and any(position < 0 or position > max_args for position in v):
-            raise KurtException(f'EvalError: `prop` position of `{s}` must be between 0 and its arity {max_args}')
+            raise KurtException(f'EvalError: `prop` position of `{out_symbol(s, self)}` must be between 0 and its arity {max_args}')
         if self.is_binder(s) and 1 in v:
             raise KurtException(f'EvalError: first position of binding operator `{s}` can not be a statement place')
         self.prop[s] = v          # add a key and set the value to the list of statement places
@@ -11547,7 +12431,7 @@ class KnowledgeBase:
         else:
             max_args = None
         if max_args is not None and any(position > max_args for position in positions):
-            raise KurtException(f'EvalError: `{sort}` position of `{symbol}` must be between 0 and its arity {max_args}')
+            raise KurtException(f'EvalError: `{sort}` position of `{out_symbol(symbol, self)}` must be between 0 and its arity {max_args}')
         if not profiles:
             for position in positions:
                 conflicts = self.position_sorts(symbol, position) - {sort}
@@ -11588,22 +12472,102 @@ class KnowledgeBase:
             self.sort_how[symbol] = how
         symbols_changed()
 
+    def shape_forest(self) -> tuple[dict[str, list[ShapeEntry]], dict[str, list[ShapeEntry]], dict[str, str]]:
+        # the shapes of the operators, by their first token (todo 73, step 2): the shapes that start an expression
+        # (`-_`, `if_then_else_`), the ones that follow one (`_+_`, `_!`, `_:_`, `_:_→_`), and the later fixed tokens
+        # of a shape with the shape as written (`→` -> `_:_→_`). The parser reads a token by all its shapes at once,
+        # so two files may share a token by different shapes (`_:_` of lambda.kurt, `_:_→_` of set.kurt)
+        memory = self._shape_memory
+        if memory[0] == symbol_version[0]:
+            return memory[1]
+        nuds: dict[str, dict[str, ShapeEntry]] = {}
+        leds: dict[str, dict[str, ShapeEntry]] = {}
+        inner: dict[str, str] = {}
+        for node in reversed(list(self.levels())):
+            for shape, (lbp, rbp) in node.infix.items():
+                if shape not in UNSHAPED_INFIXES:
+                    leds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'infix', ('_',), ('_',), shape, lbp, rbp)
+            for shape, rbp in node.prefix.items():
+                nuds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'prefix', ('_',), ('_',), shape, None, rbp)
+            for shape, lbp in node.postfix.items():
+                leds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'postfix', (), (), shape, lbp, None)
+            for shape, (parts, lbp, rbp, written) in node.mixfix.items():
+                shown_parts = mixfix_parts(written) or parts
+                start = 1 if parts[0] == '_' else 0
+                entry = ShapeEntry(shape, 'mixfix', tuple(parts[start + 1:]), tuple(shown_parts[start + 1:]), written, lbp, rbp)
+                (leds if start else nuds).setdefault(parts[start], {})[shape] = entry
+                for part in parts[start + 1:]:
+                    if part != '_':
+                        inner[part] = written
+        forest = ({token: list(entries.values()) for token, entries in nuds.items()},
+                  {token: list(entries.values()) for token, entries in leds.items()}, inner)
+        self._shape_memory = (symbol_version[0], forest)
+        return forest
+
+    def check_shape_forest(self, where: str = '') -> None:
+        # the shapes that start with the same token must be read in one way: the same power before the token, no shape
+        # that ends where another one goes on with a hole (`_!` and `_!_`), and no later fixed token of a shape that is
+        # also an operator of its own (it ends the hole before it); `where`: ` (load ...)`, for the message
+        nuds, leds, inner = self.shape_forest()
+        for token, entries in leds.items():
+            powers = {entry.lbp for entry in entries}
+            if len(powers) > 1:
+                shown = ', '.join(f'`{entry.shown}` ({entry.lbp})' for entry in entries)
+                raise KurtException(f'EvalError: {shown} start with `{token}` after an argument, with different powers{where} -- '
+                                    f'shapes that share their first token are read with the same power')
+        for forest in (nuds, leds):
+            for entries in forest.values():
+                for a in entries:
+                    for b in entries:
+                        if len(a.rest) < len(b.rest) and b.rest[:len(a.rest)] == a.rest and b.rest[len(a.rest)] == '_':
+                            raise KurtException(f'EvalError: `{out_symbol(a.shown, self)}` and `{out_symbol(b.shown, self)}` can\'t be read together{where} -- '
+                                                f'after `{out_symbol(a.shown, self)}`, an argument could be the next one of `{out_symbol(b.shown, self)}`')
+        for token, shown in inner.items():
+            if token in leds or token in nuds or self.lookup('lbp', token) is not None:
+                raise KurtException(f'EvalError: `{token}` is a part of `{shown}` and an operator of its own{where} -- '
+                                    f'a fixed token inside a shape ends the argument before it')
+
+    def alone_shape(self, token: Token) -> Optional[str]:
+        # the shape a token is only a part of, as written (`→` -> `_:_→_`; `:` -> `_:_→_` when no other shape starts
+        # with it): the token alone is an error that names it
+        if token.label != 'SYMBOL' or token.shaped or not isinstance(token.value, str):
+            return None
+        nuds, leds, inner = self.shape_forest()
+        if token.value in nuds:
+            return None
+        if token.value in inner:
+            return inner[token.value]
+        entries = leds.get(token.value, [])
+        if entries and all(entry.kind == 'mixfix' for entry in entries):
+            return entries[0].shown
+        return None
+
     def get_nud(self, token: Token) -> Nud:
-        if token.label == 'SYMBOL':
-            if isinstance(token.value, str) and token.value in self.nud:
-                return self.nud[token.value]
-            elif self.parent is not None:
-                return self.parent.get_nud(token)
+        if token.label == 'SYMBOL' and isinstance(token.value, str):
+            stored = self.lookup('nud', token.value)
+            if stored is not None:
+                return stored
+            entries = self.shape_forest()[0].get(token.value)
+            if entries:
+                return lambda ts, kb, t: read_shapes(ts, kb, t, None, entries)
+            shown = self.alone_shape(token)
+            if shown is not None:
+                raise shape_part_alone(token, shown)
         def nud(ts: PeekableGenerator, kb: KnowledgeBase, t: Token) -> Expr:
             return t
         return nud   # the default
 
     def get_led(self, token: Token) -> Led:
-        if token.label == 'SYMBOL':
-            if isinstance(token.value, str) and token.value in self.led:
-                return self.led[token.value]
-            elif self.parent is not None:
-                return self.parent.get_led(token)
+        if token.label == 'SYMBOL' and isinstance(token.value, str):
+            stored = self.lookup('led', token.value)
+            if stored is not None:
+                return stored
+            entries = self.shape_forest()[1].get(token.value)
+            if entries:
+                return lambda ts, kb, left, t: read_shapes(ts, kb, t, left, entries)
+            shown = self.alone_shape(token)
+            if shown is not None:
+                raise shape_part_alone(token, shown)
         elif token.label == 'STRING':
             def led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
                 return [op_token, left]
@@ -11616,10 +12580,18 @@ class KnowledgeBase:
         if token.label == 'SYMBOL' and token.value == '(' and token.glued:
             return glued_lbp         # `f(x)`, without a space: binds more tightly than `f x`, also in a condition
         if token.label == 'SYMBOL' and not token.shaped:
-            if isinstance(token.value, str) and token.value in self.lbp:
-                return self.lbp[token.value]
-            elif self.parent is not None:
-                return self.parent.get_lbp(token)
+            if isinstance(token.value, str):
+                stored = self.lookup('lbp', token.value)
+                if stored is not None:
+                    return stored
+                _, leds, inner = self.shape_forest()
+                entries = leds.get(token.value)
+                if entries:
+                    lbp = entries[0].lbp
+                    assert lbp is not None
+                    return lbp
+                if token.value in inner:
+                    return bracket_lbp      # a later fixed token of a shape ends the hole before it, as a right bracket does
         elif token.label == 'STRING':
             return string_lbp
         elif token.label == 'END':
@@ -11679,16 +12651,17 @@ class KnowledgeBase:
 
     def theory_str(self, op:Optional[str]=None, keyword:Optional[str]=None,
                    source:Optional[str]=None, locations:bool=False,
-                   ambiguous:Optional[set[str]]=None, symbol:Optional[str]=None) -> str:
-        # the formulas level by level, levels without any are left out
+                   ambiguous:Optional[set[str]]=None, symbol:Optional[str|frozenset[str]]=None) -> str:
+        # the formulas level by level, levels without any are left out; `symbol`: only those in which it appears (one of them)
         if ambiguous is None:
             ambiguous = self._ambiguous_origin_basenames()
         s: str = self.parent.theory_str(op=op, keyword=keyword, source=source, locations=locations,
                                        ambiguous=ambiguous, symbol=symbol) if self.parent is not None else ''
         lines: list[str] = []
         for f in self.theory:
-            if (source is None or f.filename == source) and (op is None or is_op_expr(f.expr, op)) \
-                    and (symbol is None or symbol in free_symbols(f.expr, self)):
+            if (source is None or f.filename == source) and (op is None or any(is_op_expr(f.expr, o) for o in self.symbols_of(op))) \
+                    and (symbol is None or (symbol in free_symbols(f.expr, self) if isinstance(symbol, str)
+                                            else not symbol.isdisjoint(free_symbols(f.expr, self)))):
                 if keyword is None or f.keyword==keyword:
                     text = f.formula_str(self)
                     annotations = ([f'schema: {f.schema_str(self)}'] if f.schema_str(self) else [])
@@ -11730,7 +12703,7 @@ class KnowledgeBase:
                 elif not self.is_used(s):
                     if s not in bound_vars:
                         # if s contains '$$$' (it is from brackets) do not add it as a new constant;
-                        # nor an operator of a loaded theory, `(∘)` at the operator parameter of `group` (a second
+                        # nor an operator of a loaded theory, `_∘_` at the operator parameter of `group` (a second
                         # such line failed, since the first had made `∘` a constant)
                         if '$$$' not in s and not self.is_imported_operator(s):
                             self.add_const(s)     # 1. add a new constant if it is not a bound var
@@ -11823,9 +12796,9 @@ class KnowledgeBase:
                                 if len(bool_sig_local) > 0:
                                     # we found at least one statement place, so we can declare the operator's statement places
                                     if op[0] in '$':
-                                        raise KurtException(f'EvalError: variable `{op}` appearing with a statement as an argument, but can not have statement places, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
+                                        raise KurtException(f'EvalError: variable `{out_symbol(op, self)}` appearing with a statement as an argument, but can not have statement places, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
                                     if op[0] in '%':
-                                        raise KurtException(f'EvalError: variable `{op}` appearing as an operator with a statement as an argument, but can not be an operator, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
+                                        raise KurtException(f'EvalError: variable `{out_symbol(op, self)}` appearing as an operator with a statement as an argument, but can not be an operator, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
                                     bool_sigs |= {op: bool_sig_local}
                                 return bool_sigs
 
@@ -11911,7 +12884,6 @@ def local_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: To
 initial_kb.lbp[LOCAL_SYMBOL] = string_lbp                  # `local` binds as loosely as a label itself
 initial_kb.led[LOCAL_SYMBOL] = local_led
 space_lbp:    int = 90                                     # left  binding power: function application binds most tightly, `f x + y` is `(f x) + y`
-BINDER_POWER_EXAMPLE = 65                                    # (the example of the error message of `binder` without a power)
 space_rbp:    int = 90                                     # right binding power, see `space_lbp`
 glued_lbp:    int = 95                                     # `f(x)` without a space: `inv det($A)` is `inv (det $A)`
 initial_kb.used.add(BOUND_SYMBOL)                          # internal, can't be written (see `mark_bound_variables`)
@@ -12009,6 +12981,8 @@ def expr_sexpr(expr: Expr, kb: KbReader) -> str:                      # create s
             return f'"{v}"'       # quotation marks
         case Token(value=v, origin=origin):
             if origin is None:
+                if isinstance(v, str) and '_' in v and kb.is_shape(v) and shape_kind_token(v)[0]:
+                    return shape_kind_token(v)[1]         # an operator made by Kurt, `[_and_, A, B]`: its token
                 return number_str(v) if isinstance(v, Fraction) else str(v)
             else:
                 return str(origin)
@@ -12019,6 +12993,20 @@ def expr_sexpr(expr: Expr, kb: KbReader) -> str:                      # create s
             return f'({" ".join([expr_sexpr(e, kb) for e in entries])})'
     assert False, f'BUG: unknown expression, got {expr_str(expr, kb)}'
 
+def operator_term_text(token: Token, kb: KbReader) -> str:
+    # an operator as a term, with its holes: `_+_`, `-_`, `_!` (as `shaped_operators` reads them) -- in the shape it was
+    # written in, else in its only shape; a bracket, or a `-` that is prefix and infix with no written shape, as `(-)`
+    name = expr_sexpr(token, kb)
+    assert isinstance(token.value, str)
+    kind = shape_kind_token(token.value)[0] if kb.is_shape(token.value) else ''
+    if kind and token.origin is None:
+        return token.value                      # (the shape itself, `_+_`)
+    if not kind:
+        shapes = [kind for kind, yes in (('infix', kb.is_infix(token.value)), ('prefix', kb.is_prefix(token.value)),
+                                         ('postfix', kb.is_postfix(token.value))) if yes]
+        kind = token.shaped or (shapes[0] if len(shapes) == 1 else '')
+    return {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}.get(kind, f'({name})')
+
 def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create raw input expression
     if is_bound_condition(expr):
         assert isinstance(expr, list)
@@ -12027,7 +13015,7 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
         case Token(label='SYMBOL', value=a) if isinstance(a, str) and kb.is_bracket_placeholder(a):
             return a.replace('$$$', '')            # empty brackets, `[]` (was `[$$$]`, 2026-10-14)
         case Token(label='SYMBOL', value=a) if isinstance(a, str) and kb.is_operator(a):
-            return f'({expr_sexpr(expr, kb)})'     # an operator as a term, e.g. in `group(G, (+), 0, (-))` (as written: `(∘)`)
+            return operator_term_text(expr, kb)     # an operator as a term, e.g. in `group(G, _+_, 0, -_)`
         case Token(label='INT' | 'FLOAT', value=v) if not isinstance(v, str) and v < 0:
             return f'({expr_sexpr(expr, kb)})'     # `P (-1)`, not `P -1`, which reads as `P - 1`
         case Token():
@@ -12038,6 +13026,11 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             return f'({expr_sexpr(expr[0], kb)} {expr_normal(e1, kb)})'
         case [Token(label='SYMBOL', value=a), e1] if isinstance(a, str) and kb.is_postfix(a):
             return f'({expr_normal(e1, kb)} {expr_sexpr(expr[0], kb)})'
+        case [Token(label='SYMBOL', value=a), *args] if isinstance(a, str) and (parts := mixfix_parts(a)) is not None \
+                and parts.count('_') == len(args):
+            # a mixfix term, `f : A → B`: its fixed tokens between the arguments
+            it = iter(args)
+            return '(' + ' '.join(expr_normal(next(it), kb) if part == '_' else part for part in parts) + ')'
         case [Token(label='SYMBOL', value=a), _, _, *_] if a == COMMA_SYMBOL:
             return ', '.join(expr_normal(e, kb) for e in expr[1:])            # a list `a, b, c` (a tuple: `(a, b)`, a bracket)
         case [Token(label='SYMBOL', value=a), e1, e2] if isinstance(a, str) and kb.has_role(a, 'setbuilder'):
@@ -12203,13 +13196,13 @@ todo_token:  Token = Token('TODO', '')              # for empty todo expressions
 SPECIAL_SYMBOLS = ''.join(sorted(set(''.join(v for v in REPLACEMENTS.values() if len(v) == 1))))   # (`⁻¹`: symbols 5a)
 # Greek letters are already accepted as individual symbols. They may also name explicit
 # variables (`$Γ`, `%φ`, `$Γ2`), without making arbitrary operator glyphs valid identifiers.
-GREEK_VARIABLE_LETTERS = ''.join(c for c in SPECIAL_SYMBOLS if c.isalpha() and not c.isascii())
+GREEK_VARIABLE_LETTERS = ''.join(c for c in SPECIAL_SYMBOLS if c.isalpha() and not c.isascii() and unicodedata.category(c) != 'Lm')   # (not `ᵀ`)
 
 # Which other characters are symbols. Letters stay ASCII and Greek: a Cyrillic `а` must not be a second `a`. But every
 # mathematical symbol (Unicode category `Sm`), every other symbol (`So`: arrows, `⋈`, `⊗`, ... and emoji), currency
 # and modifier symbols (`Sc`, `Sk`), and the letters of the blocks of the mathematics (the Letterlike Symbols `ℝ ℂ ℓ`,
 # the Mathematical Alphanumeric Symbols `𝒜 𝔸 𝐀`: a different look from an ASCII letter) is a symbol of its own, one character
-# each; it means nothing until a theory or a line declares it (`infix ⋈ 50 50`, `alias`, `tex`)
+# each; it means nothing until a theory or a line declares it (`notation _⋈_ 50 50`, `alias`, `tex`)
 def symbol_character(c: str) -> bool:
     if len(c) != 1 or c.isascii():
         return False
@@ -12226,15 +13219,18 @@ LOOKALIKES = {
     '＞': ('the fullwidth greater-than sign U+FF1E', '>'), '｜': ('the fullwidth bar U+FF5C', '|'), '～': ('the fullwidth tilde U+FF5E', '~'),
 }
 
+# the symbol of a `tex`/`lean` line: a word, also a function symbol with the shape of its arguments, written without spaces
+# (`g(_,_)`, `sum_(_,_)_`, todo 73)
+SHAPED_SYMBOL = r'\S+'
+
 # scanner based on regular expressions (let's support unicode!)
 # note that the ordering of the expressions here is important
 scanner: re.Pattern = re.compile(fr'''
   (?P<LOAD>load\s+(?P<LOAD_BODY>[^\n;]*))    | # captures everything after `load` up to ';' or EOL
   (?P<SAVE>(?i:save)\s+(?P<SAVE_BODY>[^\n;]*))    | # `save` takes one file name, with or without quotes (like `load`)
-  (?P<LIST>(?i:list)\s+(?P<LIST_BODY>[^\n;]*))    | # `list` arguments are categories/file names, not expressions
-  (?P<TEX>tex\s+(?P<TEX_SYMBOL>\S+)\s+(?P<TEX_BODY>[^\n;]*[^\s;])) | # `tex sum \sum_{{$1=$2}}^{{$3}} $4`: the LaTeX of a symbol, raw
+  (?P<TEX>tex\s+(?P<TEX_SYMBOL>{SHAPED_SYMBOL})\s+(?P<TEX_BODY>[^\n;]*[^\s;])) | # `tex sum \sum_{{$1=$2}}^{{$3}} $4`: the LaTeX of a symbol, raw
   (?P<LEANPROOF>lean\s+"(?P<LEANPROOF_LABEL>[^"\n]+)"[^\S\n](?P<LEANPROOF_BODY>[^\n]*[^\s])) | # `lean "add-eq" intro a b c h; rw [h]`: a line of a fact's proof in Lean, raw to the end of the line (`;` too; more spaces: indented)
-  (?P<LEAN>lean\s+(?P<LEAN_SYMBOL>\S+)\s+(?P<LEAN_BODY>[^\n;]*[^\s;])) | # `lean + $1 + $2`: the Lean of a symbol, raw
+  (?P<LEAN>lean\s+(?P<LEAN_SYMBOL>{SHAPED_SYMBOL})\s+(?P<LEAN_BODY>[^\n;]*[^\s;])) | # `lean + $1 + $2`: the Lean of a symbol, raw
   (?P<COMMENT> [;].*$)                            | # comments
   (?P<FLOAT>   [0-9]+\.[0-9]+)                    | # floating point literals
   (?P<INT>     [0-9]+)                            | # integer literals
@@ -12243,10 +13239,11 @@ scanner: re.Pattern = re.compile(fr'''
                [A-Za-z][A-Za-z0-9]*'*             | # symbols 1: plain identifiers stay ASCII, with primes: `a'`, `f''`
                [{re.escape(GREEK_VARIABLE_LETTERS)}](?:[0-9]+'*|'+) | # symbols 1b: a Greek letter with digits or primes, `λ1`, `ε'` (alone: symbols 5)
                [(){{}}\[\]]                       | # symbols 2: round/curly/square brackets -- always single char, never
-                                                     # merge with each other or with symbols 4 (custom `brackets X Y`
+                                                     # merge with each other or with symbols 4 (custom `notation X_Y`
                                                      # pairs need this: adjacent punctuation like three dots must not
                                                      # merge into and swallow a following close-bracket character)
                [,]                                | # symbols 3: comma
+               -∞                                 | # symbols 3b: minus infinity, one symbol (sequences.kurt), not `-` applied to `∞`
                [.:=+\-*/#&^'∈!<>|_~]+             | # symbols 4: standard operators (greedy multi-char)
                ∃! | ⁻¹                            | # symbols 5a: unique existence (`∃` and `!` would be two symbols), the inverse
                [{re.escape(SPECIAL_SYMBOLS)}])    | # symbols 5: logic, Greek and other math symbols (always single char)
@@ -12275,20 +13272,6 @@ def split_filenames(s: str) -> list[str]:
             out.append(val)
     return out
 
-list_args_pattern = re.compile(r'''\s*(?:"([^"]*)"|([^\s"]+))(?=\s|$)''')
-
-def split_list_args(s: str) -> list[str]:
-    s = s.strip()
-    out: list[str] = []
-    pos = 0
-    while pos < len(s):
-        match = list_args_pattern.match(s, pos)
-        if match is None:
-            raise KurtException('ScanError: malformed argument to `list`', pos)
-        quoted, unquoted = match.groups()
-        out.append(quoted if quoted is not None else unquoted)
-        pos = match.end()
-    return out
 
 # notes:
 # since we are using an `f-string` for the regex, we have to escape the curly brackets
@@ -12298,6 +13281,46 @@ def split_list_args(s: str) -> list[str]:
 # \r carriage return
 # \f form feed
 # \v vertical tab
+
+def notation_parts(shape: str) -> Optional[list[str]]:
+    # the parts of the shape of a `notation`, `_+_` -> `['_', '+', '_']`, `f__` -> `['f', '_', '_']`, `(_)`, `_:_→_`: holes `_`
+    # and fixed tokens, at least one fixed token and one hole; two holes side by side only after a function symbol (`f__`)
+    if '_' not in shape:
+        return None
+    parts: list[str] = []
+    for i, piece in enumerate(shape.split('_')):
+        if i > 0:
+            parts.append('_')
+        if piece:
+            parts.append(piece)
+    fixed = [part for part in parts if part != '_']
+    if not fixed or len(fixed) == len(parts):
+        return None
+    if any(a == b == '_' for a, b in zip(parts, parts[1:])) and not (len(fixed) == 1 and parts[0] != '_'):
+        return None
+    return parts
+
+def mixfix_parts(shape: str) -> Optional[list[str]]:
+    # the parts of a mixfix shape, `_:_→_` -> `['_', ':', '_', '→', '_']`: holes `_` and fixed tokens, at least two
+    # fixed ones (one is an operator with its holes, `_+_`), no two holes side by side, and a hole at an end or no
+    # letter in a fixed token (`if_then_else_`, `|_|`; a name with underscores, `x_1`, is none); else None
+    if '_' not in shape:
+        return None
+    parts: list[str] = []
+    for i, piece in enumerate(shape.split('_')):
+        if i > 0:
+            parts.append('_')
+        if piece:
+            parts.append(piece)
+    fixed = [part for part in parts if part != '_']
+    if len(fixed) < 2 or any(a == b == '_' for a, b in zip(parts, parts[1:])):
+        return None
+    if not (parts[0] == '_' or parts[-1] == '_' or not any(c.isalnum() for part in fixed for c in part)):
+        return None
+    return parts
+
+NOTATION_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets')
+SHAPE_NAMING_KEYWORDS = ('tex', 'lean', 'prop', 'builtin', 'binder', 'syntax', 'theory', 'info')   # (and the queries: `theory g(_,_)`; `binder sum_(_,_)_`)
 
 def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Token]:
     # an operator written with its holes, `_+_`, `-_`, `_!` (also `_∧_`, `_implies_`): the operator `+` as a term, as `(+)` is, but
@@ -12314,7 +13337,8 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
             return None
         declared = {'infix': kb.is_infix(name), 'prefix': kb.is_prefix(name), 'postfix': kb.is_postfix(name)}
         if declared[kind]:
-            return Token('SYMBOL', name, first.column, origin=core.origin, shaped=kind)
+            shape = {'infix': infix_shape, 'prefix': prefix_shape, 'postfix': postfix_shape}[kind](name)
+            return Token('SYMBOL', shape, first.column, origin=core.origin if core.origin is not None else name, shaped=kind)
         if strict and kb.is_operator(name) and not kb.is_bracket(name):
             have = [k for k, yes in declared.items() if yes]
             hole = {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}
@@ -12323,24 +13347,140 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
         if strict and not any(c.isalnum() for c in name) and not kb.is_declared(name):
             hole = {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}[kind]
             raise KurtException(f'ParseError: `{hole}` is `{name}` with its holes, but `{name}` is no operator here -- `load` the theory that declares it '
-                                f'(`load number` for `+`), or declare it, e.g. `infix {name} 60 60`', first.column)
+                                f'(`load number` for `+`), or declare it, e.g. `notation _{name}_ 60 60`', first.column)
         return None
+    last: Optional[Token] = None       # the token before (a word glued to a `_` before it is the end of `_word_`, `_word`)
+    declaring = False                  # in a `notation` statement: a shape starts it and follows each `,`
+    naming_keyword: Optional[Token] = None
+    naming = False                     # in a declaration about existing symbols (`tex`, `lean`, `prop`, `builtin`, a sort)
+    def glued_run(first: int) -> int:
+        # how many tokens from `pending[first]` on are holes, round brackets and commas written without spaces (`_(_,_)_`)
+        # (a comma outside of the brackets ends it: `notation g(_,_), h(_,_)`)
+        n, depth = first, 0
+        while True:
+            pull(n + 1)
+            t = pending[n]
+            text = str(t.origin if t.origin is not None else t.value)
+            if not (t.glued and t.label == 'SYMBOL' and isinstance(t.value, str) and t.value and all(c in '_(),' for c in text)) \
+                    or (text == ',' and depth == 0) or (text == ')' and depth == 0):
+                return n - first
+            depth += text.count('(') - text.count(')')
+            n += 1
+    def tuple_text(n: int) -> str:
+        return ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:n])
+    def tuple_shape(name: str, first: Token) -> Optional[Token]:
+        # todo 73, step 4: a function symbol declared with a shape of its arguments (`notation g(_,_)`, `notation sum_(_,_)_`)
+        # is named with it, written without spaces, `tex g(_,_) ...`: the tokens of the shape become one token
+        shape = kb.get_arity_shape(name)
+        if shape is None:
+            return None
+        n = glued_run(1)
+        text = tuple_text(n + 1)
+        if not n or '(' not in text:
+            return None                     # (`g_`, `g`: the error of the declaration says the shape)
+        if text != str(first.origin or name) + shape_str(shape):
+            raise KurtException(f'ParseError: `{name}` is declared `notation {shape_notation(name, shape)}`: name it so, `{shape_notation(name, shape)}`', first.column)
+        del pending[1:n + 1]
+        return Token('SYMBOL', name, first.column, origin=text, shaped='function')
+    depth = 0                          # ... and the depth of round brackets there
     while True:
         pull(1)
         token = pending[0]
         if token.label == 'END':
             yield pending.pop(0)
             return
+        if declaring and token.label == 'SYMBOL' and token.value in ('(', ')'):
+            depth += 1 if token.value == '(' else -1   # (`notation g(_,_), h_`: the comma inside the brackets is no new shape)
+        if last is None and token.label == 'SYMBOL' and isinstance(token.value, str) \
+                and (token.value in SHAPE_NAMING_KEYWORDS or (token.value != 'prop' and kb.is_sort_name(token.value))):
+            naming, naming_keyword = True, token     # (`tex g(_,_) ...`, `prop f_ 0, g(_,_) 0`: a symbol named with its shape)
+        if last is None and token.label == 'SYMBOL' and token.value in NOTATION_KEYWORDS:
+            declaring = True                # (also its sugar: `infix _+_ 60 60` is read as a shape, and refused with a clear message)
+        elif declaring and last is not None and (last.value in NOTATION_KEYWORDS or (last.label == 'SYMBOL' and last.value == COMMA_SYMBOL and depth == 0)):
+            # `notation _+_ 60 60`, `notation (_)`, `notation "_ _" 90 90`: the shape, a run of tokens written without
+            # spaces (or a string, for a token that can't be written bare), whatever is declared so far
+            n = 1
+            if token.label == 'SYMBOL' and isinstance(token.value, str) and TUPLE_SHAPE.fullmatch(str(token.origin or token.value) + '(') \
+                    and glued_run(1):
+                # `notation g(_,_)`, `notation sum_(_,_)_`: a function symbol and the shape of its arguments, not a mixfix shape
+                k = glued_run(1) + 1
+                text = tuple_text(k)
+                if TUPLE_SHAPE.fullmatch(text):
+                    del pending[:k]
+                    last = Token('SYMBOL', text, token.column, origin=text, shaped='tuple')
+                    yield last
+                    continue
+            pull(2)
+            if token.label == 'SYMBOL' and n:
+                while n < 16:
+                    pull(n + 1)
+                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)):
+                        break
+                    n += 1
+            if token.label in ('SYMBOL', 'STRING') and n:
+                run = ''.join(str(t.value) for t in pending[:n])
+                written = ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:n])
+                if notation_parts(run) is not None:
+                    del pending[:n]
+                    last = Token('SYMBOL', run, token.column, origin=written, shaped='notation')
+                    yield last
+                    continue
         if token.label == 'SYMBOL' and isinstance(token.value, str):
             text = token.value
             made: Optional[Token] = None
             used = 1
-            if len(text) >= 3 and text[0] == '_' and text[-1] == '_' and text.strip('_'):
+            if naming and last is not None and last.label == 'SYMBOL' and (last.value == COMMA_SYMBOL or last is naming_keyword):
+                made = tuple_shape(text, token)
+            pull(2)
+            if made is None and ('_' in text or (pending[1].glued and isinstance(pending[1].value, str) and '_' in pending[1].value)):
+                # a mixfix shape, `_:_→_`, `|_|`: the longest run of tokens written without spaces that is a declared
+                # one (or, after `arity`, any shape: its declaration)
+                n = 1
+                while n < 16:
+                    pull(n + 1)
+                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)):
+                        break
+                    n += 1
+                for k in range(n, 0, -1):
+                    run = ''.join(str(t.value) for t in pending[:k])
+                    if mixfix_parts(run) is not None and (kb.get_mixfix(run) is not None or (last is not None and last.value == 'arity')):
+                        written = ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:k])   # (`_:_→_`, not `_:_to_`)
+                        made, used = Token('SYMBOL', run, token.column, origin=written, shaped='mixfix'), k
+                        break
+            if made is not None:
+                pass
+            elif len(text) >= 3 and text[0] == '_' and text[-1] == '_' and text.strip('_'):
                 made = shaped(Token('SYMBOL', text[1:-1]), 'infix', token)
             elif len(text) >= 2 and text[0] != '_' and text[-1] == '_' and text.strip('_'):
                 made = shaped(Token('SYMBOL', text[:-1]), 'prefix', token)
             elif len(text) >= 2 and text[0] == '_' and text[-1] != '_':
                 made = shaped(Token('SYMBOL', text[1:]), 'postfix', token)
+            elif text != '_' and '_' not in text and not (last is not None and last.value == '_' and token.glued):
+                # `not_`, `inv_`: a word and the `_` after it are separate tokens, written without a space -- the prefix
+                # operator with its hole, or a function symbol with one argument (`ι_`, the same as `ι`: an operator
+                # parameter may write both of its kinds with holes, `group(G, _⋆_, e, ι_)`); another word is an error,
+                # not the word applied to a name `_` (found 2026-11-23: `ι_` was accepted that way)
+                pull(3)
+                hole, after = pending[1], pending[2]
+                ends = not (after.glued and (after.label in ('INT', 'FLOAT') or (after.label == 'SYMBOL' and isinstance(after.value, str)
+                                                                                  and any(c.isalnum() for c in after.value))))
+                if (hole.label == 'SYMBOL' and isinstance(hole.value, str) and len(hole.value) >= 2 and not hole.value.strip('_')
+                        and hole.glued and ends and kb.is_arity_set(text) and not kb.is_binder(text)):
+                    # `g__`: the function symbol `g` with its two holes (`tex g__ g($1, $2)`, `prop g__ 1`)
+                    if kb.get_arity(text) != len(hole.value):
+                        raise KurtException(f'ParseError: `{text}{hole.value}` has {len(hole.value)} holes, but the function symbol `{text}` takes '
+                                            f'{kb.get_arity(text)} argument(s) -- write `{kb.function_shape(text) or text}` or `{text}`', token.column)
+                    made, used = Token('SYMBOL', text, token.column, origin=token.origin, shaped='function'), 2
+                elif hole.label == 'SYMBOL' and hole.value == '_' and hole.glued and ends and (any(c.isalnum() for c in text) or kb.is_prefix(text)):
+                    made, used = shaped(token, 'prefix', token), 2
+                    if made is None and kb.get_arity(text) == 1:
+                        made = Token('SYMBOL', text, token.column, origin=token.origin, shaped='function')   # `ι_`: the function symbol `ι` itself
+                    if made is None and kb.get_arity(text) > 1:
+                        raise KurtException(f'ParseError: `{text}_` has one hole, but the function symbol `{text}` takes {kb.get_arity(text)} '
+                                            f'arguments -- pass it by its name, `{text}`', token.column)
+                    if made is None:
+                        raise KurtException(f'ParseError: `{text}_` is the prefix operator `{text}` with its hole, but `{text}` is no operator '
+                                            f'-- a name has no hole', token.column)
             elif text == '_':
                 # `_∧_`, `_implies_`: the underscores and the word are separate tokens, written without spaces
                 pull(3)
@@ -12351,9 +13491,11 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
                     made, used = shaped(word, 'postfix', token), 2
             if made is not None:
                 del pending[:used]
+                last = made
                 yield made
                 continue
-        yield pending.pop(0)
+        last = pending.pop(0)
+        yield last
 
 def scan_string(input_line: str, kb: KnowledgeBase) -> Iterator[Token]:
     return shaped_operators(scan_string_symbols(input_line, kb), kb)
@@ -12437,11 +13579,6 @@ def scan_string_symbols(input_line: str, kb: KnowledgeBase) -> Iterator[Token]:
             else:
                 for part in body.split():
                     yield Token('STRING', part, column + 5)
-        elif label == 'LIST':
-            body = match.group('LIST_BODY')
-            yield Token('SYMBOL', 'list', column)
-            for name in split_list_args(body):
-                yield Token('STRING', name, column + 5)
         elif label == 'ERROR' and isinstance(value, str) and symbol_character(value):
             alias = kb.get_alias(value)
             yield Token('SYMBOL', alias if alias is not None else value, column, value if alias is not None else None,
@@ -12501,7 +13638,9 @@ def has_matrix_literals(kb: KnowledgeBase) -> bool:
 def is_relation(op: Value, kb: KbReader) -> bool:
     # an infix operator with a statement as its result whose arguments are not statement places,
     # e.g. `=`, `≠`, `<`, `<=`, `in` -- but not `and`, `implies`, `iff`
-    return isinstance(op, str) and kb.is_infix(op) and kb.bool_sig(op) == [0]
+    if not (isinstance(op, str) and kb.is_infix(op)):
+        return False
+    return kb.bool_sig(op if kb.is_shape(op) else infix_shape(op)) == [0]     # (a token, `<`, asks for its infix shape)
 
 # Symbols used without being declared first, collected by `add_new_symbols`. The first list is
 # specifically for `--strict`; the other two record every declaration inferred by formula use,
@@ -12535,7 +13674,7 @@ def undeclared_symbols(expr: Expr, kb: KnowledgeBase, bound_vars: frozenset[str]
 # Notations of other languages, which Kurt would otherwise declare as a constant at the first use (`a != b` is
 # "proved" about a new predicate `!=`): what to write in Kurt instead
 FOREIGN_NOTATIONS = {
-    '->': '`⇒` (or `implies`); `→` is for mappings, `A → B`',
+    '->': '`⇒` (or `implies`); `→` is for mappings, `f : A → B`',
     '=>': '`⇒` (or `implies`)',
     '<->': '`⇔` (or `iff`)',
     '<=>': '`⇔` (or `iff`)',
@@ -12547,6 +13686,7 @@ FOREIGN_NOTATIONS = {
     ':=': '`def x = ...` (a definition) or `=`',
     '.': 'no dot after a bound variable: `∀ x P(x)`',
     'by': 'a label is a string at the end of the line: `A "label"`; `by` is not a keyword',
+    '∣': '`a divides b` (divisibility.kurt); the symbol `∣` (U+2223), which looks like `|` but isn\'t, is gone',
 }
 
 _shipped_declarations: dict[str, str] = {}
@@ -12593,6 +13733,11 @@ def numeral_applications(expr: Expr) -> list[Expr]:
         for child in expr:
             found.extend(numeral_applications(child))
     return found
+
+def not_a_statement(expr: Expr, kb: KnowledgeBase) -> str:
+    # the error of a line that is no statement, with the hints of the symbols it used without a declaration (`2 ∣ n`)
+    names = list(dict.fromkeys(run_state.new_symbols + undeclared_symbols(expr, kb)))
+    return f'EvalError: must be a statement, got `{expr_str(expr, kb)}`' + ''.join(f' -- {hint}' for hint in new_symbol_hints(names))
 
 def new_symbol_hints(names: list[str]) -> list[str]:
     # for the symbols a line declared by using them: the Kurt spelling of a foreign notation, or the theory
@@ -12652,7 +13797,7 @@ def binder_nud(ts: PeekableGenerator, kb: KnowledgeBase, t: Token) -> Expr:
         # `∀ x > 0, y > 0 P`: the next variable (with its condition) is a binder of its own, the body of this one
         next(ts)
         ts.prepend(Token(t.label, t.value, t.column, t.origin))
-    return [space_token, t, [op, v, rhs]]
+    return [space_token, t, [shape_head(op, infix_shape(op.value)), v, rhs]]
 
 def space_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
     # application, `f x`: the operand binds with `space_rbp` -- except the body of a binder with a power (`binder_body_power`),
@@ -12666,7 +13811,7 @@ def space_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: To
     return [op_token, left, body]
 
 def binder_body_power(left: Expr, kb: KnowledgeBase) -> Optional[int]:
-    # `∀ x ...`: when the next operand of an application is the body of a binder that has a power (`binder forall 17`),
+    # `∀ x ...`: when the next operand of an application is the body of a binder that has a power (`notation forall__ 17`),
     # it is read with that power, so the operators that bind tighter are inside it -- `∀ x x > 0 and x < 5` is
     # `(∀ x. x > 0) and x < 5` -- and not as one tight argument. `left` is the binder with the arguments before the body
     # (its variable, or its condition; the middle ones of `sum i (1, n) ...`)
@@ -12674,11 +13819,87 @@ def binder_body_power(left: Expr, kb: KnowledgeBase) -> Optional[int]:
     while isinstance(node, list) and len(node) == 3 and isinstance(node[0], Token) and node[0].value == SPACE_SYMBOL:
         arguments += 1
         node = node[1]
-    if isinstance(node, Token) and node.label == 'SYMBOL' and isinstance(node.value, str) and kb.is_binder(node.value):
+    if isinstance(node, Token) and node.label == 'SYMBOL' and isinstance(node.value, str):
         power = kb.get_binder_power(node.value)
+        if power is not None and not kb.is_binder(node.value) and not kb.is_infix(node.value):
+            # `notation f__ 65` without `binder f`: only a binder's body is read with a power (todo 73, step 4)
+            shape = kb.get_arity_shape(node.value)
+            written = shape_notation(node.value, shape) if shape is not None else node.value + '_' * kb.get_arity(node.value)
+            raise KurtException(f'ParseError: `notation {written} {power}` gives its last argument a power, which only '
+                                f'a binder reads: declare `binder {node.value}`, or drop the power', node.column)
         if power is not None and arguments == kb.get_arity(node.value) - 1:
             return power
     return None
+
+def shape_part_alone(t: Token, shown: str) -> KurtException:
+    return KurtException(f'ParseError: `{t.origin or t.value}` is a part of `{shown}`, not a symbol of its own -- write `{shown.replace("_", " _ ").strip()}` '
+                         f'with an argument at each `_`', t.column)
+
+def read_shapes(ts: PeekableGenerator, kb: 'KnowledgeBase', t: Token, left: Optional[Expr], entries: list[ShapeEntry]) -> Expr:
+    # read the rest of a term whose first token `t` starts the shapes `entries` (`KnowledgeBase.shape_forest`), after
+    # the argument `left` for shapes that start with a hole: all of them at once, part by part. A hole at the end of a
+    # shape is read with its power, a hole before a fixed token up to that token, as inside brackets; where a shape
+    # ends and a longer one goes on with a fixed token (`_:_` and `_:_→_`), the next token decides
+    args: list[Expr] = [] if left is None else [left]
+    candidates = list(entries)
+    pos = 0
+    while True:
+        done = [e for e in candidates if len(e.rest) == pos]
+        going = [e for e in candidates if len(e.rest) > pos]
+        if not going:
+            assert len(done) == 1, f'BUG: {len(done)} shapes end in the same place'
+            return build_shape_term(kb, t, done[0], args)
+        peek = ts.peek
+        fixed = [e for e in going if e.rest[pos] != '_']
+        if fixed and peek is not None and peek.label == 'SYMBOL' and not peek.shaped and any(e.rest[pos] == peek.value for e in fixed):
+            next(ts)
+            candidates = [e for e in fixed if e.rest[pos] == peek.value]
+            pos += 1
+            continue
+        holes = [e for e in going if e.rest[pos] == '_']
+        if holes:
+            final = [e for e in holes if pos == len(e.rest) - 1]
+            if final:
+                rbp = final[0].rbp
+                assert rbp is not None
+                args.append(parse_expression(ts, kb, rbp))
+            else:
+                suspended = run_state.space_suspended[0]
+                run_state.space_suspended[0] = False       # as inside brackets, `f x` is application again
+                try:
+                    args.append(parse_expression(ts, kb, bracket_rbp))
+                finally:
+                    run_state.space_suspended[0] = suspended
+            candidates = holes
+            pos += 1
+            continue
+        if done:
+            return build_shape_term(kb, t, done[0], args)
+        e = going[0]
+        token = next(ts)
+        if token.label == 'END':                    # (`f : A` alone: no `→ B` on the next line either)
+            raise KurtException(f'ParseError: `{e.shown}` goes on with `{e.shown_rest[pos]}`, but the statement ends here -- `{e.shown.replace("_", " _ ").strip()}` '
+                                f'with an argument at each `_`', column=token.column)
+        raise KurtException(f'ParseError: expected `{e.shown_rest[pos]}` of `{e.shown}`, got `{token.origin or token.value}`', column=token.column)
+
+def build_shape_term(kb: 'KnowledgeBase', t: Token, entry: ShapeEntry, args: list[Expr]) -> Expr:
+    if entry.kind == 'infix':
+        return chain_relations(kb, args[0], shape_head(t, entry.shape), args[1])
+    if entry.kind in ('prefix', 'postfix'):
+        return [shape_head(t, entry.shape), args[0]]
+    return [Token('SYMBOL', entry.shape, t.column, origin=t.origin), *args]
+
+def shape_head(op_token: Token, shape: str) -> Token:
+    # the head of a term of an operator: its shape, as written (`⇒` for `_implies_`: the token's origin, else the token)
+    if shape == op_token.value:
+        return op_token
+    return Token('SYMBOL', shape, op_token.column, op_token.origin if op_token.origin is not None else op_token.value)
+
+def out_symbol(name: str, kb: 'KbReader') -> str:
+    # a symbol as a line of output names it: an operator by its token (`_=_` -> `=`), the rest as it is
+    if '_' in name and shape_kind_token(name)[0] and kb.is_shape(name):
+        return op_token_of(name)
+    return name
 
 def chain_relations(kb: KnowledgeBase, left: Expr, op_token: Token, right: Expr) -> Expr:
     # mathematicians write `a = b <= c` for `a = b and b <= c`: an infix relation whose (not
@@ -12730,7 +13951,8 @@ def canonical_key(t: Expr, s: State, kb: KbReader) -> tuple:
         val = t.value
         is_var = isinstance(val, str) and kb.is_var(val)
         # Normalize the value for sorting (avoid mixing types)
-        val_key = ('S', val) if isinstance(val, str) else ('O', repr(val))
+        # (an operator by its token, `_<=_` as `<=`: the order of the arguments does not depend on how heads are stored)
+        val_key = ('S', op_token_of(val) if '_' in val else val) if isinstance(val, str) else ('O', repr(val))
         # Order: constants (0) < variables (1)
         return (0 if not is_var else 1, 'T', t.label, val_key)
 
@@ -12797,10 +14019,10 @@ def is_empty_bracket_node(e: Expr, kb: KnowledgeBase) -> bool:
             and isinstance(e[0].value, str) and kb.is_bracket_placeholder(e[0].value))
 
 def parse_shape(tokens: list[Expr], keyword_token: Token) -> Shape:
-    # the shape of `arity g _ (_, (_, _))`: `_` any term, `( , )` a tuple of at least two elements
+    # the shape of `arity g_(_,(_,_))`: `_` any term, `( , )` a tuple of at least two elements
     pos = 0
     def fail() -> KurtException:
-        return KurtException('EvalError: the shape of the arguments is `_` for an argument and `(_, _)` for a tuple of two, e.g. `arity g (_, _)` or `arity sum _ (_, _) _`', keyword_token.column)
+        return KurtException('EvalError: the shape of the arguments is `_` for an argument and `(_,_)` for a tuple of two, e.g. `notation g(_,_)` or `notation sum_(_,_)_`', keyword_token.column)
     def value(i: int) -> Any:
         t = tokens[i] if i < len(tokens) else None
         return t.value if isinstance(t, Token) and t.label == 'SYMBOL' else None
@@ -12865,31 +14087,35 @@ def group_by_arity(expr: Expr, kb: KnowledgeBase) -> tuple[Expr, list[Expr]]:
     # output: `e` which is properly group and the `tail` which is the rest of non-eaten arguments
     match expr:
         case [Token(label='SYMBOL', value=op), *tail] if isinstance(op, str) and ((arity:=kb.get_arity(op)) > 0):
-            e: Expr = [expr[0]]                                       # the new expression
+            function = kb.function_shape(op)
+            head = expr[0]
+            assert isinstance(head, Token)
+            e: Expr = [shape_head(head, function) if function is not None else head]     # (`f a` is `[f_, a]`)
             for i in range(1, arity+1):
                 if len(tail) == 0:
                     if i == 2 and is_comma_tuple(without_grouping(e[1])):
                         theory = kb.declared_in_other_file('arity', op)
                         advice = (f'write `{op} a b` (that is how {theory} declares `{op}`)' if theory is not None
                                   else f'`{op}` is a name of Kurt itself (minimal.kurt, {arity} arguments), choose another name for your own' if op in core_kb.arity
-                                  else f'write `{op} a b`, or declare `arity {op} (_, _)` for a tuple')
-                        raise KurtException(f'EvalError: not enough arguments for `{op}`: `{op}(a, b)` is `{op}` applied to the one argument `(a, b)`, a tuple; {advice}')
-                    raise KurtException(f'EvalError: not enough arguments for `{op}`')
+                                  else f'write `{op} a b`, or declare `notation {op}(_,_)` for a tuple')
+                        raise KurtException(f'EvalError: not enough arguments for `{out_symbol(op, kb)}`: `{op}(a, b)` is `{out_symbol(op, kb)}` applied to the one argument `(a, b)`, a tuple; {advice}')
+                    raise KurtException(f'EvalError: not enough arguments for `{out_symbol(op, kb)}`')
                 ei: Expr
                 tail: list[Expr]
                 ei, tail = group_by_arity(tail, kb)             # let the next one eat as many expr as it needs
                 if is_empty_bracket_node(ei, kb):
                     empty = str(ei[0].value).replace('$$$', '') if isinstance(ei, list) and isinstance(ei[0], Token) else '()'
-                    raise KurtException(f'EvalError: empty brackets `{empty}` cannot supply an argument for `{op}`, which needs {arity} argument(s)')
+                    raise KurtException(f'EvalError: empty brackets `{empty}` cannot supply an argument for `{out_symbol(op, kb)}`, which needs {arity} argument(s)')
                 e.append(ei)
             shape = kb.get_arity_shape(op)
             if shape is not None and not all(fits_shape(x, s, kb) for x, s in zip(e[1:], shape)):
                 given = [argument_str(x, kb) for x in e[1:]]
-                tupled = [*given, *(argument_str(x, kb) for x in tail)][:len(shape[0])] if len(shape) == 1 and isinstance(shape[0], tuple) else []
+                terms = list(itertools.takewhile(lambda x: not (isinstance(x, Token) and isinstance(x.value, str) and kb.is_operator(x.value)), tail))
+                tupled = [*given, *(argument_str(x, kb) for x in terms)][:len(shape[0])] if len(shape) == 1 and isinstance(shape[0], tuple) else []
                 advice = (f': write `{op}({", ".join(tupled)})`' if tupled and len(tupled) == len(shape[0]) else '')
                 declared = kb.declared_in_other_file('arity', op)
-                raise KurtException(f'EvalError: `{op}` takes `{op} {shape_str(shape)}`, got `{op} {" ".join(given)}`{advice}'
-                                    + ('' if declared is not None else f' (`arity {op} {shape_str(shape)}`)'))
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` takes `{shape_notation(op, shape)}`, got `{op} {" ".join(given)}`{advice}'
+                                    + ('' if declared is not None else f' (`notation {shape_notation(op, shape)}`)'))
             return e, tail
         case [head, *tail]:        # list with operator that doesn't have an arity > 0
             return head, tail
@@ -12900,6 +14126,8 @@ def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
     # we assume that `flatten_op` for `op=' ' has been called just before
     # calls `group_by_arity` for each ' ' operator
     match expr:
+        case Token(label='SYMBOL', value=str() as name) if (function := kb.function_shape(name)) is not None:
+            return shape_head(expr, function)      # (a function symbol on its own, `ι` or `ι_`, is its shape, `iota_`, as in `ι a`)
         case Token():
             return expr
         case [Token(label='SYMBOL', value=v), Token(label='SYMBOL', shaped=kind) as head_token, *rest] if v==SPACE_SYMBOL and kind:
@@ -12915,7 +14143,7 @@ def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
             if not arguments:
                 while len(arguments) < wanted:
                     if not rest:
-                        hole = f'_{head_token.value}_' if kind == 'infix' else (f'{head_token.value}_' if kind == 'prefix' else f'_{head_token.value}')
+                        hole = str(head_token.value)
                         raise KurtException(f'EvalError: `{hole}` takes {wanted} argument{"s" if wanted > 1 else ""}, `{hole}(a{", b" if wanted > 1 else ""})` or `{hole} a{" b" if wanted > 1 else ""}`', head_token.column)
                     one, rest = group_by_arity(rest, kb)
                     arguments.append(one)
@@ -13099,7 +14327,7 @@ def mark_bound_variables(expr: Expr, kb: KnowledgeBase, outer: frozenset[str] = 
                 v = next((t for t in written_symbols(cond, kb) if isinstance(t.value, str) and t.value not in outer
                           and is_new_symbol_or_existing_variable(t.value, kb) and not kb.is_fixed_var(t.value)), None)
                 if v is None:
-                    raise KurtException(f'TypeError: the condition `{expr_str(cond, kb)}` of `{op}` has no variable to bind -- every symbol in it is a constant '
+                    raise KurtException(f'TypeError: the condition `{expr_str(cond, kb)}` of `{out_symbol(op, kb)}` has no variable to bind -- every symbol in it is a constant '
                                     f'(declared, or named by an enclosing `let` or `pick`): give the bound variable a new name', column=expr_column(cond))
                 assert isinstance(v.value, str)
                 cond = bound_condition(v.value, cond, v.column)
@@ -13334,7 +14562,7 @@ def bare_bool_schema_axiom_warning(expr: Expr, kb: KnowledgeBase, filename: Opti
 
 def eval_use(kb: KnowledgeBase, expr: Expr, input_line: str,label: str, filename: str, line: int, keyword: str, local: bool = False) -> Formula:
     if not bool_expr(expr, kb, strict=False):    # not strict, since we are possibly adding new symbols
-        raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+        raise KurtException(not_a_statement(expr, kb))
     warning = bare_bool_schema_axiom_warning(expr, kb, filename)
     if warning is not None:
         print(decorate_reason(printing(), warning, filename, str(line)), file=sys.stderr)
@@ -13343,7 +14571,7 @@ def eval_use(kb: KnowledgeBase, expr: Expr, input_line: str,label: str, filename
 
 def eval_show(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filename: str, line: int, local: bool = False) -> KnowledgeBase:
     if not bool_expr(expr, kb, strict=False):   # not strict, since we are possibly adding new symbols
-        raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+        raise KurtException(not_a_statement(expr, kb))
     reason = Reason(str(line), 'claim', 'claim', label=label)
     f = Formula(kb, expr, input_line, str(line), filename, label, reason, keyword='show', local=local)
     kb.show_append(f)
@@ -13387,7 +14615,7 @@ def eval_def(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filenam
     match expr:
         case [Token(label='SYMBOL', value=s), _, _] if isinstance(s, str) and s in DEF_THEORIES \
                 and not (kb.has_role(s, 'equality') or kb.has_role(s, 'equivalence')):
-            raise KurtException(f'EvalError: `def` with `{s}` needs the theory that gives `{s}` its meaning -- `load {DEF_THEORIES[s]}` first')
+            raise KurtException(f'EvalError: `def` with `{op_token_of(s)}` needs the theory that gives `{op_token_of(s)}` its meaning -- `load {DEF_THEORIES[s]}` first')
     match expr:
         case [Token(label='SYMBOL', value=s), LHS, RHS] if isinstance(s, str) and (kb.has_role(s, 'equality') or kb.has_role(s, 'equivalence')):
             lhs_candidates = extract_by_condition(LHS, lambda s: not kb.is_const(s) and not kb.is_var(s) and not kb.is_bracket_placeholder(s), kb)
@@ -13396,7 +14624,7 @@ def eval_def(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filenam
                 if len(declared) == 1 and (kb.is_sym(declared[0]) or kb.is_flat(declared[0])):
                     # (`sym`/`flat` declare the operator a constant, so this is where `def` meets it;
                     # the hint "remove its `const`" misled, there was no `const`, todo 33)
-                    raise KurtException(f'EvalError: `{declared[0]}` is declared `sym` or `flat`, which `def` would have to prove -- define it without, and prove the law')
+                    raise KurtException(f'EvalError: `{out_symbol(declared[0], kb)}` is declared `sym` or `flat`, which `def` would have to prove -- define it without, and prove the law')
                 hint = f' -- `{declared[0]}` is declared already: `def` declares it itself, so remove its `const` (an `arity` or `prop` before the `def` is fine)' if len(declared) == 1 else ''
                 raise KurtException(f'EvalError: `def` requires exactly one new constant on the left-hand side, got none in `{expr_str(expr, kb)}`{hint}')
             if len(lhs_candidates) != 1:
@@ -13980,6 +15208,9 @@ def eval_pick(kb: KnowledgeBase, new_const_expr: Expr, fact_expr: Expr, input_li
     assert isinstance(new_const_expr, Token) and new_const_expr.label=='SYMBOL'
     new_const = new_const_expr.value
     assert isinstance(new_const, str)
+    function = kb.function_shape(new_const)
+    if function is not None:            # (a function symbol as the witness, `w`: by its shape, `w_`, as the fact reads it)
+        new_const_expr, new_const = shape_head(new_const_expr, function), function
 
     # (1) parse `fact_expr`
     if not isinstance(fact_expr, list):
@@ -14126,6 +15357,7 @@ def generate_chain_transitivity(kb: KnowledgeBase, chain: list[str]) -> Knowledg
     # always a statement variable and a bare argument like `$a` defaults to a term
     # (see `is_bool`/`bool_expr`), and using the wrong one fails type-checking.
     n = len(chain)
+    chain = [op_token_of(op) for op in chain]
     known = {f.label for f in kb.all_theory() if f.filename.startswith(CHAIN_SOURCE) and f.label}    # (`chain = <= <` and `chain = >= >` share `=` with `=`)
     lines = []
     for k, rule in enumerate(chain_transitivity_rules(kb, chain)):
@@ -14142,8 +15374,9 @@ def chain_transitivity_rules(kb: KnowledgeBase, chain: list[str]) -> list[str]:
     # the rules a `chain` stands for, one for each ordered pair (i, j): `$a op_i $b and $b op_j $c
     # implies $a op_max(i,j) $c` -- the later relation absorbs the earlier one (`chain = <` is true,
     # `chain < =` would claim `a < b ∧ b = c ⇒ a = c`), labelled "chain-trans-R/S" after the two relations, "chain-trans-<=/<"
-    arg_is_bool = any(1 in kb.bool_sig(op) for op in chain)
+    arg_is_bool = any(1 in kb.bool_sig(kb.symbol_of(op, 2)) for op in chain)
     va, vb, vc = ('%A', '%B', '%C') if arg_is_bool else ('$a', '$b', '$c')
+    chain = [op_token_of(op) for op in chain]
     return [f'({va} {chain[i]} {vb}) and ({vb} {chain[j]} {vc}) implies ({va} {chain[max(i, j)]} {vc})'
             for i in range(len(chain)) for j in range(len(chain))]
 
@@ -14163,7 +15396,7 @@ def check_chain_transitivity(kb: KnowledgeBase, chain: list[str], filename: str)
         except KurtException:
             missing.append(rule)
     if missing:
-        raise KurtException(f'EvalError: with --strict, `chain {" ".join(chain)}` generates no rules: prove them before it '
+        raise KurtException(f'EvalError: with --strict, `chain {" ".join(op_token_of(op) for op in chain)}` generates no rules: prove them before it '
                             f'(each a fact, or one step from them) -- missing:\n' + '\n'.join(f'  show {m}' for m in missing))
     return kb
 
@@ -14200,6 +15433,7 @@ def generate_enumeration_rules(exprs: list[Expr], kb: KnowledgeBase) -> None:
     equal, either, iff = kb.role_symbol('equality'), kb.role_symbol('disjunction'), kb.role_symbol('equivalence')
     if member is None or equal is None or either is None or iff is None:
         return
+    member, equal, either, iff = op_token_of(member), op_token_of(equal), op_token_of(either), op_token_of(iff)   # (text: the tokens)
     left, right = brackets.split('$$$')
     root = kb
     while root.parent is not None and not (root.is_load_boundary or root.mode_str == 'root'):
@@ -14282,23 +15516,22 @@ def block_forbidding_declaration(kb: KnowledgeBase) -> Optional[str]:
 # the input lines of each file or shell session that were accepted, for `save` (see `read_eval_loop`)
 
 # the declarations that make a file's vocabulary (exported, todo 28; `const helper local` not)
-VOCABULARY_KEYWORDS = ('infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop', 'chain', 'const',
+VOCABULARY_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop', 'chain', 'const',
                        'alias', 'tex', 'lean')
 
 # the statements that declare how symbols are read (`sub` may appear in them, e.g. `arity sub 3`)
-DECLARATION_KEYWORDS = ('infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop',
+DECLARATION_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop',
                         'chain', 'var', 'const', 'alias', 'sort')
 
 # statements that only show something: not saved
-SHOWING_KEYWORDS = {'save', 'cert', 'help', 'hint', 'theory', 'syntax', 'info', 'list', 'summary',
+SHOWING_KEYWORDS = {'save', 'cert', 'help', 'hint', 'theory', 'syntax', 'info', 'summary',
                     'tokenize', 'parse', 'breakpoint', 'format'}
 # ... and those that only list something when they come without arguments
-LISTING_KEYWORDS = {'load', 'use', 'def', 'show', 'prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder',
+LISTING_KEYWORDS = {'load', 'use', 'def', 'show', 'notation', 'prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder',
                     'nested', 'flat', 'sym', 'sort', 'default', 'prop', 'chain', 'var', 'const', 'alias', 'builtin'}
-LIST_PROPERTY_KEYWORDS = ('prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat',
+LIST_PROPERTY_KEYWORDS = ('prefix', 'infix', 'postfix', 'brackets', 'mixfix', 'arity', 'binder', 'nested', 'flat',
                           'sym', 'sort', 'prop', 'chain', 'var', 'const', 'alias')
-LIST_CATEGORIES = {'files', 'theory', 'use', 'def', 'syntax', 'symbols', 'declarations',
-                   *LIST_PROPERTY_KEYWORDS}
+NOTATION_KINDS = ('infix', 'prefix', 'postfix', 'brackets', 'mixfix', 'arity')     # (what `notation` alone lists, todo 73)
 
 def is_showing_statement(first_line: str, kb: Optional[KnowledgeBase] = None) -> bool:
     words = first_line.split(';')[0].split()
@@ -14330,7 +15563,10 @@ def apply_declaration_batch(kb: KnowledgeBase, apply: Callable[[KnowledgeBase], 
     line changed the symbol table. Running the batch first in a disposable child keeps a failed
     shell/LSP line from leaking its successful prefix into subsequent input.
     """
-    before = {symbol: (kb.is_const(symbol), tuple(kb.bool_sig(symbol))) for symbol in implicit_symbols}
+    def const_before(symbol: str) -> bool:
+        shape = kb.function_shape(symbol)       # (`binder max` moves the constant of `max__` back to `max`: not a new one)
+        return kb.is_const(symbol) or (shape is not None and kb.is_const(shape))
+    before = {symbol: (const_before(symbol), tuple(kb.bool_sig(symbol))) for symbol in implicit_symbols}
     trial = kb.push_level('sandbox', [])
     apply(trial)
     apply(kb)
@@ -14359,9 +15595,104 @@ def written_name(symbol: str, expr: Expr) -> str:
             return name
     return symbol
 
+def written_token(token: Expr) -> Optional[str]:
+    # the token of a declaration as the line has it (`∪` for `union`), None if it is the symbol itself
+    return str(token.origin) if isinstance(token, Token) and token.origin is not None else None
+
 def written_symbol(token: Expr, shown: str) -> str:
     # a declaration's symbol as the line has it: `tex ∪ \sqcup` is about `union`, and shown as written
     return str(token.origin) if isinstance(token, Token) and token.origin is not None else shown
+
+def shape_written(shape: str, token: str) -> str:
+    # the shape `shape` of an operator with its token written as `token`: (`_compose_`, `∘`) -> `_∘_`; a mixfix shape as it is
+    kind = shape_kind_token(shape)[0]
+    return infix_shape(token) if kind == 'infix' else prefix_shape(token) if kind == 'prefix' else postfix_shape(token) if kind == 'postfix' else shape
+
+def declared_name(symbol: str, kb: 'KnowledgeBase', written: Optional[str] = None) -> str:
+    # how a declaration about an existing symbol names it (todo 73): an operator by its shape (`_+_`, `-_`; with its token as
+    # written, `_∘_`), a function symbol by its shape too (`f_`, `g__`, or its notation `g(_,_)`, step 4), a bracket pair by
+    # its left bracket, anything else as it is
+    if '$$$' in symbol:
+        return symbol.split('$$$', 1)[0]
+    def function(name: str) -> str:
+        if written is not None and '(' in written:
+            return written                        # (already with its shape, `g(_,_)`)
+        shape = kb.get_arity_shape(name)
+        shown = written or name
+        return shape_notation(shown, shape) if shape is not None else shown + '_' * kb.get_arity(name)
+    if '_' in symbol and shape_kind_token(symbol)[0] and kb.is_shape(symbol):
+        if symbol.endswith('_') and not symbol.startswith('_') and kb.get_arity(symbol.rstrip('_')) == len(symbol) - len(symbol.rstrip('_')) \
+                and not kb.is_prefix(symbol):
+            return function(symbol.rstrip('_'))          # (a function symbol, `g__`)
+        return shape_written(symbol, written or op_token_of(symbol))
+    if kb.function_shape(symbol) is not None:
+        return function(symbol)
+    return written or symbol
+
+def output_declarations_str(kb: KnowledgeBase, name: str) -> str:
+    # the `tex` and `lean` lines of the symbols `name` names (`syntax -`: those of `_-_` and of `-_`, todo 73, step 4)
+    names = kb.symbols_named(name)
+    lines = [f'tex {declared_name(k, kb)} {v}' for k, v in sorted(kb.all_tex().items()) if k in names]
+    lines += [f'lean {lean_key_shown(k, kb)} {t}' for k, v in sorted(kb.all_lean().items()) if k.split(LEAN_PROFILE, 1)[0] in names
+              for _, t in sorted(v.items())]
+    return '\n'.join(lines)
+
+def object_str(kb: KnowledgeBase, name: str) -> str:
+    # `syntax c` for a name without notation: it is an object, applied by the space to one argument, curried (todo 73, step 4)
+    if (len(kb.symbols_named(name)) > 1 or kb.get_arity(name) > 0 or kb.is_binder(name) or kb.is_operator(name) or kb.is_shape(name)
+            or not (kb.is_declared(name) or kb.is_used(name) or kb.theory_str(symbol=name))):
+        return ''
+    return f'; `{name}` is an object: no notation, applied by the space (`{name} x`, curried)'
+
+def tuple_named(kb: KnowledgeBase, token: Expr, keyword: str, column: Optional[int]) -> Expr:
+    # `tex g(_,_) ...`, `lean sum_(_,_)_ ...` (a raw string): the function symbol `g`, named with the shape of its arguments
+    # as declared, written without spaces (todo 73, step 4) -- a token shaped `function` that says it; anything else as it is
+    if not (isinstance(token, Token) and token.label == 'STRING' and isinstance(token.value, str) and '(' in token.value):
+        return token
+    if TUPLE_SHAPE.fullmatch(token.value) is None:
+        if re.fullmatch(r'[^\s_(),]+[_(),]*\([_(),]*', token.value.split()[0]):
+            raise KurtException(f'EvalError: a shape is written without spaces, `{keyword} {token.value.split()[0]}...` (`{keyword} g(_,_) ...`)', column)
+        return token
+    name, shape = parse_tuple_shape(token.value, Token('SYMBOL', keyword, column))
+    declared = kb.get_arity_shape(name)
+    if declared != shape:
+        what = f'is declared `notation {shape_notation(name, declared)}`' if declared is not None else 'has no shape of its arguments (`notation ' + shape_notation(name, shape) + '` declares one)'
+        raise KurtException(f'EvalError: `{keyword}` names `{shape_notation(name, shape)}`, but `{name}` {what}', column)
+    return Token('STRING', name, token.column, origin=shape_notation(name, shape), shaped='function')
+
+def operator_by_shape(kb: KnowledgeBase, token: Expr, name: str, keyword: str, column: Optional[int]) -> None:
+    # todo 73 (decided 2026-12-05): a declaration about an existing operator names it by its shape, `lean _+_ $1 + $2`,
+    # `builtin -_ negate`, `real _+_ 0 1 2`, `prop _<_ 0` -- the token alone, `-`, may be two operators; a function symbol by
+    # its name (`tex f f($1)`)
+    fname = name if kb.function_shape(name) is not None else kb.function_base(name)
+    tupled = kb.get_arity_shape(fname) if fname is not None else None
+    if fname is not None and tupled is not None and not (isinstance(token, Token) and token.shaped == 'function'
+                                                         and isinstance(token.origin, str) and '(' in token.origin):
+        # todo 73, step 4: a symbol with a shape of its arguments is named as declared, `tex g(_,_) ...` (not `g_`)
+        written = str(token.origin) if isinstance(token, Token) and token.origin is not None else fname
+        given = name if not (isinstance(token, Token) and token.shaped == 'function') else written + '_' * kb.get_arity(fname)
+        raise KurtException(f'EvalError: `{keyword}` names `{fname}` as it is declared, `{shape_notation(written.rstrip("_"), tupled)}`, not `{given}`', column)
+    if name in UNSHAPED_INFIXES or kb.is_shape(name):
+        return
+    function = kb.function_shape(name)
+    if function is not None and not (isinstance(token, Token) and token.shaped == 'function'):
+        # todo 73, step 4: a function symbol too, `tex f_ f($1)` -- the shape says that it takes arguments
+        written = str(token.origin) if isinstance(token, Token) and token.origin is not None else name
+        raise KurtException(f'EvalError: `{keyword}` names a function symbol by its shape, `{written + function[len(name):]}`, not by its name `{written}`', column)
+    base = name.rstrip('_')
+    if base and base != name and not name.startswith(('_', '$', '%')) and '$$$' not in name:
+        # `f__` for `arity f 1`, `h_` for an undeclared `h`: a shape that names nothing
+        arity = kb.get_arity(base) if kb.is_arity_set(base) else None
+        holes = len(name) - len(base)
+        what = (f'the function symbol `{base}` takes {arity} argument(s)' if arity is not None
+                else f'`{base}` is no operator and no function symbol (declare it first: `notation {name} ...` or `arity {base} {holes}`)')
+        raise KurtException(f'EvalError: `{keyword}` names `{name}`, but {what}', column)
+    shapes = kb.operator_shapes(name)
+    if not shapes:
+        return
+    written = str(token.origin) if isinstance(token, Token) and token.origin is not None else name
+    shown = ' or '.join(f'`{shape_written(shape, written)}`' for shape in shapes)
+    raise KurtException(f'EvalError: `{keyword}` names an operator by its shape, {shown}, not by its token `{written}`', column)
 
 def declared_symbols_unaliased(keyword: str, args: list[Expr], kb: KnowledgeBase) -> list[Expr]:
     if not (keyword in ALIAS_RESOLVING_KEYWORDS or (kb.is_sort_name(keyword) and keyword != 'prop')):
@@ -14379,6 +15710,116 @@ def declared_symbols_unaliased(keyword: str, args: list[Expr], kb: KnowledgeBase
         return unaliased(a)
     return [arg(a) for a in args]
 
+def notation_declaration(arg: Expr, keyword_token: Token) -> tuple[str, tuple]:
+    # one shape of a `notation` line with its powers, `_+_ 60 60` (todo 73): what it declares, by the holes of the shape --
+    # a power for each hole at an end; `_t_` infix, `t_` prefix, `_t` postfix, `l_r` without powers brackets, `f__`
+    # without powers a function symbol (`arity f 2`), any other shape mixfix
+    shape_token, *powers = arg if isinstance(arg, list) else [arg]
+    values = [p.value for p in powers if isinstance(p, Token) and p.label == 'INT' and isinstance(p.value, int)]
+    if isinstance(shape_token, Token) and shape_token.label == 'SYMBOL' and isinstance(shape_token.value, str) \
+            and (shape_token.shaped == 'tuple' or not shape_token.shaped) and powers and len(values) < len(powers):
+        # `notation g (_,_)`, `notation sum_(_,_)_`: a shape is written without spaces (todo 73, step 4)
+        rest = ''.join(str(p.origin if p.origin is not None else p.value) for p in powers if isinstance(p, Token) and p.label != 'INT')
+        if rest and all(c in '_(),' for c in rest):
+            raise KurtException(f'EvalError: a shape is written without spaces, `notation {shape_token.origin or shape_token.value}{rest}`', keyword_token.column)
+    if isinstance(shape_token, Token) and shape_token.shaped == 'tuple' and isinstance(shape_token.value, str):
+        # `notation g(_,_)`: one argument, a pair; `notation sum_(_,_)_ 65`: the variable, the range, the body -- with the power
+        # of its last argument, a hole at its end, for a binder (`binder sum`); before, `arity g (_,_)`
+        name, shape = parse_tuple_shape(shape_token.value, keyword_token)
+        return 'arity', (name, len(shape), shape, function_power(shape_token.value, shape, values, keyword_token))
+    if not (isinstance(shape_token, Token) and shape_token.shaped == 'notation' and isinstance(shape_token.value, str)) \
+            or not all(isinstance(p, Token) and p.label == 'INT' and isinstance(p.value, int) for p in powers):
+        msg = create_usage('notation', [[], ['SHAPE', 'INT', '...']])
+        raise KurtException(f'EvalError: `notation` takes a shape with a power for each hole at its ends, e.g. `notation _+_ 60 60`, '
+                            f'`notation -_ 72`, `notation (_)` -- possible is:\n{msg}', keyword_token.column)
+    run = shape_token.value
+    written = str(shape_token.origin or run)
+    parts = notation_parts(run)
+    assert parts is not None
+    fixed = [part for part in parts if part != '_']
+    if len(fixed) == 1 and parts[0] != '_' and all(part == '_' for part in parts[1:]) and (len(parts) > 2 or not values):
+        return 'arity', (fixed[0], len(parts) - 1, None, function_power(written, (None,) * (len(parts) - 1), values, keyword_token))
+    outer = (parts[0] == '_') + (parts[-1] == '_')
+    if len(values) != outer:
+        raise KurtException(f'EvalError: `notation {written}` takes {outer} power(s), one for each hole at its ends, got {len(values)}', keyword_token.column)
+    if len(parts) == 3 and parts[0] == parts[2] == '_':
+        return 'infix', (parts[1], values[0], values[1])
+    if len(parts) == 2:
+        return ('prefix', (parts[0], values[0])) if parts[1] == '_' else ('postfix', (parts[1], values[0]))
+    if len(parts) == 3 and parts[1] == '_':
+        return 'brackets', (parts[0], parts[2])
+    mixfix = mixfix_parts(run)
+    if mixfix is None:
+        raise KurtException(f'EvalError: `{written}` is no shape Kurt can read: a shape with words between its holes has a hole at an end '
+                            f'(`if_then_else_`), and no two holes side by side', keyword_token.column)
+    lbp = values[0] if parts[0] == '_' else None
+    rbp = values[-1] if parts[-1] == '_' else None
+    return 'mixfix', (run, mixfix, lbp, rbp, written)
+
+def function_power(written: str, shape: Shape, values: list[int], keyword_token: Token) -> Optional[int]:
+    # the power of a function symbol's notation (todo 73, step 4): none, or one for its last argument, a hole at its end --
+    # how far a binder's body reaches (`notation sum_(_,_)_ 65`, then `binder sum`; without a power the body is one tight argument)
+    if not values:
+        return None
+    if len(values) > 1 or shape[-1] is not None:
+        raise KurtException(f'EvalError: `notation {written}` takes at most one power, of its last argument (for a binder: how far its '
+                            f'body reaches, `notation sum_(_,_)_ 65`)' if shape[-1] is None else
+                            f'EvalError: `notation {written}` takes no power: its last argument is a tuple, no hole', keyword_token.column)
+    if values[0] < 1:
+        raise KurtException(f'EvalError: the power of the last argument of `{written}` is a positive number, not {values[0]}', keyword_token.column)
+    return values[0]
+
+def notation_of_old(keyword: str, arg: Expr) -> Optional[str]:
+    # what an old declaration is as a `notation`: `infix + 60 60` -> `notation _+_ 60 60` (todo 73)
+    items = arg if isinstance(arg, list) else [arg]
+    if not all(isinstance(t, Token) for t in items):
+        return None
+    words = [str(t.origin if isinstance(t, Token) and t.origin is not None and t.label != 'SYMBOL' else t.value) if isinstance(t, Token) else '' for t in items]
+    names = [str(t.origin if t.origin is not None else t.value) for t in items if isinstance(t, Token)]
+    def bare(name: str, shape: str) -> str:
+        return f'"{shape}"' if name in (' ', ',') or not name.strip() else shape
+    if keyword == 'infix' and len(items) == 3:
+        return f'notation {bare(names[0], f"_{names[0]}_")} {words[1]} {words[2]}'
+    if keyword == 'prefix' and len(items) == 2:
+        return f'notation {names[0]}_ {words[1]}'
+    if keyword == 'postfix' and len(items) == 2:
+        return f'notation _{names[0]} {words[1]}'
+    if keyword == 'brackets' and len(items) == 2:
+        return f'notation {names[0]}_{names[1]}'
+    if keyword == 'arity' and items and isinstance(items[0], Token) and items[0].shaped == 'mixfix':
+        return ' '.join(['notation', names[0]] + words[1:])
+    return None
+
+def notation_of_sugar(keyword: str, arg: Expr, keyword_token: Token, kb: 'KnowledgeBase') -> Expr:
+    # `infix + 60 60` -> the `notation` item `_+_ 60 60` (todo 73, step 4): the token, not its shape
+    items = arg if isinstance(arg, list) else [arg]
+    usage = {'infix': '`infix + 60 60`', 'prefix': '`prefix - 72`', 'postfix': '`postfix ! 82`', 'brackets': '`brackets [ ]`'}[keyword]
+    tokens = [t for t in items if isinstance(t, Token)]
+    if len(tokens) != len(items) or not tokens:
+        raise KurtException(f'EvalError: write {usage}', keyword_token.column)
+    if any(t.shaped for t in tokens) or any(isinstance(t.value, str) and t.label == 'SYMBOL' and t.value != '_' and '_' in t.value for t in tokens):
+        shown = ' '.join(str(t.origin if t.origin is not None else t.value) for t in tokens)
+        raise KurtException(f'EvalError: `{keyword}` takes the token, {usage}, not a shape (`{keyword} {shown}`: the shape goes with `notation`)', keyword_token.column)
+    op, *powers = tokens
+    want = {'infix': 2, 'prefix': 1, 'postfix': 1, 'brackets': 0}[keyword]
+    if keyword == 'brackets':
+        if len(powers) != 1 or not isinstance(powers[0].value, str) or not isinstance(op.value, str):
+            raise KurtException(f'EvalError: `brackets` takes the left and the right bracket, {usage}', keyword_token.column)
+        right = powers[0]
+        shape, written, powers = f'{op.value}_{right.value}', f'{op.origin or op.value}_{right.origin or right.value}', []
+    else:
+        if len(powers) != want or not all(p.label == 'INT' for p in powers) or not isinstance(op.value, str):
+            raise KurtException(f'EvalError: `{keyword}` takes the token and {want} power(s), {usage}', keyword_token.column)
+        name, shown = op.value, str(op.origin if op.origin is not None else op.value)
+        shape, written = {'infix': (f'_{name}_', f'_{shown}_'), 'prefix': (f'{name}_', f'{shown}_'), 'postfix': (f'_{name}', f'_{shown}')}[keyword]
+    return [Token('SYMBOL', shape, op.column, origin=written, shaped='notation'), *powers]
+
+def old_declaration_hint(keyword: str, args: list[Expr]) -> str:
+    shown = [n for n in (notation_of_old(keyword, a) for a in args) if n is not None]
+    example = f'`{shown[0]}`' if shown else '`notation _+_ 60 60`'
+    listing = ' (alone, `{keyword}` lists them)'.replace('{keyword}', keyword) if keyword != 'arity' else ''
+    return f'an operator is declared by its shape with `notation`: {example}{listing}'
+
 def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label: str, kb: KnowledgeBase, line: int, filename: str, local: bool = False) -> KnowledgeBase:
     keyword = keyword_token.value
     assert isinstance(keyword, str)
@@ -14392,7 +15833,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         kb = eval_keyword_expression(keyword_token, plain, input_line, label, kb, line, filename, local)
         return eval_keyword_expression(sort_token, plain, input_line, label, kb, line, filename, local)
 
-    if keyword in ('infix', 'prefix', 'postfix', 'prop', 'arity', 'binder', 'brackets', 'alias') or (
+    if keyword in ('notation', 'prop', 'arity', 'binder', 'alias') or (
             kb.is_sort_name(keyword) and keyword != 'prop'):
         # a declaration changes how a symbol is read: not for the symbols of a theory of Kurt
         # (`infix Nat 50 50`, `prop Nat`, found in the soundness review of 2026-09-29)
@@ -14400,8 +15841,13 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             # `real ∈ Nat`: the sort of the elements of `Nat` (todo 34) -- about `Nat`, not `∈`
             return (kb.is_sort_name(keyword) and isinstance(a, list) and len(a) == 2 and isinstance(a[0], Token)
                     and isinstance(a[0].value, str) and CALCULATOR_MEMBERSHIP in kb.get_builtins(kb.get_alias(a[0].value) or a[0].value))
-        declared = [t.value for a in args for t in ((a[1:] if element_form(a) else a) if isinstance(a, list) else [a])[:2 if keyword == 'brackets' else 1]
+        declared = [t.value for a in args for t in ((a[1:] if element_form(a) else a) if isinstance(a, list) else [a])[:1]
                     if isinstance(t, Token) and isinstance(t.value, str)]
+        if keyword == 'notation':      # (the tokens of the shapes, `+` of `_+_`)
+            def tokens_of_shape(shape: str) -> list[str]:
+                tupled = TUPLE_SHAPE.fullmatch(shape)       # (`g(_,_)`: the function symbol `g`)
+                return [tupled.group(1)] if tupled else notation_parts(shape) or [shape]
+            declared = [part for shape in declared for part in tokens_of_shape(shape) if part != '_']
         reserved = sorted(symbol for symbol in declared if kb.is_sort_name(symbol))
         if reserved:
             hint = f' -- a subsort is declared with `sort {keyword} {reserved[0]}`' if kb.is_sort_name(keyword) and keyword != 'prop' else ''
@@ -14414,10 +15860,14 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
     if keyword in VOCABULARY_KEYWORDS or (kb.is_sort_name(keyword) and keyword != 'prop'):
         if kb.is_load_boundary or kb.mode_str == 'root':
             count = 2 if keyword == 'brackets' else (None if keyword in ('chain', 'nested', 'flat', 'sym') else 1)
-            names = {t.value for a in args for t in (a if isinstance(a, list) else [a])[:count]
+            names = {kb.symbol_of(t.value) for a in args for t in (a if isinstance(a, list) else [a])[:count]
                      if isinstance(t, Token) and isinstance(t.value, str) and t.label in ('SYMBOL', 'STRING')
                      and t.value[:1] not in ('$', '%')
                      and not (keyword == 'lean' and kb.is_sort_name(t.value))}   # (`lean real ℝ`: a sort's type, no symbol)
+            if keyword == 'notation':     # (a tuple shape by its function symbol, `g(_,_)`: `g`; a bracket pair by its two tokens, `(_)`: `(` and `)`)
+                names = {tupled.group(1) if (tupled := TUPLE_SHAPE.fullmatch(name)) else name for name in names}
+                names |= {part for name in list(names) if (parts := notation_parts(name)) is not None and len(parts) == 3
+                          and parts[1] == '_' for part in (parts[0], parts[2])}
             if local:
                 kb.local_vocabulary |= names
             else:
@@ -14431,24 +15881,42 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             word = arg[0].value if isinstance(arg, list) and arg and isinstance(arg[0], Token) else None
             if isinstance(word, str) and word in keywords:
                 log(kb, f'  {word:<12} {keywords[word]}')
+                if word in KEYWORD_EXAMPLES:
+                    log(kb, '\n'.join(f'    {example}' for example in KEYWORD_EXAMPLES[word]))
             else:
                 log(kb, f'  `{word}` is not a keyword of Kurt -- `help` lists them')
     elif keyword == 'hint':
         eval_global_toggle(keyword, args, kb)
     elif keyword == 'calc':
+        # `calc on` is like a `use` of every true equation and comparison of numerals (doc/kurt-ref.md
+        # §10): so a declaration of the file, as `load` is -- at the top level, once, from this line on,
+        # not exported, and no `calc off`, which would take axioms back (2026-12-04; before, a switch
+        # anywhere, also inside a proof)
         match args:
-            case [] | [[Token(label='SYMBOL', value='on' | 'off')]]:
+            case []:
                 eval_global_toggle(keyword, args, kb)
+            case [[Token(label='SYMBOL', value='off')]]:
+                raise KurtException('EvalError: there is no `calc off` -- `calc on` is like a `use` of the true equations and comparisons '
+                                    'of numbers, and axioms are not taken back; a file that should not compute does not say `calc on`',
+                                    keyword_token.column)
+            case [[Token(label='SYMBOL', value='on')]]:
+                if not (kb.is_load_boundary or kb.mode_str == 'root'):
+                    raise KurtException(f'EvalError: `calc on` is not allowed inside `{kb.mode_str}` -- it holds for the whole file: '
+                                        'write it at the top level, e.g. after the `load` lines', keyword_token.column)
+                if kb.calc:
+                    raise KurtException('EvalError: `calc on` is already on in this file -- it is said once', keyword_token.column)
+                kb.calc = True
             case _:
                 msg = create_usage(keyword, [[], ['on'], ['off']])
-                raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}\n(a symbol is bound to the calculator with `builtin`, e.g. `builtin + add`)', keyword_token.column)
+                raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}\n(a symbol is bound to the calculator with `builtin`, e.g. `builtin _+_ add`)', keyword_token.column)
     elif keyword == 'builtin':
         if len(args) == 0:
             if printing():
-                bound = sorted({s: kb.all_builtins.get(s, []) + kb.all_roles.get(s, []) for s in {*kb.all_builtins, *kb.all_roles}}.items())
-                log(kb, '\n'.join(f'builtin {shown_builtin_symbol(sym)} {", ".join(roles)}' for sym, roles in bound) or '; no builtins')
+                bound = sorted({s: kb.all_builtins.get(s, []) + kb.all_roles.get(s, []) for s in {*kb.all_builtins, *kb.all_roles}}.items(),
+                               key=lambda item: (shown_builtin_symbol(item[0]), item[0]))      # (in the order of their names, `or` with the `o`)
+                log(kb, '\n'.join(f'builtin {shown_builtin_symbol(sym) if "$$$" in sym else declared_name(sym, kb)} {", ".join(roles)}' for sym, roles in bound) or '; no builtins')
         else:
-            # `builtin + add, < lt`: a calculator operation; `builtin iff equivalence`: a role of the
+            # `builtin _+_ add, _<_ lt`: a calculator operation; `builtin _iff_ equivalence`: a role of the
             # engine -- like axioms, so not with `--strict` outside the trusted theories, and not for
             # the symbols of a trusted theory
             check_strict(keyword, filename)
@@ -14465,10 +15933,12 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                             raise KurtException(f'EvalError: the role `{role}` of the engine can only be given by a theory that comes with Kurt (or one found via `-p`) -- it changes what the engine derives{unsaved_note(filename)}', keyword_token.column)
                         pair = next((l for node in kb.levels() for r, l in node.brackets.items() if r == right), None)
                         if not kb.is_lbracket(left) or pair != left:
-                            raise KurtException(f'EvalError: `{left} {right}` is not a declared bracket pair -- declare it first with `brackets {left} {right}`', keyword_token.column)
+                            raise KurtException(f'EvalError: `{left} {right}` is not a declared bracket pair -- declare it first with `notation {left}_{right}`', keyword_token.column)
                         bindings.append((f'{left}$$${right}', role, f'{left} {right}'))
                     case [Token(label='SYMBOL', value=symbol), Token(label='SYMBOL', value=role)] if isinstance(symbol, str) and isinstance(role, str):
                         shown_symbol = symbol
+                        operator_by_shape(kb, arg[0], symbol, keyword, keyword_token.column)
+                        symbol = kb.symbol_of(symbol, 1 if role in ('negate', 'negation') else 2)
                         if role in BRACKET_ROLES:
                             raise KurtException(f'EvalError: `{role}` is a role of a bracket pair: give both brackets, e.g. `builtin [ ] {role}`', keyword_token.column)
                         if role in ENGINE_ROLES and not is_trusted_file(filename):
@@ -14476,10 +15946,10 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                         if role not in known:
                             raise KurtException(f'EvalError: `{role}` is not built into Kurt -- a calculator operation ({", ".join(CALCULATOR_ROLES)}) or a role of the engine ({", ".join(ENGINE_ROLES)})', keyword_token.column)
                         if role == 'multiply' and kb.is_sym(symbol) and has_matrix_literals(kb):
-                            raise KurtException(f'EvalError: `{symbol}` is `sym`, but the product of matrices isn\'t commutative -- with matrix literals, `multiply` only for an operator without `sym`', keyword_token.column)
+                            raise KurtException(f'EvalError: `{shown_symbol}` is `sym`, but the product of matrices isn\'t commutative -- with matrix literals, `multiply` only for an operator without `sym`', keyword_token.column)
                         if kb.is_lbracket(symbol) or kb.is_rbracket(symbol):
-                            raise KurtException(f'EvalError: `{symbol}` is a bracket, and a bracket pair only takes a role of a bracket pair ({", ".join(BRACKET_ROLES)}), with both brackets', keyword_token.column)
-                        bindings.append((symbol, role, shown_symbol))
+                            raise KurtException(f'EvalError: `{shown_symbol}` is a bracket, and a bracket pair only takes a role of a bracket pair ({", ".join(BRACKET_ROLES)}), with both brackets', keyword_token.column)
+                        bindings.append((symbol, role, declared_name(symbol, kb, written_token(arg[0]))))
                     case _:
                         msg = create_usage(keyword, [[], ['SYMBOL', 'ROLE'], ['LEFT', 'RIGHT', 'ROLE']])
                         raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}', keyword_token.column)
@@ -14492,62 +15962,6 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 if printing():
                     what = 'computed by the calculator' if role in CALCULATOR_ROLES else f'the engine\'s {role}'
                     log(kb, f'builtin {shown_symbol} {role}', Reason(str(line), what), kb.level)
-    elif keyword == 'list':
-        first = args[0] if args else []
-        if len(args) > 1 or not isinstance(first, list) or not all(isinstance(t, Token) and t.label == 'STRING' for t in first):
-            raise KurtException('EvalError: use `list SOURCE` or `list CATEGORY SOURCE`', keyword_token.column)
-        words: list[str] = []
-        for t in first:
-            assert isinstance(t, Token) and isinstance(t.value, str)
-            words.append(t.value)
-        if len(words) > 2:
-            raise KurtException('EvalError: use `list SOURCE` or `list CATEGORY SOURCE`', keyword_token.column)
-
-        category: Optional[str] = None
-        source_selector: Optional[str] = None
-        if not words:
-            category = 'files'
-        elif words[0] in LIST_CATEGORIES or kb.is_sort_name(words[0]):
-            category = words[0]
-            source_selector = words[1] if len(words) == 2 else None
-        elif len(words) == 1:
-            source_selector = words[0]
-        else:
-            raise KurtException(f'EvalError: `{words[0]}` is not a list category; write `list CATEGORY SOURCE`')
-
-        if category == 'files':
-            if source_selector is not None:
-                raise KurtException('EvalError: `list files` does not take a source')
-            msg = kb.loaded_files_str().strip()
-        else:
-            source = kb.resolve_loaded_file(source_selector) if source_selector is not None else None
-            if category == 'sort':
-                msg = kb.sort_names_str_all_levels(source=source).strip()
-            elif category is not None and kb.is_sort_name(category):
-                msg = kb.sort_signature_str_all_levels(category, source=source).strip()
-            elif category in LIST_PROPERTY_KEYWORDS:
-                msg = kb.dict_or_set_str_all_levels(category, source=source).strip()
-            elif category in ('syntax', 'symbols', 'declarations'):
-                msg = kb.syntax_str_all_levels(source=source).strip()
-            elif category in ('use', 'def'):
-                msg = kb.theory_str(keyword=category, source=source, locations=source is not None).strip()
-            elif category == 'theory':
-                msg = kb.theory_str(source=source, locations=source is not None).strip()
-            else:
-                declarations = kb.syntax_str_all_levels(source=source).strip()
-                formulas = kb.theory_str(source=source, locations=True).strip()
-                parts = [part for part in (declarations, formulas) if part]
-                msg = '\n'.join(parts)
-
-            if source is not None:
-                basename = os.path.basename(source)
-                shown = source if basename in kb._ambiguous_origin_basenames() else basename
-                msg = f'; retained content from {shown}\n{msg}' if msg else f'; no retained content from {shown}'
-            elif not msg:
-                msg = f'; no {category}'
-        if printing():
-            log(kb, msg)
-
     elif keyword == 'load':
         if len(args) == 0:
             log(kb, kb.loaded_files_str().strip())
@@ -14657,7 +16071,8 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match arg:
                     case [Token(label='STRING'|'SYMBOL', value=s)]:
                         assert isinstance(s, str)
-                        info = kb.syntax_str_all_levels(s).strip()
+                        info = ('\n'.join(filter(None, (kb.syntax_str_all_levels(s).strip(), output_declarations_str(kb, s), object_str(kb, s))))
+                                or f'; nothing known about `{s}`')
                         if len(info) > 0:
                             msg += info + '\n'
                     case _:
@@ -14668,85 +16083,74 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             log(kb, msg)
     elif keyword == 'info':
         match args:
+            case []:
+                # alone: `syntax` and `theory`, every declaration and every fact (todo 73, step 4)
+                msg = '\n'.join(part for part in (kb.syntax_str_all_levels().strip(), kb.theory_str(locations=True).strip()) if part)
             case [[Token(label='STRING'|'SYMBOL', value=s)]] if isinstance(s, str):
                 declarations = kb.syntax_str_all_levels(s).strip()
-                facts = kb.theory_str(symbol=s, locations=True).strip()
+                facts = kb.theory_str(symbol=kb.symbols_named(s), locations=True).strip()
                 parts = [part for part in (declarations, facts) if part]
                 msg = '\n'.join(parts) if parts else f'; nothing known about `{s}`'
             case _:
-                usage = create_usage(keyword, [['SYMBOL']])
+                usage = create_usage(keyword, [[], ['SYMBOL']])
                 raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{usage}', keyword_token.column)
         if printing():
             log(kb, msg)
-    elif keyword == 'prefix':
-        if len(args) == 0:
+    elif keyword in ('prefix', 'infix', 'postfix', 'brackets'):
+        # todo 73, step 4: sugar for `notation` by the token, `infix + 60 60` is `notation _+_ 60 60`; alone, the list of its kind
+        if not args:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
+            return kb
+        proof_block = block_forbidding_declaration(kb)
+        if proof_block is not None:       # (the keyword as written, not the `notation` it stands for)
+            raise KurtException(f'EvalError: `{keyword}` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
+        return eval_keyword_expression(Token('SYMBOL', 'notation', keyword_token.column), [notation_of_sugar(keyword, arg, keyword_token, kb) for arg in args],
+                                       input_line, label, kb, line, filename, local)
+    elif keyword == 'notation':
+        if len(args) == 0:
+            log(kb, '\n'.join(filter(None, (kb.dict_or_set_str_all_levels(kind).strip() for kind in NOTATION_KINDS))))
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
-            raise KurtException(f'EvalError: `prefix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=rbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(rbp, int)
-                    new_stuff.append((op, rbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_prefix(op, rbp) for op, rbp in new_stuff])
-    elif keyword == 'postfix':
-        if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
-        proof_block = block_forbidding_declaration(kb) if args else None
-        if proof_block is not None:
-            raise KurtException(f'EvalError: `postfix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=lbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(lbp, int)
-                    new_stuff.append((op, lbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_postfix(op, lbp) for op, lbp in new_stuff])
-    elif keyword == 'infix':
-        if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
-        proof_block = block_forbidding_declaration(kb) if args else None
-        if proof_block is not None:
-            raise KurtException(f'EvalError: `infix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=lbp), Token(label='INT', value=rbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(lbp, int)
-                    assert isinstance(rbp, int)
-                    new_stuff.append((op, lbp, rbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_infix(op, lbp, rbp) for op, lbp, rbp in new_stuff])
+            raise KurtException(f'EvalError: `notation` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
+        notations = [notation_declaration(arg, keyword_token) for arg in args]
+        def declare(target: KnowledgeBase) -> None:
+            for kind, item in notations:
+                match kind, item:
+                    case 'infix', (op, lbp, rbp):
+                        target.add_infix(op, lbp, rbp)
+                    case 'prefix', (op, rbp):
+                        target.add_prefix(op, rbp)
+                    case 'postfix', (op, lbp):
+                        target.add_postfix(op, lbp)
+                    case 'brackets', (left, right):
+                        target.add_brackets(left, right)
+                    case 'arity', (op, n, shape, power):
+                        target.add_arity(op, n, shape, power)
+                    case 'mixfix', (op, parts, lbp, rbp, written):
+                        target.add_mixfix(op, parts, lbp, rbp, written)
+        bracket_symbols = tuple(symbol for kind, item in notations if kind == 'brackets' for symbol in item)
+        apply_declaration_batch(kb, declare, bracket_symbols)
     elif keyword == 'arity':
         if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
+            log(kb, kb.dict_or_set_str_all_levels(keyword, plain=True))      # (the plain function symbols, not `notation g(_,_)`)
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
             raise KurtException(f'EvalError: `arity` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
         new_arities: list[tuple[str, int, Optional[Shape]]] = []
         for arg in args:
             match arg:
+                case [Token(label='SYMBOL', shaped='mixfix'), *_]:
+                    raise KurtException(f'EvalError: {old_declaration_hint(keyword, args)}', keyword_token.column)
                 case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=arity)]:
                     assert isinstance(op, str)
                     assert isinstance(arity, int)
                     new_arities.append((op, arity, None))    # first collect
+                case [Token(label='STRING'|'SYMBOL', value=op), Token(value=str() as holes, glued=True), *_] if isinstance(op, str) and holes and not holes.strip('_'):
+                    raise KurtException(f'EvalError: `arity` takes the name of the function symbol, `arity {op} N` -- or write `notation {op}{holes}`', keyword_token.column)
                 case [Token(label='STRING'|'SYMBOL', value=op), *shape_tokens] if shape_tokens and isinstance(op, str):
-                    # `arity g (_, _)`, `arity sum _ (_, _) _`: the arguments by their shape
+                    # todo 73, step 4: the shape of the arguments is a notation, `notation g(_,_)` (before, `arity g (_,_)`)
                     shape = parse_shape(shape_tokens, keyword_token)
-                    new_arities.append((op, len(shape), shape))
+                    raise KurtException(f'EvalError: the shape of the arguments is a notation: `notation {shape_notation(op, shape)}` (`arity` takes a number: `arity f 2` is `notation f__`)', keyword_token.column)
                 case _:
                     msg = create_usage(keyword, [[], ['STRING', 'INT'], ['STRING', 'SHAPE']])
                     raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
@@ -14775,21 +16179,20 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
             raise KurtException(f'EvalError: `binder` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_binders: list[tuple[str, int]] = []
+        new_binders: list[str] = []
         for arg in args:
             match arg:
                 case [Token(label='STRING'|'SYMBOL', value=op)]:
                     assert isinstance(op, str)
-                    if kb.is_infix(op):     # its power is the one of `infix` (`binder |`)
-                        new_binders.append((op, 0))
-                        continue
-                    raise KurtException(f'EvalError: `binder {op}` needs the binding power of its body, as `infix` needs its powers: `binder {op} {BINDER_POWER_EXAMPLE}` (`{space_rbp}` for a body that is one tight argument, as `f x`)', keyword_token.column)
+                    new_binders.append(kb.symbol_of(op, 2) if kb.is_infix(op) else op)    # (an infix binder, `binder |`: its power is the infix one)
                 case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=power)]:
-                    assert isinstance(op, str) and isinstance(power, int)
-                    new_binders.append((op, power))
+                    # todo 73, step 4: the power of the body is a part of the notation (before, `binder sum 65`)
+                    shape = kb.get_arity_shape(str(op))
+                    written = shape_notation(str(op), shape) if shape is not None else f'{op}{"_" * max(kb.get_arity(str(op)), 2)}'
+                    raise KurtException(f'EvalError: the power of the body goes with the notation, `notation {written} {power}`, then `binder {op}`', keyword_token.column)
                 case _:
                     raise_declaration_usage(keyword, arg, keyword_token)
-        apply_declaration_batch(kb, lambda target: [target.add_binder(op, power) for op, power in new_binders], tuple(op for op, _ in new_binders))
+        apply_declaration_batch(kb, lambda target: [target.add_binder(op) for op in new_binders], tuple(new_binders))
     elif keyword == 'chain':
         if len(args) == 0:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
@@ -14807,7 +16210,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match op_token:
                     case Token(label='STRING'|'SYMBOL', value=op):
                         assert isinstance(op, str)
-                        chain.append(op)
+                        chain.append(kb.symbol_of(op, 2))
                     case _:
                         msg = create_usage(keyword, [[], ['STRING', 'STRING'], ['STRING', 'STRING', 'STRING'], ['STRING', 'STRING', 'STRING', 'STRING']])
                         raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
@@ -14877,6 +16280,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         if new_stuff:
             check_strict(keyword, filename)     # a claim about the operator, like an axiom
         check_not_frozen(new_stuff, keyword, filename, kb)
+        new_stuff = [kb.symbol_of(op, 2) for op in new_stuff]
         apply_declaration_batch(kb, lambda target: [target.add_flat(op) for op in new_stuff], tuple(new_stuff))
     elif keyword == 'sym':
         if len(args) == 0:
@@ -14894,10 +16298,11 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     raise_declaration_usage(keyword, arg, keyword_token)
         if new_stuff:
             check_strict(keyword, filename)     # a claim about the operator, like an axiom
+        new_stuff = [kb.symbol_of(op, 2) for op in new_stuff]
         check_not_frozen(new_stuff, keyword, filename, kb)
         for op in new_stuff:
             if 'multiply' in kb.get_builtins(op) and has_matrix_literals(kb):
-                raise KurtException(f'EvalError: `{op}` multiplies matrices (`builtin {op} multiply`), which isn\'t commutative -- no `sym` for it', keyword_token.column)
+                raise KurtException(f'EvalError: `{op_token_of(op)}` multiplies matrices (`builtin {op_token_of(op)} multiply`), which isn\'t commutative -- no `sym` for it', keyword_token.column)
         apply_declaration_batch(kb, lambda target: [target.add_sym(op) for op in new_stuff], tuple(new_stuff))
     elif keyword == 'sort':
         if len(args) == 0:
@@ -14933,7 +16338,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
 
     elif keyword == 'default':
         # `default real`: from this line on, a symbol of this file without a declared or inferred
-        # sort gets it (`infer_line_sorts`); the last `default` counts, and it doesn't cross `load`
+        # sort gets it (`infer_line_sorts`); it doesn't cross `load`. Once, at the top level (or once in a
+        # `sandbox`/`expect`, whose content is discarded): a second one would change, in the middle of
+        # the file, the sort a reader has to look up for a new name (2026-12-04, as `calc on`)
         if len(args) == 0:
             current = kb.current_default()
             log(kb, f'default {current[0]}' if current is not None else '; no default sort')
@@ -14950,6 +16357,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             raise KurtException('EvalError: `prop` can not be the default sort -- what is a statement is decided by its place', keyword_token.column)
         if not kb.is_sort_name(sort):
             raise KurtException(f'EvalError: `{sort}` is not a sort -- declare it first with `sort {sort}`', keyword_token.column)
+        if kb.default_sort is not None:
+            raise KurtException(f'EvalError: `default {kb.default_sort[0]}` is already in force since line {kb.default_sort[2]} -- '
+                                'a file says `default` once, at the top level, so that a new name has one sort from there on', keyword_token.column)
         location = run_state.current_line[0]
         kb.default_sort = (sort, location[0] if location is not None else filename, location[1] if location is not None else line)
 
@@ -14957,28 +16367,44 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         if len(args) == 0:
             log(kb, kb.sort_signature_str_all_levels(keyword))
         new_signatures: list[tuple[str, list[int]]] = []
+        to_print: list[tuple[str, list[int], Optional[str]]] = []
         for arg in args:
             if not isinstance(arg, list) or not arg or not isinstance(arg[0], Token) or arg[0].label not in ('STRING', 'SYMBOL') or not isinstance(arg[0].value, str):
                 raise KurtException(f'EvalError: `{keyword}` expects a symbol followed by zero or more positions', keyword_token.column)
             op = arg[0].value
             if kb.is_sort_name(op):
-                raise KurtException(f'EvalError: `{op}` is a sort, not a symbol -- a subsort is declared with `sort {keyword} {op}`', keyword_token.column)
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` is a sort, not a symbol -- a subsort is declared with `sort {keyword} {op}`', keyword_token.column)
             positions = [position.value for position in arg[1:]
                          if isinstance(position, Token) and position.label == 'INT' and isinstance(position.value, int)]
             if len(positions) != len(arg) - 1:
                 raise KurtException(f'EvalError: `{keyword}` positions must be integers', keyword_token.column)
             if kb.is_rbracket(op):
-                raise KurtException(f'EvalError: declare `{keyword}` on the left bracket of a bracket pair, not `{op}`')
+                raise KurtException(f'EvalError: declare `{keyword}` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
+            if not positions and (kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)):
+                # (without places, `set f` declares an object: for an operator, the place of its value is written)
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` is an operator, not an object -- the sort of its values is '
+                                    f'declared with the place 0, `{keyword} {declared_name(op, kb, written_token(arg[0]))} 0`', keyword_token.column)
             if kb.is_lbracket(op):
                 right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                 op = f'{op}$$${right}'
+            operator_by_shape(kb, arg[0], op, keyword, keyword_token.column)
+            to_print.append((op, positions or [0], written_token(arg[0])))
+            shapes = kb.operator_shapes(op) if not kb.is_shape(op) else []
+            if len(shapes) > 1:
+                # (a token of two operators, `complex - 0 1 2`: the signature of both, `_-_` and `-_`)
+                new_signatures += [(shape, [p for p in positions if p <= (2 if shape_kind_token(shape)[0] == 'infix' else 1)] or [0])
+                                   for shape in shapes]
+                continue
+            op = kb.symbol_of(op, max(positions) if positions else None)
             new_signatures.append((op, positions or [0]))
         apply_declaration_batch(kb, lambda target: [target.add_sort_signature(keyword, op, positions)
                                                     for op, positions in new_signatures])
         if printing():
-            for op, positions in new_signatures:      # (as `var x` shows `added variable`: the sort that was declared)
-                shown = 'numbers' if op == NUMBERS_KEY else op.split('$$$', 1)[0]
-                places = '' if positions == [0] else ' ' + ' '.join(str(p) for p in positions)
+            for op, positions, written in to_print:   # (as `var x` shows `added variable`: the sort that was declared)
+                op = op if op == NUMBERS_KEY else kb.symbol_of(op, max(positions))     # (`complex - 0 1 2` once, for both of its shapes)
+                shown = 'numbers' if op == NUMBERS_KEY else declared_name(op, kb, written)
+                operator = kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)
+                places = '' if positions == [0] and not operator else ' ' + ' '.join(str(p) for p in positions)
                 log(kb, f'{keyword} {shown}{places}', Reason(str(line), 'sort declared', 'declaration'), kb.level)
 
     elif keyword == 'prop':
@@ -14986,13 +16412,15 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
         new_signatures: list[tuple[str, list[int]]] = []
         for args_i in args:
+            if isinstance(args_i, list) and args_i and isinstance(args_i[0], Token) and isinstance(args_i[0].value, str):
+                operator_by_shape(kb, args_i[0], args_i[0].value, keyword, keyword_token.column)
             match args_i:
                 case []:
                     assert False, 'BUG: empty args in `prop` should have been caught earlier'
                 case [Token(label='STRING'|'SYMBOL', value=op)]:
                     assert isinstance(op, str)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -15001,7 +16429,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -15010,7 +16438,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int) and isinstance(b, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -15019,7 +16447,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int) and isinstance(b, int) and isinstance(c, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -15027,7 +16455,18 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 case _:
                     msg = create_usage(keyword, [[], ['STRING', 'INT'], ['STRING', 'INT', 'INT'], ['STRING', 'INT', 'INT', 'INT']])
                     raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
+        new_signatures = [(symbol, positions) for op, positions in new_signatures
+                          for symbol in (kb.symbols_of(op) if max(positions) == 0 else [kb.symbol_of(op, max(positions))])]
         apply_declaration_batch(kb, lambda target: [target.add_bool(op, positions) for op, positions in new_signatures])
+        if printing():
+            logged: set[tuple[str, str]] = set()
+            for op, positions in new_signatures:      # (as `real x` shows `sort declared`)
+                shown = declared_name(op, kb)
+                operator = kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)
+                places = '' if positions == [0] and not operator else ' ' + ' '.join(str(p) for p in positions)
+                if (shown, places) not in logged:     # (once for the shapes of a token, `prop proves 0`)
+                    logged.add((shown, places))
+                    log(kb, f'prop {shown}{places}', Reason(str(line), 'statement places declared', 'declaration'), kb.level)
     elif keyword == 'var':
         if len(args) == 0:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
@@ -15041,8 +16480,10 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
+        written = new_stuff
+        new_stuff = [symbol for op in written for symbol in kb.symbols_of(op)]
         apply_declaration_batch(kb, lambda target: [target.add_var(op) for op in new_stuff])
-        for op in new_stuff:
+        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
             if printing():
                 log(kb, f'var {op}', Reason(str(line), 'added variable', 'declaration'), kb.level)
     elif keyword == 'const':
@@ -15058,13 +16499,15 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
+        written = new_stuff
+        new_stuff = [symbol for op in written for symbol in kb.symbols_of(op)]
         def add_constants(target: KnowledgeBase) -> None:
             for op in new_stuff:
                 if op[0] in ['$', '%']:
-                    raise KurtException(f'EvalError: symbol `{op}` starts with `{op[0]}`, so it is always a variable and can not be declared a constant', keyword_token.column)
+                    raise KurtException(f'EvalError: symbol `{out_symbol(op, kb)}` starts with `{op[0]}`, so it is always a variable and can not be declared a constant', keyword_token.column)
                 target.add_const(op)
         apply_declaration_batch(kb, add_constants)
-        for op in new_stuff:
+        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
             if printing():
                 log(kb, f'const {op}', Reason(str(line), 'added constant', 'declaration'), kb.level)
     elif keyword == 'alias':
@@ -15097,6 +16540,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     blocks.append(f'{a}-{b}')
                 case _:
                     raise KurtException('EvalError: `cert` takes line numbers, e.g. `cert 17`, or the lines of a block, `cert 12-15`', keyword_token.column)
+        # the line itself, as every line of a file is shown (`   6  cert 5`), then the certificates below it
+        if run_state.line_numbers and printing():
+            log(kb, ('cert ' + ', '.join([str(n) for n in wanted] + blocks)).rstrip(), '', kb.level)
         if not wanted and not blocks:
             earlier = [n for (f, n) in run_state.certificates_by_line if f == filename and n < line]
             wanted = [max(earlier)] if earlier else []
@@ -15128,14 +16574,13 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match arg:
                     case [Token(label='STRING'|'SYMBOL', value=s)]:
                         assert isinstance(s, str)
-                        info = kb.theory_str(op=s).strip()
+                        info = kb.theory_str(symbol=kb.symbols_named(s)).strip()     # (like grep: every fact in which it appears, todo 73)
                         if len(info) > 0:
                             msg += info + '\n'
                     case _:
                         msg = create_usage(keyword, [[], ['STRING'], ['SYMBOL']])
                         raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-            msg = '\n'.join(sorted([line for line in msg.split('\n') if len(line) > 0]))
-            log(kb, msg)
+            log(kb, msg.strip() or '; no fact with ' + ', '.join(f'`{expr_str(a, kb)}`' for a in args))
 
     elif keyword == 'use':
         if len(args) == 0:
@@ -15163,16 +16608,21 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         # and `--markdown` -- only output, it changes nothing that Kurt checks
         if len(args) == 0:
             entries = kb.all_tex()
-            log(kb, '\n'.join(f'tex {k} {v}' for k, v in sorted(entries.items())) or '; no tex declarations')
+            log(kb, '\n'.join(f'tex {declared_name(k, kb)} {v}' for k, v in sorted(entries.items())) or '; no tex declarations')
             return kb
+        if isinstance(args[0], list) and args[0]:
+            args = [[tuple_named(kb, args[0][0], keyword, keyword_token.column), *args[0][1:]], *args[1:]]     # (`tex g(_,_) ...`)
         match args[0]:
             case [Token(label='STRING', value=symbol), Token(label='STRING', value=template)] if isinstance(symbol, str) and isinstance(template, str):
                 if kb.is_lbracket(symbol):      # a bracket pair by its left bracket, `tex ⟨ \langle $1 \rangle`
                     right = next(r for node in kb.levels() for r, l in node.brackets.items() if l == symbol)
                     symbol = f'{symbol}$$${right}'
+                nargs = max((int(n) for n in re.findall(r'[$](\d+)', template)), default=None)
+                operator_by_shape(kb, args[0][0], symbol, keyword, keyword_token.column)
+                symbol = kb.symbol_of(symbol, nargs)
                 kb.tex[symbol] = template
                 if printing():
-                    log(kb, f'tex {written_symbol(args[0][0], shown_builtin_symbol(symbol))} {template}', Reason(str(line), 'how it is written in LaTeX'), kb.level)
+                    log(kb, f'tex {declared_name(symbol, kb, written_token(args[0][0]))} {template}', Reason(str(line), 'how it is written in LaTeX'), kb.level)
             case _:
                 raise KurtException('EvalError: write `tex SYMBOL LATEX`, e.g. `tex alpha \\alpha` or `tex sum \\sum_{$1=$2}^{$3} $4`', keyword_token.column)
     elif keyword == 'lean':
@@ -15180,9 +16630,11 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         # `LeanTranslator`), per number of arguments (the largest `$N`) -- only output, like `tex`
         if len(args) == 0:
             entries = kb.all_lean()
-            log(kb, '\n'.join(f'lean {lean_key_shown(k)} {t}' for k, v in sorted(entries.items()) for _, t in sorted(v.items()))
+            log(kb, '\n'.join(f'lean {lean_key_shown(k, kb)} {t}' for k, v in sorted(entries.items()) for _, t in sorted(v.items()))
                 or '; no lean declarations')
             return kb
+        if isinstance(args[0], list) and args[0]:
+            args = [[tuple_named(kb, args[0][0], keyword, keyword_token.column), *args[0][1:]], *args[1:]]     # (`tex g(_,_) ...`)
         match args[0]:
             case [Token(label=label_kind, value=fact_label), Token(label='STRING', value=tactic)] if label_kind == LEAN_PROOF_TOKEN and isinstance(fact_label, str) and isinstance(tactic, str):
                 # `lean "add-eq" intro a b c h; rw [h]`: a proof in Lean (Mathlib) of the file's fact
@@ -15217,18 +16669,24 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     # (decision 19 of dev/todo-sorts.md) -- the one of the least sort of an occurrence,
                     # `LeanTranslator.overloaded`; the other profiles keep the operator's own `lean`
                     op, _, rest = template.partition(' ')
+                    nargs = max((int(n) for n in re.findall(r'[$](\d+)', rest)), default=None)
+                    operator_by_shape(kb, Token('SYMBOL', op, keyword_token.column), op, keyword, keyword_token.column)
+                    op = kb.symbol_of(op, nargs)
                     if not rest.strip() or not kb.sort_sig(symbol, op):
                         raise KurtException(f'EvalError: `lean {symbol} OP TEMPLATE` is how the `{symbol}` profile of the operator OP is written, '
-                                            f'e.g. `lean complex ^ k_cpow $1 $2` -- `{op}` has no `{symbol}` signature', keyword_token.column)
+                                            f'e.g. `lean complex ^ k_cpow $1 $2` -- `{out_symbol(op, kb)}` has no `{symbol}` signature', keyword_token.column)
                     symbol, template = f'{op}{LEAN_PROFILE}{symbol}', rest.strip()
                 elif kb.is_sort_name(symbol) and symbol != 'prop':
                     # `lean real ℝ`: the Lean type of a sort (not a symbol of the file's vocabulary)
                     symbol = LEAN_SORT_PREFIX + symbol
+                else:
+                    operator_by_shape(kb, args[0][0], symbol, keyword, keyword_token.column)
+                    symbol = kb.symbol_of(symbol, arity or None)
                 kb.lean[symbol] = {**kb.lean.get(symbol, {}), arity: template}   # (a new dict: a bundle may share the old one)
                 if printing():
-                    log(kb, f'lean {written_symbol(args[0][0], lean_key_shown(symbol))} {template}', Reason(str(line), 'how it is written in Lean'), kb.level)
+                    log(kb, f'lean {lean_key_shown(symbol, kb, written_token(args[0][0]))} {template}', Reason(str(line), 'how it is written in Lean'), kb.level)
             case _:
-                raise KurtException(f'EvalError: write `lean SYMBOL LEAN`, e.g. `lean + $1 + $2`, `lean pi Real.pi` or `lean {LEAN_CARRIER} ℝ` (or `lean "label" TACTIC`, a proof in Lean of the fact "label")', keyword_token.column)
+                raise KurtException(f'EvalError: write `lean SYMBOL LEAN`, e.g. `lean _+_ $1 + $2`, `lean pi Real.pi` or `lean {LEAN_CARRIER} ℝ` (or `lean "label" TACTIC`, a proof in Lean of the fact "label")', keyword_token.column)
     elif keyword == 'inline':
         # `inline $a > $b iff $b < $a`, `inline sq $x = $x * $x`: a definition applied while reading
         # -- each use of the new symbol is read as the right side (`expand_inlines`), so it is in no
@@ -15287,7 +16745,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             kb.declare_origin(symbol)
             symbols_changed()
             if printing():
-                log(kb, f'inline {expr_str(expr, kb)}', Reason(str(line), f'`{symbol}` is read as its right side'), kb.level)
+                log(kb, f'inline {expr_str(expr, kb)}', Reason(str(line), f'`{out_symbol(symbol, kb)}` is read as its right side'), kb.level)
     elif keyword == 'def':
         if len(args) == 0:
             log(kb, kb.theory_str(keyword=keyword).strip())
@@ -15621,7 +17079,7 @@ def eval_expression(keyword_token: Optional[Token], expr_list: list[Expr], input
             return kb
         for expr in expr_list:
             if not bool_expr(expr, kb, strict=False):   # not strict, since we are possibly adding new symbols
-                raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+                raise KurtException(not_a_statement(expr, kb))
             if len(kb.theory) > 0:
                 last_formula = kb.theory[-1]
                 if equal_expr(last_formula.expr, expr, kb) and getattr(last_formula, 'sort_reading', ()) == sort_reading(expr, kb):
@@ -15797,7 +17255,7 @@ def formula_heads(f: Formula) -> dict:
 
 def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
     # the places of `op`'s arguments that take an operator: an operator variable there in a fact --
-    # the left side of a definition, `def group($G, (∘), $e, (ι)) ⇔ ...` (`(1, 2)`: the second
+    # the left side of a definition, `def group($G, _∘_, $e, ι) ⇔ ...` (`(1, 2)`: the second
     # element of the tuple that is the first argument), a rule, `converges((σ), $L) ⇔ ...`, also
     # below the top, `def (φ ∘ ψ)($x) = φ(ψ($x))`. Remembered until the theory grows
     size = sum(len(node.theory) for node in kb.levels())
@@ -15869,8 +17327,8 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
     return found
 
 def allowed_bare_operators(expr: Expr, kb: KnowledgeBase) -> set[int]:
-    # the ids of the bare operators of `expr`'s arguments at operator parameters (`(+)` of `group(R,
-    # (+), 0, (-))`), which the type check lets through
+    # the ids of the bare operators of `expr`'s arguments at operator parameters (`_+_` of `group(R,
+    # _+_, 0, -_)`), which the type check lets through
     allowed: set[int] = set()
     if not (isinstance(expr, list) and expr and isinstance(expr[0], Token) and isinstance(expr[0].value, str)):
         return allowed
@@ -15899,13 +17357,13 @@ def operator_usage(e: Expr, kb: KnowledgeBase) -> str:
     assert isinstance(e, Token) and isinstance(e.value, str)
     v = e.value
     if kb.is_infix(v):
-        return f'write it between its arguments, e.g. `a {v} b`'
+        return f'write it between its arguments, e.g. `a {out_symbol(v, kb)} b`'
     if kb.is_prefix(v):
-        return f'write it before its argument, e.g. `{v} a`'
+        return f'write it before its argument, e.g. `{out_symbol(v, kb)} a`'
     if kb.is_postfix(v):
-        return f'write it after its argument, e.g. `a {v}`'
+        return f'write it after its argument, e.g. `a {out_symbol(v, kb)}`'
     n = kb.get_arity(v)
-    return f'apply it to its {n} argument{"s" if n != 1 else ""}, e.g. `{v} {" ".join("abcdefgh"[:max(n, 1)])}`'
+    return f'apply it to its {n} argument{"s" if n != 1 else ""}, e.g. `{out_symbol(v, kb)} {" ".join("abcdefgh"[:max(n, 1)])}`'
 
 def statement_variable_bound(name: str, expr: Expr, kb: KnowledgeBase) -> bool:
     # whether the binder `expr` binds `name` as a statement: a `%` variable, a declared statement
@@ -16018,17 +17476,17 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
             type_check_expression(A, kb, bound_sorts)
 
         case [Token(label='INT' | 'FLOAT') as number, *args] if any(bare_operator_as_value(a, kb) for a in args):
-            # `3 (+)`: a number is an object that may be applied (`0 a`, a mapping), but an operator is no object
+            # `3 (+)`: a number is an object that may be applied (`0 a`, a mapping), but an operator is not an object
             # (`g (+)` was an error already, `3 (+)` passed because the head is no symbol)
             arg = next(a for a in args if bare_operator_as_value(a, kb))
-            raise KurtException(f'TypeError: `{number.value}` applied to `{expr_str(arg, kb)}`, an operator without its arguments -- an operator is no object; '
-                                f'a function as a value is a mapping of set.kurt (`f ∈ A → B`, applied `f(a)`)', column=expr_column(arg))
+            raise KurtException(f'TypeError: `{number.value}` applied to `{expr_str(arg, kb)}`, an operator without its arguments -- an operator is not an object; '
+                                f'a function as a value is a mapping of set.kurt (`f : A → B`, applied `f(a)`)', column=expr_column(arg))
 
         # most expressions: prefix, postfix, infix, binder (but not `sub`, see above), ...
         case [Token(label='SYMBOL', value=op), *tail]:
             assert isinstance(op, str)
             if kb.is_sort_name(op):
-                raise KurtException(f'TypeError: sort name `{op}` cannot be used as a term symbol')
+                raise KurtException(f'TypeError: sort name `{out_symbol(op, kb)}` cannot be used as a term symbol')
             # (1) do the args fit the declared sparse sort signatures?
             inner_bound_sorts = {name: set(sorts) for name, sorts in (bound_sorts or {}).items()}
             binder_name: Optional[str] = None
@@ -16040,7 +17498,7 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                 if binder_name is not None and op != SUB_SYMBOL and statement_variable_bound(binder_name, expr, kb):
                     # (binders range over terms, decided 2026-10-20: a statement variable is schematic --
                     # `%A` free in a `use` or `show` says "for every statement" -- and never bound)
-                    raise KurtException(f'TypeError: `{op}` binds `{binder_name}`, a statement -- a binder ranges over terms; '
+                    raise KurtException(f'TypeError: `{out_symbol(op, kb)}` binds `{binder_name}`, a statement -- a binder ranges over terms; '
                                         f'for every statement, write a statement variable free: `use %A ∨ ¬%A`', column=expr_column(tail[0]))
                 if binder_name is not None and kb.sorts_in_use():
                     inferred = binder_node_sorts(expr, kb)       # (its places in the binder, todo 34)
@@ -16053,20 +17511,20 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                 position = 1 if flat else idx
                 if bare_operator_as_value(ei, kb) and id(ei) not in run_state.allowed_bare_operators \
                         and op != SUB_SYMBOL and not (kb.is_binder(op) and idx == 1) and position not in bool_signature:
-                    # (an operator is no object, decided 2026-10-20: only an operator variable of a defined
-                    # predicate takes one, `group(R, (+), 0, (-))`; a function as a value is a mapping)
-                    raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` is an operator without its arguments '
-                                        f'-- an operator is no object; a function as a value is a mapping of set.kurt (`f ∈ A → B`, applied `f a`)',
+                    # (an operator is not an object, decided 2026-10-20: only an operator variable of a defined
+                    # predicate takes one, `group(R, _+_, 0, -_)`; a function as a value is a mapping)
+                    raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` is an operator without its arguments '
+                                        f'-- an operator is not an object; a function as a value is a mapping of set.kurt (`f : A → B`, applied `f a`)',
                                         column=expr_column(ei))
                 if position not in bool_signature and op not in (SUB_SYMBOL, BOUND_SYMBOL) and not kb.is_binder(op) \
                         and ei != LHS_token and id(ei) not in run_state.allowed_bare_operators \
                         and not (isinstance(ei, Token) and ei.value in run_state.applied_variables) \
                         and places_settled(op, kb) and bool_expr(ei, kb, strict=True):
-                    # (a statement is no object, decided 2026-10-20: the statements and the terms (`any` and
+                    # (a statement is not an object, decided 2026-10-20: the statements and the terms (`any` and
                     # its sorts) are two categories; a binder's body is what the binder says -- a statement
                     # for `∀` and `{x ∈ A | F}`, a term for `sum`)
-                    raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` is a statement where a term is required '
-                                        f'-- a statement is no object; to compare statements, use `⇔`',
+                    raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` is a statement where a term is required '
+                                        f'-- a statement is not an object; to compare statements, use `⇔`',
                                         column=expr_column(ei))
                 required_sorts = (['prop'] if position in bool_signature else []) + \
                                  ([user] if (user := kb.pos_sort(op, position)) is not None else [])
@@ -16084,7 +17542,7 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                     elif required and sort == 'prop' and bare_operator_as_statement(ei, kb):
                         # `¬ P` with `arity P 2`: `P` yields a statement, but only applied to its
                         # arguments -- on its own it is neither a statement nor a term (todo 32, soundness §8.40)
-                        raise KurtException(f'TypeError: arg number {idx} of `{op}` must be a statement, but `{expr_str(ei, kb)}` is an operator '
+                        raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}` must be a statement, but `{expr_str(ei, kb)}` is an operator '
                                             f'without its arguments -- {operator_usage(ei, kb)}', column=expr_column(ei))
                     elif required and not sort_expr(ei, sort, kb, strict=False, bound_sorts=sort_environment) and ei != LHS_token:
                         hint = ''
@@ -16093,10 +17551,10 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                             # `$R(x, x)` for a relation as a parameter: a `$` variable is a term
                             name = ei[0].value[1:]
                             hint = (f' -- a relation as a parameter is a variable with a statement as its result: `var {name}`, `prop {name} 0`, '
-                                    f'then `{name}(x, y)`, or with `infix {name} 20 20` also `x {name} y`')
+                                    f'then `{name}(x, y)`, or with `notation _{name}_ 20 20` also `x {name} y`')
                         elif isinstance(ei, Token) and isinstance(ei.value, str):
                             hint = membership_hint(ei.value, sort, kb)
-                        raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` must have sort `{sort}`{hint}', column=expr_column(ei))
+                        raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` must have sort `{sort}`{hint}', column=expr_column(ei))
             # (2) additional checks for binding operators
             if kb.is_binder(op):
                 # check that the first argument is either a variable or a statement
@@ -16175,9 +17633,14 @@ class UnionSorts:
 def overload_problem(sort: str, symbol: str, positions: list[int], profiles: dict[str, list[int]], kb: 'KnowledgeBase | UnionSorts') -> Optional[str]:
     # why `sort` can't be one more signature of `symbol` next to `profiles` (sort -> positions), or None:
     # the same positions (stage 1 of decision 19: a profile is all places of one sort), and one chain
-    # of sorts -- each fits the other or the other fits it
+    # of sorts -- each fits the other or the other fits it. Or a widening: some argument places (not the
+    # result) of a sort above the one they have (`real converges 1 2 3`, then `ereal converges 2`: the
+    # limit may be ∞, sequences.kurt) -- one signature, the larger sort at those places; the smaller
+    # is what a new constant there is inferred to be (`OverloadedPlace`), so no file changes
     for other, there in sorted(profiles.items()):
         if other == sort:
+            continue
+        if 0 not in positions and set(positions) < set(there) and kb.sort_fits(other, sort):
             continue
         if sorted(there) != sorted(positions):
             return (f'`{symbol}` has the signature `{other}` at positions {sorted(there)}, so `{sort}` must have the same '
@@ -16233,6 +17696,9 @@ def has_definition(symbol: str, kb: KnowledgeBase) -> bool:
 
 def from_this_file(symbol: str, kb: KnowledgeBase, here: str) -> bool:
     # a symbol that this file introduces: new, or declared here (not by a loaded file)
+    base = kb.function_base(symbol)
+    if base is not None:
+        symbol = base                   # (a function symbol's shape, `Pn_`: as its name, `Pn`, was declared)
     if not kb.is_known(symbol) and not kb.is_used(symbol):
         return True
     if kb.get_declared_in(symbol) == here:
@@ -16260,7 +17726,7 @@ def where(location: tuple[str, int]) -> str:
     return f'line {location[1]}' if current is not None and location[0] == current[0] \
         else f'{os.path.basename(location[0])}:{location[1]}'
 
-def shown_symbol(symbol: str) -> str:
+def symbol_shown(symbol: str) -> str:
     if symbol == NUMBERS_KEY:
         return 'the numbers'
     return f'`{symbol.split("$$$", 1)[0] if "$$$" in symbol else symbol}`'
@@ -16298,6 +17764,9 @@ class OverloadedPlace(str):
         self = super().__new__(cls, least)
         self.top = top
         return self
+
+    def __reduce__(self) -> tuple[type, tuple[str, str]]:
+        return (OverloadedPlace, (str(self), self.top))     # (a copy, `copy.deepcopy` of a level that holds one, keeps `top`)
 
 def position_sort(op: str, i: int, kb: KnowledgeBase) -> Optional[str]:
     # the sort the `i`-th argument of `op` must have ('prop' for a statement), or None
@@ -16430,7 +17899,7 @@ def sort_of_variable(name: str, places: list[SortPlace], kb: KnowledgeBase) -> O
     if meet is None:
         first = places[0][0]
         other, column = next((r, c) for r, c, _ in places if not kb.sort_fits(r, first) and not kb.sort_fits(first, r))
-        raise KurtException(f'TypeError: {shown_symbol(name)} is used as `{first}` and as `{other}`, which don\'t fit each other', column)
+        raise KurtException(f'TypeError: {symbol_shown(name)} is used as `{first}` and as `{other}`, which don\'t fit each other', column)
     return resolve_sort(meet, default, kb, places)[0]
 
 def variable_sort_wanted(name: str, uses: SortUses, kb: KnowledgeBase) -> bool:
@@ -16609,7 +18078,7 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
                 if meet is None:
                     first = reqs[0][0]
                     other, column = next((r, col) for r, col, _ in reqs if not kb.sort_fits(r, first) and not kb.sort_fits(first, r))
-                    raise KurtException(f'TypeError: {shown_symbol(c)} is used as `{first}` and as `{other}` in this line, which don\'t fit each other', column)
+                    raise KurtException(f'TypeError: {symbol_shown(c)} is used as `{first}` and as `{other}` in this line, which don\'t fit each other', column)
                 if c != NUMBERS_KEY and has_definition(c, kb):
                     continue      # (a defined symbol: the type checker says where its sort is missing)
                 sort, kind = resolve_sort(meet, default, kb, reqs)
@@ -16644,7 +18113,7 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
         if current_how[0] in ('inferred', 'default') and kb.sort_fits(r, current):
             hint = f' -- the first sorted use decides; to make it a `{r}`, declare `{r} {c}` before that use'
         hint = hint or membership_hint(c, r, kb)
-        raise KurtException(f'TypeError: {shown_symbol(c)} has the sort `{current}` ({origin}), but here it is used as `{r}`{hint}', column)
+        raise KurtException(f'TypeError: {symbol_shown(c)} has the sort `{current}` ({origin}), but here it is used as `{r}`{hint}', column)
 
     # (5) `def c = R`: `c` has the sort of `R` -- not one from its uses, nor the default; the
     # arguments of a defined operator the sorts of its variables there (also for `def $x ≺ $y iff
@@ -16765,8 +18234,8 @@ def sort_how_str(how: Optional[tuple[str, str, int]]) -> str:
 
 LEAN_PROOF_LINE = re.compile(r'\s*lean\s+"[^"\n]+"\s')   # `lean "label" TACTIC`: raw to the end of the line, no comment
 
-def comment_of(line: str) -> Optional[str]:
-    # what follows the first `;` outside of a string, if anything
+def comment_column(line: str) -> Optional[int]:
+    # where the comment of a line starts: its first `;` outside of a string, if any
     if LEAN_PROOF_LINE.match(line):
         return None
     in_string = False
@@ -16774,9 +18243,14 @@ def comment_of(line: str) -> Optional[str]:
         if ch == '"':
             in_string = not in_string
         elif ch == ';' and not in_string:
-            rest = line[i+1:].strip()
-            return rest if rest else None
+            return i
     return None
+
+def comment_of(line: str) -> Optional[str]:
+    # what follows the first `;` outside of a string, if anything
+    at = comment_column(line)
+    rest = line[at+1:].strip() if at is not None else ''
+    return rest if rest else None
 
 @contextlib.contextmanager
 def users_comment(line: str) -> Iterator[None]:
@@ -16852,11 +18326,11 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
             return                  # (a loaded file prints nothing, see `quietly`)
         if level is not None and level > 0 and kb.tmp:
             level = level - 1
+        event: Optional[dict] = None
         if run_state.event_sink is not None:
             event = reason_event(s, reason, level, run_state.current_comment[0] if str(reason) else None)
             if schema:
                 event['schema'] = schema
-            run_state.event_sink.append(event)
         indent: str = '' if level is None else ' ' * (proof_indent * level)
         parts = s.splitlines() or ['']
         rendered = [indent + part for part in parts]
@@ -16875,6 +18349,13 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
             rendered = [f'{gutter:>{LINE_NUMBER_WIDTH}}  {rendered[0]}'] + [f'{"":>{LINE_NUMBER_WIDTH}}  {r}' for r in rendered[1:]]
         margin = LINE_NUMBER_WIDTH + 2 if numbers else 0
         column = run_state.comment_indent + margin
+        if run_state.current_comment[0] is not None and isinstance(reason, Reason):
+            # a comment that ends with this reason (a file written by `--annotate`): the reason is shown once
+            bare = str(dataclasses.replace(reason, id=''))
+            segments = [part.strip() for part in run_state.current_comment[0].split(';')]
+            if bare in segments:
+                own = '; '.join(segments[:segments.index(bare)])
+                run_state.current_comment[0] = own or None
         reason = str(reason)
         if len(reason) == 0:
             line = '\n'.join(rendered)
@@ -16891,7 +18372,48 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
         else:
             rendered[0] = f'{rendered[0]:<{column}}; {reason}'
             line = '\n'.join(rendered)
-        print(line, file=sys.stdout)
+        emit(event, line)
+
+def log_source_line(text: str, line: int) -> None:
+    # an empty line or a line with only a comment, printed as written (its indentation too), with
+    # its number: the output of a file reads like the file. No event: nothing was checked there
+    # (`--json`, the editors and `--annotate` see only the checked lines)
+    if not printing() or not run_state.all_lines:
+        return
+    shown = f'{line:>{LINE_NUMBER_WIDTH}}  {text}' if run_state.line_numbers else text
+    emit(None, shown.rstrip())
+
+def emit(event: Optional[dict], line: str) -> None:
+    # a line of the output and its event (`log`): written now, or kept while `held_back`
+    if run_state.held_output is not None:
+        run_state.held_output.append((event, line))
+        return
+    if event is not None and run_state.event_sink is not None:
+        run_state.event_sink.append(event)
+    print(line, file=sys.stdout)
+
+@contextlib.contextmanager
+def held_back() -> Iterator[list[tuple[Optional[dict], str]]]:
+    # what `log` writes in this context is kept, not written: the line's inferred declarations
+    # (`const A ; added constant`) are written before the line that inferred them, where they
+    # would be written in a file (`release_held`); on an error, what was kept is written as it is
+    outer = run_state.held_output
+    held: list[tuple[Optional[dict], str]] = []
+    run_state.held_output = held
+    try:
+        yield held
+    except BaseException:
+        run_state.held_output = outer
+        release_held(held)
+        raise
+    finally:
+        run_state.held_output = outer
+
+def release_held(held: list[tuple[Optional[dict], str]]) -> None:
+    # write what `held_back` kept (into an outer `held_back`, if there is one)
+    for event, line in held:
+        emit(event, line)
+    held.clear()
 
 LINE_NUMBER_WIDTH = 4     # the width of the line numbers in front of the output (`log`)
 
@@ -17158,14 +18680,14 @@ def normalized_schema_str(expr: Expr, named_vars: set[str], kb: KnowledgeBase) -
                 if value not in internal:
                     internal.append(value)
             elif isinstance(e.value, str):
-                taken.add(e.value)
+                taken.add(op_token_of(e.value))
         else:
             for child in e:
                 collect(child)
     collect(expr)
 
     def source_identifier(origin: str) -> Optional[str]:
-        stripped = origin[1:] if origin.startswith(('$', '%')) else origin
+        stripped = origin[1:] if origin.startswith(('$', '%')) else op_token_of(origin)    # (`σ` for `σ_`, `rel` for `_rel_`)
         valid = (re.fullmatch(r"[A-Za-z][A-Za-z0-9]*'*", stripped)
                  or re.fullmatch(fr"[{re.escape(GREEK_VARIABLE_LETTERS)}][0-9]*'*", stripped))
         return stripped if valid else None
@@ -17897,7 +19419,7 @@ def takes_arguments(v: str, kb: KnowledgeBase) -> bool:
     return kb.is_operator(v) or kb.get_arity(v) > 0
 
 def is_operator_variable(variable: str, kb: KnowledgeBase) -> bool:
-    # a variable declared as an operator (`var ∘` with `infix ∘`), also by its fresh internal
+    # a variable declared as an operator (`var ∘` with `notation _∘_`), also by its fresh internal
     # name in a stored formula (`$$07`, whose origin is `∘`)
     return takes_arguments(variable, kb) or takes_arguments(run_state.origin_names.get(variable, variable), kb)
 
@@ -18076,7 +19598,11 @@ def unify_exprs_with_patterns(exprs_patterns: list[tuple[Expr, Expr]], s: State,
                 # `expr` is a variable (maybe `pattern` as well)
                 assert isinstance(expr, Token) and isinstance(expr.value, str)
                 u = expr.value
-                assert s.lookup(u) is None
+                if s.lookup(u) is not None:
+                    # a bound variable of the goal (blocked, so `walk` stops at it) that a binder already mapped to the
+                    # bound variable of the rule: it is not equal to what is left of the pattern, so no match
+                    # (proofs/debug/bound-variable-against-constant.kurt; it was an AssertionError)
+                    return
                 be = kb.is_bool(u)
                 bp = bool_expr(pattern, kb)
                 compatible = ((bp and be and not bare_operator_for(u, pattern, kb)) or (not bp and not be and not bare_operator_for(u, pattern, kb) and
@@ -18086,6 +19612,12 @@ def unify_exprs_with_patterns(exprs_patterns: list[tuple[Expr, Expr]], s: State,
                         # we can safely assign `u` without creating infinite substitutions
                         s = s.bind(u, pattern)   # extend the substitution
                         yield from unify_exprs_with_patterns(tail, s, kb)
+                elif is_sub(pattern) and s.is_blocked_as_domain(u):
+                    # a variable that can't take a value (a bound variable of the goal, renamed to the rule's binder)
+                    # against `sub $x $a $T` -- as any other term: `m` is `$T[$x := $a]` for `$T := $x`, `$a := m`
+                    # (`converges n L n` gives `abs(m - L) < ε` by "converges-def",
+                    # proofs/debug/sub-of-a-bound-variable.kurt)
+                    yield from match_against_sub(expr, pattern, tail, s, kb)
 
         else:
             # branch on `pattern` for unification
@@ -18284,7 +19816,7 @@ def parametric_binders(rule: Expr, kb: KnowledgeBase) -> set[str]:
                 walk(e[2], allowed)       # (a bound variable as the value of a `sub`: checked by its sort, `trigger_sub`)
             walk(e[3], allowed)
             return
-        if isinstance(head, Token) and head.value == '=' and len(e) == 3:
+        if isinstance(head, Token) and head.value == EQUAL_SYMBOL and len(e) == 3:
             for side in e[1:]:
                 if not isinstance(side, Token):
                     walk(side, allowed)   # (a variable as a side of `=`: the identity, the same in every sort)
@@ -18668,7 +20200,10 @@ class Certificate:
     values: dict[str, Expr] = field(default_factory=dict)   # the values of the variables (of the rule and of the facts)
     facts: list[Formula] = field(default_factory=list)      # the facts that match the parts of the premise
     fact_fresh: list[tuple[str, ...]] = field(default_factory=list)  # fresh names for `∀` parts of the premise, matched without their `∀`s
+    calc: list[Expr] = field(default_factory=list)          # the parts of the premise computed by the calculator (`calc on`), not facts (`calc_premise`)
     block: Optional[KnowledgeBase] = None   # for closing a block ('impl-intro', 'not-intro', 'forall-intro', 'exists-elim'): its level
+    computed: bool = False              # found in the computed view of `calc on` (`run_state.calc_view`): its rule and facts are
+                                        # in their computed form there, so it is stored and replayed in that view (`.kurtc`)
 
     def __deepcopy__(self, memo: dict) -> 'Certificate':
         # the record of a checked step, never changed afterwards: a copied fact (its `Reason`, in an
@@ -18681,13 +20216,13 @@ class Certificate:
         # `13-14` (the lines of the block; without them if the step is numbered by them,
         # `own_lines`) -- and whether they are written in brackets (`Reason` renders it, `cert`
         # shows the long form)
-        ref = lambda f: line_ref(f, filename)
+        ref = lambda f: cite(f, filename)
         match self.kind:
             case 'rule':
                 assert self.rule is not None
                 if self.form == 'fact':
                     return ref(self.rule), [], False
-                return ref(self.rule), [ref(f) for f in self.facts], True
+                return ref(self.rule), [ref(f) for f in self.facts] + (['calc'] if self.calc else []), True
             case 'top':
                 return 'top-intro', [], False
             case 'calc':
@@ -18704,6 +20239,16 @@ class Certificate:
         if self.kind == 'exists-elim' and self.block.pick_source is not None:
             return 'exists-elim', [ref(self.block.pick_source)] + ([] if own_lines else [lines]), True
         return self.kind, ([] if own_lines else [lines]), not own_lines
+
+    def cited(self, filename: str) -> list[str]:
+        # what the step cites, flat: its rule and its uses (`step`), an instance (`Formula.instance_step`)
+        # by what it cites itself -- for `unused_lines`, which follows them
+        rule, uses, _ = self.step(filename)
+        refs = [rule] + list(uses)
+        for f in certificate_uses(self):
+            if f.instance_step and isinstance(f.reason, Reason) and len(f.reason.certificates) == 1:
+                refs += f.reason.certificates[0].cited(filename)
+        return refs
 
 def block_lines(block: 'KnowledgeBase', last: 'Formula') -> str:
     # the lines of a closed block, `15-23`, from its first formula to its last one (whose own
@@ -18736,6 +20281,7 @@ def record_certificate(cert: Certificate, kb: KnowledgeBase) -> Certificate:
     if problem is not None:
         raise KernelError(f'KernelError: the kernel rejects the step to `{expr_str(cert.goal, kb)}`: {problem} -- '
                           f'the search accepted it, so this is a bug in Kurt; please report it, with this file')
+    cert.computed = run_state.calc_view
     if run_state.current_line[0] is not None:
         run_state.certificates_by_line.setdefault(run_state.current_line[0], []).append((cert, problem))
     return cert
@@ -18747,6 +20293,8 @@ def formula_place(f: Formula, filename: str) -> str:
     first = re.match(r'\d+', str(f.line))
     if run_state.place_links and first and os.path.isabs(f.filename):
         place = f'[{place}]({Path(f.filename).as_uri()}#L{first.group()})'
+    if f.instance_step:
+        place += f', the instance by {cite(f, filename)} above'      # (not printed: the certificate before it in `cert`)
     return place + (f' "{f.label}"' if f.label else '')
 
 def is_poly_name(v: Value) -> bool:
@@ -18767,7 +20315,7 @@ def readable_names(exprs: list[Expr]) -> dict[str, str]:
                 if e.value not in internal:
                     internal.append(str(e.value))
             elif isinstance(e.value, str):
-                taken.add(e.value)
+                taken.add(op_token_of(e.value))     # (an operator by its token: `φ` for `φ__`)
         else:
             for c in e:
                 walk(c)
@@ -18775,7 +20323,7 @@ def readable_names(exprs: list[Expr]) -> dict[str, str]:
         walk(e)
     def base(v: str) -> str:
         b = run_state.origin_names.get(v, v)
-        return b if not is_internal_name(b) else ('%A' if v.startswith('%') else '$v')
+        return op_token_of(b) if not is_internal_name(b) else ('%A' if v.startswith('%') else '$v')   # (`star` for `_star_`)
     counts: dict[str, int] = {}
     for v in internal:
         counts[base(v)] = counts.get(base(v), 0) + 1
@@ -18860,6 +20408,8 @@ def certificate_str(cert: Certificate, problem: Optional[str], kb: KnowledgeBase
                 lines.append(f'{"values:" if i == 0 else "":11s}{n(v)} := {e(value)}')
             for i, f in enumerate(cert.facts):
                 lines.append(f'{"premise:" if i == 0 else "":11s}{e(f.simplified_expr)} ({formula_place(f, filename)})')
+            for i, c in enumerate(cert.calc):
+                lines.append(f'{"premise:" if i == 0 and not cert.facts else "":11s}{e(c)} (calc, computed)')
             for fresh in cert.fact_fresh:
                 lines.append(f'           a `∀` of the premise with the fresh {", ".join(n(v) for v in fresh)}')
     lines.append('kernel:    checked' if problem is None else f'kernel:    REJECTED -- {problem}')
@@ -18876,7 +20426,7 @@ def certificate_str(cert: Certificate, problem: Optional[str], kb: KnowledgeBase
 # different in every run: the file uses canonical names (`$$c0`), mapped back by aligning the
 # stored goal, rule and facts with the current ones.
 
-KURTC_VERSION = 2      # 2 (todo 61): a token may have a third element, how it was written (`expr_to_json`)
+KURTC_VERSION = 4      # 2 (todo 61): a token may have a third element, how it was written (`expr_to_json`); 3: a fact says if it is an instance step (`Formula.instance_step`, not printed); 4: an operator is stored by its shape, `_+_` (todo 73)
 
 def source_hash(fname: str) -> Optional[str]:
     name = source_name(fname)
@@ -18925,12 +20475,23 @@ def formula_to_json(f: Formula, names: dict[str, str]) -> dict:
     else:
         direction, source = None, f.simplified_expr
     return {'file': portable_file(f.filename), 'line': f.line, 'label': f.label, 'direction': direction,
-            'expr': expr_to_json(source, names)}
+            'expr': expr_to_json(source, names)} | ({'instance': True} if f.instance_step else {})
 
 def certificate_to_json(cert: Certificate) -> dict:
+    # (the rule and the facts in the view the step was found in: computed, with `calc on`, or as
+    # written -- else a step found in the computed view stored its facts as written, and its
+    # certificate matched in neither view, 2026-12-04)
     assert cert.kind == 'rule' and cert.rule is not None and cert.expr is not None
+    view, run_state.calc_view = run_state.calc_view, cert.computed
+    try:
+        return certificate_to_json_in_view(cert)
+    finally:
+        run_state.calc_view = view
+
+def certificate_to_json_in_view(cert: Certificate) -> dict:
+    assert cert.rule is not None and cert.expr is not None
     names: dict[str, str] = {}
-    return {
+    return ({'computed': True} if cert.computed else {}) | {
         'goal': expr_to_json(cert.goal, names),
         'rule': formula_to_json(cert.rule, names),
         'form': cert.form,
@@ -18939,6 +20500,7 @@ def certificate_to_json(cert: Certificate) -> dict:
         'conclusion_fresh': [names.setdefault(v, f'{v[:2]}c{len(names)}') for v in cert.conclusion_fresh],
         'fact_fresh': [[names.setdefault(v, f'{v[:2]}c{len(names)}') for v in fresh] for fresh in cert.fact_fresh],
         'values': [[names.setdefault(v, f'{v[:2]}c{len(names)}'), expr_to_json(value, names)] for v, value in cert.values.items()],
+        'calc': [expr_to_json(c, names) for c in cert.calc],
     }
 
 @functools.lru_cache(maxsize=None)
@@ -19178,7 +20740,7 @@ def indirect_lines(fname: str) -> list[str]:
         return ['', 'used without loading: nothing -- the file loads every theory whose symbols it uses']
     lines = ['', 'used without loading (`load` them to be independent of what the other files load):']
     for origin, symbols in sorted(report.items()):
-        names = ', '.join(f'`{shown_builtin_symbol(sym)}`' for sym in sorted(symbols))
+        names = ', '.join(f'`{name}`' for name in sorted({shown_builtin_symbol(sym) for sym in symbols}))
         lines.append(f'  {os.path.basename(origin)}: {names}')
     return lines
 
@@ -19280,7 +20842,8 @@ def rebuild_certificate(h: dict, names: dict[str, str], goal: Expr, fixed: froze
     return Certificate('rule', goal, fixed, rule, h['form'], rule.simplified_expr,
                        tuple(fresh_name(c, names) for c in h['premise_fresh']), tuple(fresh_name(c, names) for c in h['conclusion_fresh']),
                        {fresh_name(c, names): canonical_to_fresh(expr_from_json(v), names) for c, v in h['values']},
-                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']])
+                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']],
+                       calc=[canonical_to_fresh(expr_from_json(c), names) for c in h.get('calc', [])])
 
 def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
     # a fact of a stored certificate that is a step of the line itself -- `17a`, the instance of a
@@ -19300,7 +20863,7 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         return False                        # (its number is taken, see `next_sub_line`)
     wanted = canonical_json(j['expr'])
     for h in steps.hints:
-        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted:
+        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted or bool(h.get('computed')) != run_state.calc_view:
             continue
         steps.used.append(h)                # (also while it is rebuilt: a step is no fact of its own)
         before, added_before = len(kb.theory), len(steps.added)
@@ -19310,9 +20873,11 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         if cert is None or kernel_verify(cert, kb) is not None:
             del kb.theory[before:], steps.added[added_before:]      # (steps it needed, and it isn't one)
             continue
+        cert.computed = run_state.calc_view
         line_str = str(j['line'])
         reason = step_reason([cert], key[0], line_str)
         step = Formula(kb, goal, expr_str(goal, kb), line_str, key[0], '', reason, keyword='')
+        step.instance_step = bool(j.get('instance'))
         kb.theory_append(step)
         steps.added.append((step, cert))
         return True
@@ -19329,6 +20894,8 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
     if not hints:
         return None, False
     for h in list(hints):
+        if bool(h.get('computed')) != run_state.calc_view:
+            continue                # (found in the other view of `calc on`, see `certificate_to_json`)
         before = len(kb.theory)
         steps = ReplaySteps(hints)
         try:
@@ -19339,13 +20906,15 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
             if cert is None or kernel_verify(cert, kb) is not None:
                 del kb.theory[before:]      # (the steps replayed for it)
                 continue
+            cert.computed = run_state.calc_view
         except Exception:       # a damaged `.kurtc`: only a hint that doesn't work
             del kb.theory[before:]
             continue
         hints[:] = [g for g in hints if g is not h and not any(g is u for u in steps.used)]
         for step, step_cert in steps.added:
             run_state.certificates_by_line.setdefault(key, []).append((step_cert, None))
-            log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
+            if not step.instance_step:
+                log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
         run_state.replayed += 1 + len(steps.added)
         run_state.certificates_by_line.setdefault(key, []).append((cert, None))
         return cert, True
@@ -19625,7 +21194,7 @@ def k_parametric_binders(rule: Expr, kb: KbReader) -> set[str]:
             case Token(label='SYMBOL', value=v) if isinstance(v, str):
                 if v not in where_ok:
                     bad.add(v)
-            case [Token(label='SYMBOL', value='='), a, b]:
+            case [Token(label='SYMBOL', value=v), a, b] if v == EQUAL_SYMBOL:
                 for side in (a, b):
                     if not isinstance(side, Token):
                         walk(side, where_ok)      # (a variable as a side of `=`: the identity, the same in every sort)
@@ -19797,7 +21366,7 @@ def k_takes_arguments(v: str, kb: KbReader) -> bool:
     return kb.is_operator(v) or kb.get_arity(v) > 0
 
 def k_is_operator_variable(v: str, kb: KbReader) -> bool:
-    # a variable declared as an operator (`var ∘` with `infix ∘`), also by its fresh internal name
+    # a variable declared as an operator (`var ∘` with `notation _∘_`), also by its fresh internal name
     # (`$$07`, whose origin is `∘`)
     return k_takes_arguments(v, kb) or k_takes_arguments(run_state.origin_names.get(v, v), kb)
 
@@ -19810,7 +21379,7 @@ def k_has_kind(v: str, value: Expr, kb: KbReader) -> bool:
     if kb.is_bool(v):
         return k_is_statement(value, kb)
     if isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) and k_is_operator_variable(value.value, kb):
-        return False            # (an operator is no object, so no term: only an operator variable takes one)
+        return False            # (an operator is not an object, so no term: only an operator variable takes one)
     return not k_is_statement(value, kb, as_operator=True)
 
 def k_strip(e: Expr, names: tuple[str, ...], kb: KbReader, also: Optional[Expr] = None) -> tuple[Expr, Optional[Expr]]:
@@ -19910,6 +21479,7 @@ class KbReader(Protocol):
     def role_symbol(self, role: str) -> Optional[str]: ...
     def calculate(self, e: Expr) -> Expr: ...
     def is_operator(self, s: str) -> bool: ...
+    def is_shape(self, s: str) -> bool: ...
     def is_infix(self, s: str) -> bool: ...
     def is_prefix(self, s: str) -> bool: ...
     def is_postfix(self, s: str) -> bool: ...
@@ -20049,6 +21619,8 @@ class KernelEnv:
         return self._call('calculate', self._kb.calculate, e)
     def is_operator(self, s: str) -> bool:
         return self._call('is_operator', self._kb.is_operator, s)
+    def is_shape(self, s: str) -> bool:
+        return self._call('is_shape', self._kb.is_shape, s)
     def is_infix(self, s: str) -> bool:
         return self._call('is_infix', self._kb.is_infix, s)
     def is_prefix(self, s: str) -> bool:
@@ -20274,7 +21846,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
                     return 'the binary case-elimination rule is not in the theory'
                 if not k_is_binary_or_elim_rule(cert.rule.simplified_expr, kb):
                     return 'the supplied rule is not general binary disjunction elimination'
-                if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh:
+                if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh or cert.calc:
                     return 'an n-ary case certificate has unexpected rule-instantiation data'
                 if any(not k_known(f, kb) for f in cert.facts):
                     return 'a case fact is not in the theory'
@@ -20324,7 +21896,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
         if len(mixed) > 1:
             return f'the polymorphic binders of the rule range over different sorts {sorted(sorted(m) for m in mixed)}: one sort per use'
         if cert.form == 'fact':
-            if cert.premise_fresh or cert.conclusion_fresh or cert.facts:
+            if cert.premise_fresh or cert.conclusion_fresh or cert.facts or cert.calc:
                 return 'a fact has no premise'
             instance = k_instance(cert.expr, cert.values, deps, kb, relativizable)
             return None if k_equal(instance, goal, kb) else f'the instance `{expr_str(instance, kb)}` is not the goal'
@@ -20373,10 +21945,20 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
             return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal'
         facts = [k_instance(f.simplified_expr, cert.values, k_rule_dependencies(f.simplified_expr, f, kb), kb,
                             k_parametric_binders(f.simplified_expr, kb)) for f in cert.facts]
+        # a part of the premise computed by the calculator (`calc on`): a comparison of numbers that
+        # holds, as a step 'calc' -- a part with a variable doesn't compute (`numeric_comparison_holds`)
+        def computes(c: Expr) -> bool:
+            return numeric_comparison_holds(c, kb) or numeric_comparison_holds(calculate_normalized(c, kb), kb)
+        if not all(computes(c) for c in cert.calc):
+            return 'a part of the premise computed by the calculator does not hold'
+        computed = [calculate_normalized(c, kb) for c in cert.calc]
         def covered(part: Expr, strips: list[tuple[str, ...]]) -> bool:
             # `part` of the premise is an instance of a fact, or a `∀` whose body is (with one of
-            # the recorded fresh variables), or a conjunction of such parts
+            # the recorded fresh variables), or a conjunction of such parts -- or one that the
+            # calculator computed (`cert.calc`)
             if any(k_equal(part, fact, kb) for fact in facts):
+                return True
+            if computed and computes(part) and any(k_equal(calculate_normalized(part, kb), c, kb) for c in computed):
                 return True
             if is_forall(part, kb) and isinstance(part, list) and isinstance(part[1], Token):
                 for i, names in enumerate(strips):
@@ -20751,9 +22333,23 @@ class HeadsFilter:
             return None not in fs and any(x is not None and x not in fs for x in self.pattern)
         return any(x is not None and y is not None and x != y for x, y in zip(fs, self.pattern))
 
-def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bool, list[Formula], State, list[tuple[str, ...]]]:
+CALC_PREMISE = 'calc-premise'      # the keyword of a part of a premise computed by the calculator (`calc_premise`)
+
+def calc_premise(expr: Expr, s: State, kb: KnowledgeBase) -> Optional[Formula]:
+    # with `calc on`: `expr` (a part of a premise) with the values of `s`, if it has no variable
+    # without value and computes to true -- as a stand-in formula with the keyword `CALC_PREMISE`,
+    # in no theory: `impl_elim` puts it into the certificate's `calc`, which the kernel computes again
+    if not kb.calc or contains_unbound_var(expr, s, kb):
+        return None
+    ground = apply_subst(expr, s, kb)
+    if not (numeric_comparison_holds(ground, kb) or numeric_comparison_holds(calculate_normalized(ground, kb), kb)):
+        return None
+    return Formula(kb, ground, '', '', '', '', 'calc', keyword=CALC_PREMISE)
+
+def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase, calc_state: Optional[State] = None) -> tuple[bool, list[Formula], State, list[tuple[str, ...]]]:
     # returns: success, the facts that matched, the state, and the fresh names of the `forall`s
-    # stripped from `exprs` (for the certificate, see `Certificate`)
+    # stripped from `exprs` (for the certificate, see `Certificate`); `calc_state`: the values the
+    # conclusion gave (`impl_elim`), with which a part may be computed (`calc_premise`)
     match exprs:
 
         # we unified all `exprs`, done!
@@ -20765,13 +22361,13 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
         # also one that is stored differently (`∀ x P x` is stored without its `∀`)
         case [first, _, *rest] if is_bool_var_token(s.walk(first), kb) and not all(is_bool_var_token(s.walk(e), kb) for e in exprs):
             others = [e for e in exprs if not is_bool_var_token(s.walk(e), kb)]
-            return match_all_theory(others + [e for e in exprs if is_bool_var_token(s.walk(e), kb)], s, kb)
+            return match_all_theory(others + [e for e in exprs if is_bool_var_token(s.walk(e), kb)], s, kb, calc_state)
         # a conjunct that is a flat operator of statement variables without values (`%A ∨ %B ∨ %C` of
         # "or-elim-3") fits only the few facts with that operator, so it goes first: otherwise each
         # `%A ⇒ %D` next to it fits every rule whose conclusion fits the goal, k³ combinations
         case [first, *rest] if any(flat_of_bool_vars(s.walk(e), kb) for e in rest) and not flat_of_bool_vars(s.walk(first), kb):
             front = [e for e in exprs if flat_of_bool_vars(s.walk(e), kb)]
-            return match_all_theory(front + [e for e in exprs if not flat_of_bool_vars(s.walk(e), kb)], s, kb)
+            return match_all_theory(front + [e for e in exprs if not flat_of_bool_vars(s.walk(e), kb)], s, kb, calc_state)
         case [expr, *tail]:
             budget_step()       # (one step of the search: a premise against the facts)
             # iterate over all formulas of the theory -- skipping those that can't unify with `expr`
@@ -20810,10 +22406,19 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                         continue
                     if not all(valid_binder_conditions(e, kb) for e in tail_local):
                         continue    # see the same check in `impl_elim`
-                    success, found_formulas, s_final, strips = match_all_theory(tail_local, s_local, kb)
+                    success, found_formulas, s_final, strips = match_all_theory(tail_local, s_local, kb, calc_state)
                     if success:
                         #debug(f'`{expr_str(expr, kb)}` against `{expr_str(candidate.simplified_expr, kb)}` with substitution {s_final}`')
                         return True, [candidate, *found_formulas], s_final, strips   # match was found!  BINGO!
+            # no fact, but with `calc on` a part may compute to true, if the conclusion gave all the
+            # variables of the premise their values (`calc_state`, see `impl_elim`): `0 < 1` of `$m > 0`
+            # with `$m := 1` -- nothing is guessed, not even a value that a fact of another part gives
+            # (`$a = $b ∧ $b = $c` of a transitivity would compute every `$b = $c`)
+            computed = calc_premise(expr, calc_state, kb) if calc_state is not None else None
+            if computed is not None:
+                success, found_formulas, s_final, strips = match_all_theory(tail, s, kb, calc_state)
+                if success:
+                    return True, [computed, *found_formulas], s_final, strips
             # no match so far, however, a universally quantified `expr` (e.g. one half of a
             # conjunctive premise) matches the stored facts only without its outer `forall`s,
             # since those are removed from all facts -- with fresh variables that must stay
@@ -20830,7 +22435,7 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                 s_stripped = s_sorted
                 for fresh_v in fresh_vars:
                     s_stripped = s_stripped.block_eigen(fresh_v)
-                success, found_formulas, s_final, strips = match_all_theory([stripped, *tail], s_stripped, kb)
+                success, found_formulas, s_final, strips = match_all_theory([stripped, *tail], s_stripped, kb, calc_state)
                 if success:
                     return True, found_formulas, s_final, [fresh_vars, *strips]
             # still no match, however, possibly `expr` is a conjunction that we can split into pieces
@@ -20839,7 +22444,7 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                 case [Token(label='SYMBOL', value=v), *exprs] if v == AND_SYMBOL:
                     # the only place where we might call `match_all_theory` with a list longer than one
                     assert len(exprs) > 0
-                    return match_all_theory(exprs + tail, s, kb)  # try to match the arguments of the conjunction
+                    return match_all_theory(exprs + tail, s, kb, calc_state)  # try to match the arguments of the conjunction
             # still no match, so we return `None` and an empty list
             return False, [], State.empty(), []  # could not find a match among the candidate `patterns`
 
@@ -20936,12 +22541,43 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
     # however, we must not change bound variables, so we block the free variables of `expr` since they are universally quantified
     blocked_as_domain = frozenset(s.blocked_as_domain | expr_free_vars)
     s = State(s.subst, blocked_as_domain, s.blocked_as_range, s.eigen)   # (a new use: no `poly_sort` yet)
+    if premise is not None and is_implication(expr):
+        # an implication that is an instance of the whole formula is a restatement, before the
+        # premise search below (which also ends with this match when it fails): a conclusion that
+        # is a statement variable (`(X ∧ (X ⇒ Y) ∧ (Y ⇒ Z)) ⇒ Z` with `var Z`) fits every goal,
+        # also the restated implication, and its premise was searched among all the rules first
+        s_whole = _first_or_none(unify_exprs_with_patterns([(expr, formula_expr)], s, kb))
+        if s_whole is not None:
+            return record_certificate(Certificate('rule', expr, expr_free_vars, proven_formula, 'fact', formula_expr, values=resolved_values(s_whole)), kb), s_whole
     s_final: Optional[State] = State.empty()
     matched_formulas: Optional[list[Formula]] = None      # (set when the premise was found, below)
     def conclusion_matches(readings: list[tuple[Expr, tuple[str, ...]]], s: State) -> Iterator[tuple[State, Expr, tuple[str, ...]]]:
         for c, fresh in readings:
             for s_m in unify_exprs_with_patterns([(expr, c)], s, kb):
                 yield s_m, c, fresh
+        yield from fact_guided_matches(*readings[0], s)
+    def fact_guided_matches(conclusion: Expr, conclusion_fresh_vars: tuple[str, ...], s: State) -> Iterator[tuple[State, Expr, tuple[str, ...]]]:
+        # last, for a conclusion `sub $v $a %P` whose `%P` a premise `∀ (...) %P` fixes ("forall-cond-elim"):
+        # `%P` from each fact that fits that premise, then the goal against the known body (`sub_solutions`,
+        # case 1). Taking the goal apart instead finds a hole at some but not all occurrences of a term
+        # only for up to `MAX_HOLES` of them: the instance `k := n` of `∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)`,
+        # `n` 7 times, 3 of them the hole, was not found (proofs/debug/forall-cond-instance-many-occurrences.kurt)
+        if premise is None or not is_sub(conclusion):
+            return
+        body = conclusion[3]
+        if not (isinstance(body, Token) and is_bool_var_token(s.walk(body), kb)):
+            return
+        conjuncts = premise[1:] if is_op_expr(premise, AND_SYMBOL) and isinstance(premise, list) else [premise]
+        for part in conjuncts:
+            if not (is_forall(part, kb) and isinstance(part, list) and isinstance(part[-1], Token) and part[-1].value == body.value):
+                continue
+            quick = HeadsFilter(part, kb)
+            for candidate in kb.theory_candidates(part):
+                if quick.rejects(candidate) or (not kb.calc and cannot_unify(candidate.simplified_expr, part, kb)):
+                    continue
+                for s_fact in unify_exprs_with_patterns([(candidate.simplified_expr, part)], s, kb):
+                    for s_m in unify_exprs_with_patterns([(expr, conclusion)], s_fact, kb):
+                        yield s_m, conclusion, conclusion_fresh_vars
     for s_matched, conclusion, conclusion_fresh_vars in conclusion_matches([(conclusion, conclusion_fresh_vars)] + readings, s):
         #f'impl_elim: matched `{expr}` with conclusion `{expr_str(conclusion, kb)}` with substitution {s_matched}')
         if premise is None:
@@ -20984,7 +22620,10 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
                 s_local = s_local.unblock(fresh_v).block_eigen(fresh_v)
 
             # search for the premise as well, i.e., match the theory against the `premise`
-            success, matched_formulas, s_final, strips = match_all_theory([premise_local], s_local, kb)
+            # (with `calc on`, a part of the premise may be computed -- only if the conclusion gave
+            # all the variables of the premise their values: `calc_premise`)
+            calc_state = s_local if kb.calc and not contains_unbound_var(premise_local, s_local, kb) else None
+            success, matched_formulas, s_final, strips = match_all_theory([premise_local], s_local, kb, calc_state)
             if success and not one_poly_sort(premise_fresh_vars, s_final, kb, conclusion_fresh_vars):
                 success = False     # (the premise fixed another sort for the use than its `∀ $$w`)
             if success and not sub_sorts_hold(conclusion, s_final, kb):
@@ -21011,7 +22650,8 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
         assert matched_formulas is not None     # (the loop above only ends with a premise through `success`)
         cert = record_certificate(Certificate('rule', expr, expr_free_vars, proven_formula, 'impl', formula_expr,
                                        premise_fresh_vars, conclusion_fresh_vars, resolved_values(s_final),
-                                       list(matched_formulas), strips), kb)
+                                       [f for f in matched_formulas if f.keyword != CALC_PREMISE], strips,
+                                       calc=[f.expr for f in matched_formulas if f.keyword == CALC_PREMISE]), kb)
 
     return cert, s_final    # bingo!  found an implication (and a substitution)
 
@@ -21356,7 +22996,7 @@ def calculator_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
 
 def has_division_by_zero(e: Expr) -> bool:
     if isinstance(e, list):
-        if (len(e) == 3 and isinstance(e[0], Token) and e[0].value == '/' and isinstance(e[2], Token)
+        if (len(e) == 3 and isinstance(e[0], Token) and e[0].value == '_/_' and isinstance(e[2], Token)
                 and e[2].label in ('INT', 'FLOAT') and e[2].value == 0):
             return True
         return any(has_division_by_zero(child) for child in e)
@@ -21364,7 +23004,9 @@ def has_division_by_zero(e: Expr) -> bool:
 
 def nested_conditioned_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
     # a fact `∀ x ∈ V ∀ y ∈ V P` whose body fits the goal, `P` for `a`, `b`, but whose conditions (`a ∈ V`, `b ∈ V`) are not all
-    # known: it takes one "forall-cond-elim" per `∀`, so say which conditions are missing (todo 82; the search finds the steps itself)
+    # known: it takes one "forall-cond-elim" per `∀`, so say which conditions are missing (todo 82; the search finds the steps itself).
+    # Of several such facts (`V2` over `V`, `W2` over `W`), the one with the fewest missing conditions, the latest of equals.
+    best: Optional[tuple[int, str]] = None
     for f in reversed(list(kb.all_theory())):
         layers, inner = peel_conditioned(f.simplified_expr, kb)
         if len(layers) < 2:
@@ -21399,9 +23041,12 @@ def nested_conditioned_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
             where = f' (line {f.line})' if f.label and f.line else ''
             text = f'`{name}`{where} has {len(layers)} quantifiers with conditions: it gives this line by {len(layers)} "forall-cond-elim" {steps}'
             if missing:
-                return text + f', but {", ".join(missing)} {"is" if len(missing) == 1 else "are"} not known'
-            return text + ' -- all its conditions are known'
-    return None
+                text += f', but {", ".join(missing)} {"is" if len(missing) == 1 else "are"} not known'
+            else:
+                text += ' -- all its conditions are known'
+            if best is None or len(missing) < best[0]:
+                best = (len(missing), text)
+    return best[1] if best is not None else None
 
 def conditioned_implication_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
     # a fact `∀ x ∈ A (P x ⇒ Q x)` whose conclusion fits the goal `Q a`: two rules, "forall-cond-elim" (the condition `a ∈ A`), then
@@ -22279,7 +23924,8 @@ def multi_rewrite(expr: Expr, filename: str, s: State, kb: 'KnowledgeBase') -> O
                 run_state.multi_rewrite_depth -= 1
             if printing():
                 for g in kb.theory[before:]:            # the step, and those of the rest (found quietly)
-                    log(kb, g.formula_str(kb), g.reason, kb.level)
+                    if not g.instance_step:
+                        log(kb, g.formula_str(kb), g.reason, kb.level)
             return found
     return None
 
@@ -22353,7 +23999,14 @@ def conditional_rewrite(expr: Expr, expr_free_vars: frozenset[str], filename: st
             return True             # transitivity (`chain =`): two facts give the instance
         return not (isinstance(conclusion, list) and len(conclusion) > 1 and all(is_var_token(a, kb) for a in conclusion[1:]))
     specific = [f for f in kb.all_theory() if formula_kind(f, kb) == 'rule' and specific_conclusion(f)]
+    # with `calc on`, also an equation without conditions, `A(0, $n) = $n + 1`, whose instance is
+    # computed, `A(0, 1) = 2`: rewriting with the equation itself ("equal-elim", `guided_rewrite`)
+    # gives `A(0, 1 + 1)`, not `A(0, 2)` -- as for a rule with conditions, the instance is a step
+    # of its own (`17a`, "by A-zero"), proven as that line would be. Only an equation of the
+    # instance's relation, one side with the head of `a` or `b` (only saves time)
+    equations = [f for f in kb.all_theory() if formula_kind(f, kb) == 'fact' and is_equation_fact(f.simplified_expr, kb)] if kb.calc else []
     for a, b in pairs[:GUIDED_CANDIDATES]:
+        heads = {head_of(a), head_of(b)} - {None}
         for rule, b_var in rules:
             relation = rewriting_relation(rule, b_var, kb)
             if relation is None or bool_expr(a, kb) != kb.has_role(relation, 'equivalence'):
@@ -22361,23 +24014,33 @@ def conditional_rewrite(expr: Expr, expr_free_vars: frozenset[str], filename: st
             instance: Expr = [Token('SYMBOL', relation), a, b]
             instance_r = rename_all_vars(instance, kb)
             instance_free = frozenset(free_bound_vars(instance_r, kb)[0])
-            for candidate in specific:
+            fitting = [f for f in equations if equation_fits(f.simplified_expr, relation, heads)]
+            for candidate in specific + fitting:
                 cert, _ = impl_elim(instance_r, instance_free, candidate, filename, State.empty(), kb)
                 if cert is None:
                     continue
                 line_str = next_sub_line(kb)
                 reason = step_reason([cert], filename, line_str)
                 step = Formula(kb, instance, expr_str(instance, kb), line_str, filename, '', reason, keyword='')
+                step.instance_step = True   # (not printed: the rewriting step cites it by its rule, `cite`; `cert` shows its certificate)
                 kb.theory_append(step)
                 if s.lookup(b_var) is None and not s.occurs(b_var, b) and kb.is_bool(b_var) == bool_expr(b, kb) and not bare_operator_for(b_var, b, kb):   # (the kind, as `compatible`)
                     found, s_matched = impl_elim(expr, expr_free_vars, rule, filename, s.bind(b_var, b), kb)
                     if found is not None:
-                        if printing():
-                            log(kb, step.formula_str(kb), reason, kb.level)
                         return [found], s_matched
                 kb.theory.pop()             # it didn't help
                 break
     return None
+
+def is_equation_fact(e: Expr, kb: 'KnowledgeBase') -> bool:
+    # `l = r` (or `l ⇔ r`), a fact (see `conditional_rewrite`)
+    return (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and isinstance(e[0].value, str)
+            and (kb.has_role(e[0].value, 'equality') or kb.has_role(e[0].value, 'equivalence')))
+
+def equation_fits(e: Expr, relation: str, heads: set[object]) -> bool:
+    # the equation `e` is of `relation`, and one of its sides has one of the `heads`
+    assert isinstance(e, list) and isinstance(e[0], Token)
+    return e[0].value == relation and (head_of(e[1]) in heads or head_of(e[2]) in heads)
 
 def rewriting_relation(rule: 'Formula', b_var: str, kb: 'KnowledgeBase') -> Optional[str]:
     # the relation of the rewriting rule's premise `$a = $b` (or `%a iff %b`)
@@ -22534,7 +24197,7 @@ def term_without_continuation(pending: tuple[Expr, str, int], filename: str, kb:
     # showed it (or the end of the file) is read again after it
     term, text, term_line = pending
     column = count_leading_spaces(text)
-    e = KurtException(f'EvalError: must be a statement, got `{expr_str(term, kb)}`', column=column, line=term_line, filename=filename)
+    e = KurtException(not_a_statement(term, kb), column=column, line=term_line, filename=filename)
     where = '\n' if filename in ('<stdin>', '<shell>') else f'\nFile `{filename}`, line {term_line}:\n'
     e.msg = f'{where}{text}\n{" " * column}^\n' + e.msg
     e.reread = True
@@ -22703,7 +24366,8 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
         assert lhs is not None
         # the claim `lhs RESULT rhs`, from the parts as written, then read like any line (the bound
         # variables, then `inline` -- `a > c` is `c < a` --, `flat` and `sym`)
-        claim: Expr = [resulting_op, deepcopy_expr(lhs), source[2]]
+        result_head = resulting_op if kb.is_shape(str(resulting_op.value)) else shape_head(resulting_op, infix_shape(str(resulting_op.value)))
+        claim: Expr = [result_head, deepcopy_expr(lhs), source[2]]
         claim = symmetrize_all(flatten_all(expand_inlines(mark_bound_variables(claim, kb), kb), kb), kb)
         expr_list[0] = claim
         infer_line_sorts([claim], '', kb_predecessor)    # (the sorts of the claim: `= c` after `a < b` is `a < c`, todo 34)
@@ -22816,8 +24480,10 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
         run_state.used_symbols.clear()
         run_state.implicit_constants.clear()
         run_state.implicit_bool_signatures.clear()
+        line_kb = kb      # (the line's level: its declarations are written there)
         try:
-            with users_comment(input_line):
+            # what the line writes waits until its inferred declarations are written (`held_back`)
+            with users_comment(input_line), held_back() as line_output:
                 kb = eval_expression(keyword_token, expr_list, input_line, label, kb, line, filename, local) # evaluation
         except KurtException as e:
             # the line closed blocks and then failed: they stay closed (their levels are detached,
@@ -22843,20 +24509,29 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
             run_state.new_symbols.clear()
         sorted_now = commit_line_sorts(kb) if keyword_token is None or keyword_token.value not in SHOWING_KEYWORDS else []
         if printing() and (keyword_token is None or keyword_token.value != 'load'):   # (a `load` checks other files)
+            # the declarations the line inferred, before the line: where they would be written in the file
             note_indirect_symbols(kb, filename)
-            for symbol in run_state.implicit_constants:
-                log(kb, f'const {run_state.written_names.get(symbol, symbol)}', Reason('', 'added constant', 'declaration'), kb.level)
+            def known_by_name(symbol: str) -> bool:
+                # another shape of the token was a constant before the line (`-_`, when `_-_` is used first): nothing new to say
+                return any(other != symbol and other not in run_state.implicit_constants and line_kb.is_const(other)
+                           for other in line_kb.operator_shapes(op_token_of(symbol)))
+            shown_constants = [run_state.written_names.get(symbol, out_symbol(symbol, line_kb)) for symbol in run_state.implicit_constants
+                               if not known_by_name(symbol)]
+            for shown in dict.fromkeys(shown_constants):       # (`-` once, for `_-_` and `-_`)
+                log(line_kb, f'const {shown}', Reason('', 'added constant', 'declaration'), line_kb.level)
             for symbol, positions, how in sorted_now:
                 # `real x ; sort inferred`, `real + 1 2 ; sort by default`: what the line gave a sort (todo 34)
-                shown = 'numbers' if symbol == NUMBERS_KEY else symbol.split('$$$', 1)[0] if '$$$' in symbol else symbol
+                # (an operator, a function symbol by its shape, as the declaration is written: `real _+_ 0 1 2`, `real f_ 0 1`)
+                shown = 'numbers' if symbol == NUMBERS_KEY else declared_name(symbol, line_kb)
                 for sort in sorted(set(positions.values())):
                     places = ' '.join(str(p) for p in sorted(p for p, s in positions.items() if s == sort))
                     kind = {'inferred': 'sort inferred', 'default': 'sort by default', 'def': 'sort of its definition'}.get(how[0], 'sort')
-                    log(kb, f'{sort} {shown}{"" if places == "0" else " " + places}', Reason('', kind, 'declaration'), kb.level)
+                    log(line_kb, f'{sort} {shown}{"" if places == "0" else " " + places}', Reason('', kind, 'declaration'), line_kb.level)
             for symbol, signature in run_state.implicit_bool_signatures:
                 positions = ' '.join(str(position) for position in signature)
-                shown_symbol = symbol.split('$$$', 1)[0] if '$$$' in symbol else symbol
-                log(kb, f'prop {shown_symbol} {positions}', Reason('', 'added statement places', 'declaration'), kb.level)
+                shown_symbol = declared_name(symbol, line_kb)   # (`prop _xor_ 0 1 2`: it reads back)
+                log(line_kb, f'prop {shown_symbol} {positions}', Reason('', 'added statement places', 'declaration'), line_kb.level)
+        release_held(line_output)
         run_state.implicit_constants.clear()
         run_state.implicit_bool_signatures.clear()
 
@@ -23055,6 +24730,8 @@ def unused_lines(events: list[dict]) -> tuple[set[int], dict[int, str]]:
     by_label = {e['label']: i for i, e in enumerate(steps) if e.get('label')}
     by_line = {e['line']: i for i, e in enumerate(steps) if own_line(e)}
     def refs(e: dict) -> list[str]:
+        if e.get('cites'):
+            return [str(r) for r in e['cites']]        # (a step citing an instance by its rule: all it cites, `Reason.cites`)
         return [str(r) for step in (e.get('steps') or [{'rule': e.get('rule'), 'uses': e.get('uses', [])}])
                 for r in [step.get('rule')] + list(step.get('uses') or []) if r is not None]
     def cited(i: int) -> list[int]:
@@ -23176,7 +24853,7 @@ def foundation(f: 'Formula', kb: Optional[KnowledgeBase] = None) -> list[dict]:
             discharged.update(h.id for h in block.theory if h.keyword == 'use' and any(h.expr is a for a in block.mode_args))
             if block.pick_fact is not None:
                 discharged.add(block.pick_fact.id)
-        if cert.kind in ('calc', 'calc-fact'):
+        if cert.kind in ('calc', 'calc-fact') or cert.calc:
             text, files = calculator_bindings(cert, kb)
             note('calc', g, text, bound_in=files)      # (`bound_in`: the files whose `builtin`s it computes with)
         for h in certificate_uses(cert):    # (the edges `rests_on_admission` follows, too)
@@ -23186,8 +24863,9 @@ def foundation(f: 'Formula', kb: Optional[KnowledgeBase] = None) -> list[dict]:
     return sorted(found.values(), key=lambda p: (os.path.basename(p['file']), p['file'], line_number(p['line']), p['line'], p['kind']))
 
 def statement_text(f: 'Formula') -> str:
-    # the statement as written, without its label: `A implies B` of `use A implies B "ab"`
-    return re.sub(r'\s*(\blocal\s*)?"[^"]*"\s*$', '', f.input_line) if f.expr != todo_token else ''
+    # the statement as written, without its label (and the spaces before a comment): `A implies B`
+    # of `use A implies B "ab"`
+    return re.sub(r'\s*(\blocal\s*)?"[^"]*"\s*$', '', f.input_line).rstrip() if f.expr != todo_token else ''
 
 def builtin_origin(symbol: str, kb: KnowledgeBase) -> Optional[str]:
     # the file whose `builtin` bound `symbol` to the calculator (None: the core, or not known)
@@ -23201,8 +24879,9 @@ def calculator_bindings(cert: 'Certificate', kb: Optional[KnowledgeBase]) -> tup
     # calculator (`+` add, `=` equal of number.kurt)`, and those files
     if kb is None:
         return 'computed by the calculator', []
-    exprs = [cert.goal] + ([cert.rule.expr] if cert.rule is not None else [])
-    bound = sorted({t.value for e in exprs for t in get_token_set(e) if isinstance(t.value, str) and kb.get_builtins(t.value)})
+    # (a rule with parts of its premise computed, `cert.calc`: those parts)
+    exprs = list(cert.calc) if cert.kind == 'rule' else [cert.goal] + ([cert.rule.expr] if cert.rule is not None else [])
+    bound = sorted({t.value for e in exprs for t in get_token_set(e) if isinstance(t.value, str) and kb.get_builtins(t.value)}, key=shown_builtin_symbol)
     if not bound:
         return 'computed by the calculator', []
     by_file: dict[Optional[str], list[str]] = {}
@@ -23253,16 +24932,22 @@ def foundation_summary(entry: dict) -> str:
         return f'accepted relative to {" and ".join(gaps)}' + (f' (and {relative})' if relative else '')
     return f'established, relative to {relative}' if relative else 'established, rests on nothing but the rules of Kurt'
 
-def foundation_in_short(entry: dict) -> str:
+def foundation_in_short(entry: dict, links: bool = False) -> str:
     # a theorem's foundation in one line, for the editors' hover: `rests on: 2 axioms of mine.kurt,
-    # 3 axioms of propositional.kurt, 1 def, the calculator, no todo`
+    # 3 axioms of propositional.kurt, 1 def, the calculator, no todo` -- with `links`, each file a
+    # Markdown link to its first axiom used (`[mine.kurt](file:///.../mine.kurt#L3)`)
     plural = lambda n, word: f'{n} {word}' + ('' if n == 1 else 's')
     rests = entry['rests_on']
     parts = []
     for f in dict.fromkeys(p['file'] for p in rests if p['kind'] == 'use'):
         n, source = sum(1 for p in rests if p['kind'] == 'use' and p['file'] == f), postulate_source(f)
-        parts.append(f'{plural(n, "rule")} of {source[len("the rules of "):]}' if source.startswith('the rules of ')
-                     else f'{plural(n, "axiom")} of {source}')
+        if source.startswith('the rules of '):
+            parts.append(f'{plural(n, "rule")} of {source[len("the rules of "):]}')
+            continue
+        first = re.match(r'\d+', str(next(p['line'] for p in rests if p['kind'] == 'use' and p['file'] == f)))
+        if links and os.path.isabs(f):
+            source = f'[{source}]({Path(f).as_uri()}' + (f'#L{first.group()})' if first else ')')
+        parts.append(f'{plural(n, "axiom")} of {source}')
     defs = sum(1 for p in rests if p['kind'] == 'def')
     parts += [plural(defs, 'def')] if defs else []
     parts += ['the calculator'] if any(p['kind'] == 'calc' for p in rests) else []
@@ -23580,7 +25265,9 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
         for symbol, positions in sorted(signatures.items()):
             here = {other: there for other, there in loader.profiles_of(symbol).items() if set(there) & set(positions)}
             if sort in here and sorted(here[sort]) != sorted(positions):
-                raise KurtException(f'EvalError: `{symbol}` is declared differently here and in `{fname}` -- rename it in one of them')
+                raise KurtException(f'EvalError: `{out_symbol(symbol, loader)}` is declared differently here and in `{fname}` -- rename it in one of them')
+            if sort in here:
+                continue      # (the same signature on both sides; next to a widening, `ereal converges 2`, its places have two sorts here)
             if here and overload_problem(sort, symbol, positions, here, UnionSorts(loader.all_subsorts() | bundle.subsorts)) is None:
                 continue      # (the sorts of both sides together: the subsorts of the file are not the loader's yet)
             for position in positions:
@@ -23642,6 +25329,12 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
             where = bundle_defs.get(sym) or loader_defs.get(sym)
             assert where is not None
             raise KurtException(f'EvalError: `{sym}` is defined in `{where[0]}` (line {where[1]}), but is another `{sym}` on the other side of `load {fname}` -- rename it in one of them')
+    # the shapes of both sides together are read in one way (`check_shape_forest`): on a scratch level, the loader stays as it is
+    scratch = KnowledgeBase(parent=loader, mode=('sandbox', []), tmp=True)
+    scratch.infix, scratch.prefix, scratch.postfix, scratch.mixfix = dict(bundle.infix), dict(bundle.prefix), dict(bundle.postfix), dict(bundle.mixfix)
+    scratch.lbp = dict(bundle.lbp)
+    symbols_changed()
+    scratch.check_shape_forest(f' (`load {os.path.basename(fname)}`)')
 
 def require_assertions() -> None:
     # `python -O`/`-OO` remove the `assert`s, and with them internal soundness checks (see `main`):
@@ -23762,6 +25455,7 @@ class RunConfig:
     kurtc: bool = False                   # write and use `.kurtc` certificate files (`check_file` only)
     comment_indent: int = 42              # the column where the reasons start (after the line numbers)
     line_numbers: bool = True             # the number of each source line in front of its output
+    all_lines: bool = False               # the empty and comment-only lines of the file in the output too (`--all-lines`)
     untrusted_paths: tuple[str, ...] = () # source directories searched before `paths`, without granting trust
     overlays: tuple[tuple[str, str], ...] = () # current editor text by absolute source filename
     all_errors: bool = False              # all errors of the file, not only the first (`--all-errors`; the editors)
@@ -23809,8 +25503,8 @@ class CheckResult:
         return find_foundation(self.foundations, label)
 
     def to_json(self) -> str:
-        # for graders and editors (`kurt --json FILE`)
-        public = {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if not f.name.startswith('_')}
+        # for graders and editors (`kurt --json FILE`); without the certificates: their form is Kurt's own, `.kurtc` keeps them
+        public = {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if not f.name.startswith('_') and f.name != 'certificates'}
         return json.dumps(public | {'complete': self.complete}, ensure_ascii=False, indent=1)
 
     @property
@@ -23874,6 +25568,22 @@ def is_pristine_theory(name: str, text: str) -> bool:
     except (OSError, UnicodeDecodeError):
         return False
 
+_theory_texts: dict[str, str] = {}
+
+def theory_of_text(text: str) -> Optional[str]:
+    # the theory of Kurt whose text is `text`, word for word, under whatever name (the playground
+    # checks the text of its editor as `proof.kurt`: `set.kurt` opened there, its roles were
+    # refused) -- it declares exactly what `load` of that theory declares, so it is trusted as it
+    if not _theory_texts:
+        for name in [*theory_names(), 'minimal']:
+            packaged = packaged_theory_file(name + '.kurt')
+            if packaged is not None:
+                try:
+                    _theory_texts[packaged.read_text(encoding='utf-8')] = name
+                except (OSError, UnicodeDecodeError):
+                    pass
+    return _theory_texts.get(text)
+
 def _fresh_run_state(config: RunConfig) -> RunState:
     paths = [Path(p) for p in config.paths]
     untrusted = [Path(p) for p in config.untrusted_paths]
@@ -23882,7 +25592,7 @@ def _fresh_run_state(config: RunConfig) -> RunState:
     return RunState(theory_path=[*untrusted, *([Path.cwd()] if config.search_cwd else []), *paths, *packaged_theory_paths], strict_mode=config.strict,
                     trusted_paths=list(paths), untrusted_names=untrusted_names, source_overlays=overlays,
                     kurtc_enabled=config.kurtc, comment_indent=config.comment_indent,
-                    line_numbers=config.line_numbers, all_errors=config.all_errors, progress=config.progress,
+                    line_numbers=config.line_numbers, all_lines=config.all_lines, all_errors=config.all_errors, progress=config.progress,
                     time_limit=config.time_limit, step_limit=config.step_limit, cancel=config.cancel, profile=config.profile)
 
 # a session's run state is `run_state` while it is active: one session at a time (several threads
@@ -23944,7 +25654,7 @@ class Session:
                 main_name, main_kb = run_state.main_kb or ('', None)     # (for `proves`: the file's own facts, in its context)
                 run_state.main_kb = None
         own = {'loaded': main_kb.loaded_files() if main_kb is not None else [], '_kb': main_kb, '_name': main_name, '_session': self,
-               'profile': [{'file': f, 'line': n, 'seconds': round(sec, 4), 'steps': steps, 'kernel': round(kernel, 4)}
+               'profile': [{'file': f, 'line': n, 'seconds': round(sec, 6), 'steps': steps, 'kernel': round(kernel, 6)}     # (µs: a step's kernel check takes about 50 µs)
                            for (f, n), (sec, steps, kernel) in sorted(self._state.line_profile.items())]}
         if not errors:
             return CheckResult(True, out.getvalue(), None, None, list(kb.todos()), None, events, certificates=shown, foundations=rests, **own)
@@ -23996,13 +25706,17 @@ class Session:
             stream.name = name
             run_state._loading_in_progress.add(name)        # (the main file: the files it loads are below it)
             pristine = is_pristine_theory(name, text)         # (a theory of Kurt, unchanged: trusted as its file)
-            if not pristine:
+            verbatim = not pristine and theory_of_text(text) is not None   # (its text under another name, the playground's)
+            if verbatim:
+                run_state.theory_text_names.add(name)
+            elif not pristine:
                 run_state.untrusted_names.add(name)
             try:
                 bundle = checked_exports(name, stream, None, kb, main=True)
             finally:
                 run_state._loading_in_progress.discard(name)
-                if not pristine:
+                run_state.theory_text_names.discard(name)
+                if not pristine and not verbatim:
                     run_state.untrusted_names.discard(name)
             validate_against_loader(bundle, kb, name)
             apply_exports(kb, bundle)
@@ -24369,6 +26083,15 @@ class LanguageServer:
                 events.setdefault(e['line'] - 1, []).append(e)
         return events
 
+    def line_declarations(self, uri: str) -> dict[int, list[str]]:
+        # the declarations Kurt inferred at a line (`const A`, `prop A 0`), by their line (0-based), for the hover
+        declarations: dict[int, list[str]] = {}
+        result = self.results.get(uri)
+        for e in (result.events if result else []):
+            if e.get('kind') == 'declaration' and e.get('line') and e.get('text'):
+                declarations.setdefault(e['line'] - 1, []).append(str(e['text']))
+        return declarations
+
     def line_outputs(self, uri: str) -> dict[int, list[str]]:
         # what the lines printed besides a reason, by their line (0-based): `builtin`, `infix`,
         # `theory` without arguments, `cert 14`, ... -- it doesn't fit into a reason at the line's end
@@ -24382,6 +26105,80 @@ class LanguageServer:
     HOVER_OUTPUT_LINES: int = 60          # (more: the shell or `kurt FILE` shows it all)
 
     def hover(self, params: dict) -> Optional[dict]:
+        # the line's hover (`line_hover`); on a fixed token of a mixfix symbol (the `:` or `→` of `f : A → B`), what that is first
+        found = self.line_hover(params)
+        uri, n = params['textDocument']['uri'], params['position']['line']
+        lines = self.texts.get(uri, '').split('\n')
+        note = self.mixfix_note(uri, lines[n], params['position'].get('character', 0)) if n < len(lines) else ''
+        if not note:
+            return found
+        value = found['contents']['value'] if found else ''
+        return {'contents': {'kind': 'markdown', 'value': f'{note}\n\n{value}' if value else note}}
+
+    def mixfix_note(self, uri: str, line: str, lsp_character: int) -> str:
+        # the mixfix symbol whose fixed token is under the cursor, `f : A → B` (todo 73): its shape, where it is declared,
+        # and how an `inline` reads it -- from the declarations known at the end of the file (not on its own `arity` line,
+        # whose hover says it)
+        result = self.results.get(uri)
+        kb = result._kb if result is not None else None
+        code = without_comment(line)
+        col = lsp_utf16_to_python(line, lsp_character)
+        if kb is None or col >= len(code) or code.split()[:1] == ['arity']:
+            return ''
+        seen: set[str] = set()
+        for node in kb.levels():
+            for shape, (parts, lbp, rbp, written) in node.mixfix.items():
+                if shape in seen:
+                    continue
+                seen.add(shape)
+                fixed = {part for part in parts + (mixfix_parts(written) or []) if part != '_'}
+                if not any(self.token_at(code, col, token) for token in fixed):
+                    continue
+                powers = ' '.join(str(p) for p in (lbp, rbp) if p is not None)
+                origin = node.property_origins.get('mixfix', {}).get(shape)
+                where = f', {os.path.basename(origin[0])}:{origin[1]}' if origin else ''
+                shown_parts = mixfix_parts(written) or parts
+                names = iter('fABCDEGH' if shown_parts.count('_') == 3 else 'abcdefgh')
+                params = [next(names) if part == '_' else part for part in shown_parts]
+                example = ' '.join(params)
+                text = (f'**mixfix symbol** `{written}` (`notation {written}{" " + powers if powers else ""}`{where}): `{example}` is one term '
+                        f'with {shown_parts.count("_")} arguments; ' + ', '.join(f'`{t}`' for t in shown_parts if t != '_')
+                        + ' are its parts, no symbols of their own')
+                entry = kb.all_inlines().get(shape)
+                if entry is not None:
+                    flat: list[str] = []
+                    def collect(p: Any) -> None:
+                        if isinstance(p, str):
+                            flat.append(p)
+                        else:
+                            for x in p:
+                                collect(x)
+                    collect(entry[0])
+                    with contextlib.suppress(Exception):         # (only words: a hover never fails)
+                        right = expr_normal(entry[1], kb)
+                        if right.startswith('(') and right.endswith(')'):
+                            right = right[1:-1]
+                        mapping = dict(zip(flat, (x for x, part in zip(params, shown_parts) if part == '_')))
+                        right = re.sub(r'\$[\w$]+', lambda m: mapping.get(m.group(0), m.group(0)), right)
+                        text += f' -- read as `{right}` (an `inline`)'
+                return text
+        return ''
+
+    @staticmethod
+    def token_at(code: str, col: int, token: str) -> bool:
+        # is `token` written in `code` over the column `col`? (a word only as a whole word: `to`, not the `to` of `total`)
+        start = code.find(token)
+        while start >= 0:
+            end = start + len(token)
+            word = token[:1].isalnum() or token[:1] == '_'
+            whole = not word or ((start == 0 or not (code[start - 1].isalnum() or code[start - 1] == '_'))
+                                 and (end == len(code) or not (code[end].isalnum() or code[end] == '_')))
+            if start <= col < end and whole:
+                return True
+            start = code.find(token, start + 1)
+        return False
+
+    def line_hover(self, params: dict) -> Optional[dict]:
         # the line with its reason, and its certificate (as `cert` shows it), whose places are links;
         # or what the line printed (`builtin`, `cert 14`, ...)
         uri, n = params['textDocument']['uri'], params['position']['line']
@@ -24424,9 +26221,14 @@ class LanguageServer:
         # a theorem at the top level: what it rests on (`foundation_in_short`; todo 64, 2026-10-24)
         theorem = next((e for e in (result.foundations if result else []) if e['class'] == 'theorem' and line_number(e['line']) == n + 1), None)
         if theorem is not None:
-            rests = foundation_in_short(theorem)
+            rests = foundation_in_short(theorem, links=True)
             rests = f'**rests on:** {rests[len("rests on: "):]}'
             details = f'{rests}\n\n{details}' if details else rests
+        inferred = self.line_declarations(uri).get(n)
+        if inferred:
+            # what Kurt declared at this line, as it prints it under the line (`--strict` asks for them in the file)
+            said = f'**inferred:** {", ".join(f"`{d}`" for d in inferred)} -- declared at their first use'
+            details = f'{details}\n\n{said}' if details else said
         return {'contents': {'kind': 'markdown', 'value': f'```kurt\n{text}\n```' + (f'\n\n{details}' if details else '')
                              + (f'\n\n{output}' if output else '')}}
 
@@ -24493,8 +26295,26 @@ class LanguageServer:
         def number(i: int) -> str:
             return first[i].strip('"') if len(first) > i else '?'
         more = ' (and the others of the list)' if len(names) > 1 else ''
+        letters = iter('abcdefghijklmnop')               # (the arguments of a mixfix example, `if a then b else c`)
         if not rest and keyword in LIST_PROPERTY_KEYWORDS + ('const', 'var', 'sort', 'prop', 'chain', 'alias'):
             return f'**{keyword}:** lists every symbol declared so with `{keyword}`, with its level and where it was declared'
+        if keyword == 'notation' and rest:
+            # by the kind of its shape, as the texts below say it: `_+_ 60 60` as an infix operator `+ 60 60`, ...
+            parts = notation_parts(number(0)) or []
+            powers = first[1:]
+            fixed = [part for part in parts if part != '_']
+            if parts[:1] == parts[-1:] == ['_'] and len(parts) == 3 and len(powers) == 2:
+                keyword, first = 'infix', [parts[1]] + powers
+            elif len(parts) == 2 and parts[1] == '_' and len(powers) == 1:
+                keyword, first = 'prefix', [parts[0]] + powers
+            elif len(parts) == 2 and parts[0] == '_' and len(powers) == 1:
+                keyword, first = 'postfix', [parts[1]] + powers
+            elif len(parts) == 3 and parts[1] == '_' and len(fixed) == 2 and not powers:
+                keyword, first = 'brackets', fixed
+            elif len(fixed) == 1 and parts[0] != '_' and not powers:
+                keyword, first = 'arity', [parts[0], str(len(parts) - 1)]
+            else:
+                keyword = 'arity'                        # (a mixfix shape: its text below)
         texts: dict[str, Callable[[], str]] = {
             'var': lambda: f'**variable{"s" if len(names) > 1 else ""}:** {listed} stand{"" if len(names) > 1 else "s"} for anything -- in a `use`, a `def` or a proved fact, a rule '
                    f'holds for every value of them (as `$x` does, without a declaration)',
@@ -24533,10 +26353,15 @@ class LanguageServer:
                         else 'left-associative') + more,
             'prefix': lambda: f'**prefix operator** `{number(0)}`, before its argument (`{number(0)} a`), binding power {number(1)}{more}',
             'postfix': lambda: f'**postfix operator** `{number(0)}`, after its argument (`a{number(0)}`), binding power {number(1)}{more}',
-            'arity': lambda: (f'**arity:** `{number(0)}` takes {number(1)} argument{"" if number(1) == "1" else "s"}, written after '
+            'arity': lambda: (f'**mixfix symbol** `{number(0)}`: written around its arguments, one term with '
+                      f'{number(0).count("_")} of them, an argument at each `_` (`{" ".join(next(letters) if p == "_" else p for p in mixfix_parts(number(0)) or [])}`); '
+                      + ', '.join(f'`{p}`' for p in mixfix_parts(number(0)) or [] if p != '_') + ' are its parts, no symbols of their own'
+                      + (f'; binding power{"s" if len(first) > 2 else ""} {", ".join(first[1:])} of the argument{"s" if len(first) > 2 else ""} at its end{"s" if len(first) > 2 else ""}' if len(first) > 1 else '')
+                      if mixfix_parts(number(0)) is not None else
+                      f'**arity:** `{number(0)}` takes {number(1)} argument{"" if number(1) == "1" else "s"}, written after '
                       f'it (`{number(0)} {" ".join("abcdefgh"[:int(number(1))]) if number(1).isdigit() and int(number(1)) <= 8 else "a b"}`)'
                       + more if number(1).isdigit() and len(first) == 2 and '(' not in rest else
-                      f'**arity:** `{rest}` -- the shape of the arguments as they are written: `_` an argument, `(_, _)` a pair; Kurt checks each use'),
+                      f'**arity:** `{rest}` -- the shape of the arguments as they are written: `_` an argument, `(_,_)` a pair; Kurt checks each use'),
             'prop': lambda: (f'**statement:** {listed} {"are statements" if len(names) > 1 else "is a statement"}: '
                      f'{"their values are" if len(names) > 1 else "its value is"} true or false'
                      if all(len(n.split()) == 1 for n in names) else
@@ -25167,7 +26992,7 @@ def next_steps(kb: KnowledgeBase, lexer_state: 'LexerState') -> list[str]:
     # its goal and then `qed`, in a chain its relation, after `case` the other alternatives
     steps: list[str] = []
     if lexer_state.chained_ops:
-        steps.append(f'{lexer_state.chained_ops[-1].value} ')
+        steps.append(f'{op_token_of(str(lexer_state.chained_ops[-1].value))} ')     # (`implies`, not its shape `_implies_`)
     if kb.show:
         steps.append('proof')
     if kb.mode_str == 'proof' and kb.parent is not None and kb.parent.show:
@@ -25183,7 +27008,7 @@ def next_steps(kb: KnowledgeBase, lexer_state: 'LexerState') -> list[str]:
         cased = [done] + [f.expr[1] for f in parent.theory if is_implication(f.expr) and equal_expr(f.expr[2], goal, kb)
                           and isinstance(f.reason, Reason) and [rule for rule, _, _ in f.reason.steps] == ['impl-intro']]   # (the results of closed cases)
         for f in parent.all_theory():
-            if is_op_expr(f.expr, 'or') and any(equal_expr(d, done, kb) for d in f.expr[1:]):
+            if is_op_expr(f.expr, OR_SYMBOL) and any(equal_expr(d, done, kb) for d in f.expr[1:]):
                 rest = [d for d in f.expr[1:] if not any(equal_expr(d, c, kb) for c in cased)]
                 steps += [f'case {expr_str(d, kb)}' for d in rest] or [expr_str(goal, kb)]
                 break
@@ -25310,7 +27135,7 @@ def note_indirect_symbols(kb: KnowledgeBase, filename: str) -> None:
     direct = file_level(kb).direct_loads
     noted = run_state.indirect_noted.setdefault(filename, set())
     by_origin: dict[str, list[str]] = {}
-    for symbol in sorted(run_state.used_symbols):
+    for symbol in sorted(run_state.used_symbols, key=shown_builtin_symbol):
         origin = kb.get_declared_in(symbol)
         if origin is not None and origin != filename and origin not in direct:
             run_state.indirect_report.setdefault(filename, {}).setdefault(origin, set()).add(symbol)
@@ -25318,7 +27143,7 @@ def note_indirect_symbols(kb: KnowledgeBase, filename: str) -> None:
                 by_origin.setdefault(origin, []).append(symbol)
     for origin, symbols in sorted(by_origin.items()):
         noted.add(origin)
-        names = ', '.join(f'`{shown_builtin_symbol(sym)}`' for sym in symbols)
+        names = ', '.join(f'`{name}`' for name in dict.fromkeys(shown_builtin_symbol(sym) for sym in symbols))
         theory = os.path.basename(origin).removesuffix('.kurt')
         log(kb, f'; note: {names} {"comes" if len(symbols) == 1 else "come"} from `{theory}.kurt`, which this file doesn\'t load itself -- `load {theory}` makes it independent of what the other files load', '', kb.level)
 
@@ -25339,6 +27164,7 @@ def read_eval_loop(input_stream: IO[str], kb: KnowledgeBase,
     input_line = ''
     skip_deeper_than: Optional[int] = None   # skip the rest of an `expect` block after its error
     skip_proof_at: Optional[int] = None      # ... and the `proof` of a `show` that failed (all errors)
+    blank_lines: list[int] = []              # the empty lines read while skipping: printed if the block ended before them
     run_state.accepted_lines[input_stream.name] = []   # the accepted lines, for `save`
     pending: list[str] = []                  # the lines of the statement being read
     replay: Optional[str] = None             # a line to evaluate again (after an `expect` closed)
@@ -25410,14 +27236,30 @@ def read_eval_loop(input_stream: IO[str], kb: KnowledgeBase,
                 # a blank line for readability inside a `proof`/`assume` block). Only skipped
                 # when not `continued`, i.e. not already mid-statement (an unclosed bracket
                 # spanning a blank line is still part of that statement, not a new one).
+                if is_file:
+                    # printed as written: the output reads like the file -- but not inside a block that is skipped
+                    # (an `expect` block after its error): an empty line there waits for the next line to tell
+                    if skip_deeper_than is not None and new_line.strip() == '':
+                        blank_lines.append(line)
+                    elif skip_deeper_than is not None and count_leading_spaces(new_line) > skip_deeper_than:
+                        blank_lines.clear()
+                    else:
+                        for blank in blank_lines:
+                            log_source_line('', blank)
+                        blank_lines.clear()
+                        log_source_line(new_line, line)
                 run_state.accepted_lines[input_stream.name].append(new_line)
                 line += 1
                 continue
             if not continued and skip_deeper_than is not None:
                 if count_leading_spaces(new_line) > skip_deeper_than:
+                    blank_lines.clear()
                     line += 1
                     continue      # still inside the `expect` block whose error was confirmed
                 skip_deeper_than = None
+                for blank in blank_lines:
+                    log_source_line('', blank)      # (the empty lines after the block)
+                blank_lines.clear()
             if not continued and skip_proof_at is not None:
                 at, skip_proof_at = skip_proof_at, None
                 if count_leading_spaces(new_line) == at and new_line.split()[0] == 'proof':
@@ -25601,6 +27443,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('-a', '--all-errors',   action='store_true', help='go on checking after an error, and show all errors (by default only the first one; the editors show all)')
     parser.add_argument('--budget', metavar='SECONDS', type=float, help=f'the budget of the search for one line: a line that takes longer fails with a `ResourceError` (neither proved nor refuted); by default {CLI_BUDGET:g} s (the editors: 30 s); 0: none')
     parser.add_argument('--profile',            action='store_true', help='after the check, print the slowest lines of the file: the time and the search steps of each')
+    parser.add_argument('--all-lines',    action='store_true', help='print the empty lines and the lines with only a comment too, as written: the output reads like the file')
     parser.add_argument('--no-line-numbers',    action='store_true', help='print the output without the numbers of the source lines in front (the reasons then start with them, `; 5 by 3(4)`)')
     parser.add_argument('--no-kurtc',           action='store_true', help='neither write nor use `.kurtc` files (the certificates of a checked file, see doc/kurt-ref.md)')
     parser.add_argument('--json',               action='store_true', help='check the file and print the result as JSON: each line as an event (its id, kind, rule, the lines it uses), the error, the todos -- for graders and editors')
@@ -25608,11 +27451,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--latex',     action='store_true', help='check the file and write it as LaTeX, FILE.tex: each line in mathematical notation (the `tex` of the theories) with its reason, and the certificates')
     parser.add_argument('--markdown', action='store_true', help='the same as Markdown, FILE.md (the formulas in `$...$`)')
     parser.add_argument('--lean',       action='store_true', help='check the file and write it as Lean 4, FILE.lean: the steps from their certificates, the rules as theorems where a `lean` line proves them, else as axioms (a prototype; what isn\'t translated is a `sorry`)')
+    parser.add_argument('--annotate',  action='store_true', help='check the file and write a copy of it with the reason of each checked line as a comment (`; by 3(4)`), FILE.annotated.kurt: only comments are added, the lines keep their numbers; a Kurt file that checks again')
     parser.add_argument('--unused',             action='store_true', help='check the file, then name the lines of its proofs that nothing cites (the editors grey them out)')
     parser.add_argument('--foundation', nargs='?', const=True, default=False, metavar='LABEL',
                         help='check the file, then show for each fact at its top level what it rests on: the axioms, definitions, `todo`s and calculator steps behind its proof, by file -- and for each of these, the facts resting on it; '
                              '`--foundation LABEL FILE`: only the fact with this label (or at this line)')
-    parser.add_argument('-o', '--output', metavar='FILE', help='with --latex, --markdown or --lean: write to FILE instead of next to the file; `-o -` to standard output (for a pipe, e.g. `kurt --lean p.kurt -o - | lean --stdin`)')
+    parser.add_argument('-o', '--output', metavar='FILE', help='with --latex, --markdown, --lean or --annotate: write to FILE instead of next to the file; `-o -` to standard output (for a pipe, e.g. `kurt --lean p.kurt -o - | lean --stdin`)')
     parser.add_argument('--share',              action='store_true', help='print the playground link of the proof in `filename` (`https://www.kurt-lang.org/#proof=...`: its text, UTF-8, in base64 with the URL-safe alphabet, no padding); the file is not checked')
     parser.add_argument('--unshare',            metavar='LINK',      help='print the proof of a playground link (or of the code after `#proof=`), e.g. `kurt --unshare LINK > proof.kurt`')
     parser.add_argument('--deps',               action='store_true', help='show the files that `filename` loads, with the state of their certificates (then checks it quietly, for the symbols used without loading their theory)')
@@ -25673,7 +27517,7 @@ TEX_NAMES = {
     'sub': r'\mathrm{sub}', '|': r'\mid', '{': r'\{', '}': r'\}', '_': r'\_', '#': r'\#', '&': r'\&',
 }
 TEX_UNICODE = {v: k for k, v in REPLACEMENTS.items() if len(v) == 1 and k not in ('\\b', '\\d', '\\neg', '\\bottom', '\\equiv') and k not in LATEX_SYNONYMS} \
-    | {'⊥': r'\bot', '≡': r'\equiv', '¬': r'\lnot', '·': r'\cdot', '⁻¹': r'^{-1}', '∣': r'\mid', '⟂': r'\perp',
+    | {'⊥': r'\bot', '≡': r'\equiv', '¬': r'\lnot', '·': r'\cdot', '⁻¹': r'^{-1}', 'ᵀ': r'^{\top}', '⟂': r'\perp',
        # Kurt's shortcuts that are no LaTeX commands
        '∧': r'\land', '∨': r'\lor', '⇐': r'\Leftarrow', '□': r'\Box', '◇': r'\Diamond',
        # capital Greek letters that look like Latin ones have no commands in LaTeX
@@ -25691,6 +27535,7 @@ def tex_name(name: str, kb: KnowledgeBase) -> str:
     declared = kb.all_tex().get(name)
     if declared is not None and '$' not in declared:
         return declared
+    name = out_symbol(name, kb)                 # (an operator by its token, `_and_` -> `and`)
     if name.startswith(('$', '%')) and len(name) > 1:
         if name[1:] in TEX_CLASHES:
             return r'\mathsf{' + tex_name(name[1:], kb) + '}'
@@ -25734,7 +27579,7 @@ def is_signed(e: Expr, lbp: int, kb: KnowledgeBase) -> bool:
     if not (isinstance(e, list) and len(e) == 2 and isinstance(e[0], Token) and isinstance(e[0].value, str)
             and kb.get_prefix(e[0].value) is not None):
         return False
-    infix = kb.get_infix(e[0].value)
+    infix = kb.get_infix(infix_shape(op_token_of(e[0].value)))     # (of the infix shape of its token: `-_` and `_-_`)
     return infix is not None and lbp >= infix[0]
 
 def tex_expr(e: Expr, kb: KnowledgeBase, outer: int = 0) -> str:
@@ -25931,6 +27776,52 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
     out += ['', r'\end{document}']
     return '\n'.join(out) + '\n', result
 
+#############################################################
+## export: a checked file with its reasons (`kurt --annotate`) ##
+#############################################################
+
+# `kurt --annotate proof.kurt` writes proof.annotated.kurt: the file as written, each checked line
+# with its reason as a comment (`B    ; by 3(4)`) -- only comments are added, so the lines keep their
+# numbers and the reasons cite them; the declarations Kurt inferred are not written (it infers them
+# again). A Kurt file that checks again, with the same result. Annotating an annotated file gives the
+# same file: a line that already ends with its reason keeps it as it is.
+
+def annotated_line(line: str, reason: str, column: int) -> str:
+    # the line with Kurt's reason as a comment: aligned at `column`, after the author's comment if
+    # the line has one (`B   ; mine ; by 3(4)`); a line that already ends with it is left as it is
+    code = line.rstrip()
+    at = comment_column(code)
+    if at is not None and code.endswith('; ' + reason) and len(code) - len(reason) - 2 >= at:
+        return code
+    if at is not None:
+        return f'{code} ; {reason}'
+    return f'{code:<{column}}; {reason}' if len(code) < column else f'{code}  ; {reason}'
+
+def annotated_text(path: str, config: Optional[RunConfig] = None, text: Optional[str] = None) -> tuple[str, CheckResult]:
+    # the annotated file of `kurt --annotate` and the result of its check (nothing to write if it
+    # failed); `text`: the text to annotate instead of the file's (its `load`s are found from `path`).
+    # Only comments are added: the lines and their numbers stay those of the file, and the declarations
+    # Kurt inferred are not written (it infers them again when the annotated file is checked)
+    config = config or RunConfig()
+    source = Path(path).read_text(encoding='utf-8') if text is None else text
+    lines = source.removeprefix('\ufeff').splitlines()
+    session = Session(config)
+    result = session.check_file(path) if text is None else session.check_text(source, name=path)
+    if not result.ok:
+        return '', result
+    # the reasons of the checked lines (a line's own: its number is the line's, not `9a`, `7-8`)
+    reasons: dict[int, list[str]] = {}
+    for ev in result.events:
+        n = ev.get('line')
+        if isinstance(n, int) and ev.get('id') == str(n) and ev.get('kind') not in ('expect', 'close', 'error'):
+            reason = ev.get('reason', '')
+            reason = reason[len(str(n)):].strip() if reason.startswith(f'{n} ') else reason
+            if reason and reason not in reasons.setdefault(n, []):
+                reasons[n].append(reason)
+    out = [annotated_line(line, '; '.join(reasons[n]), config.comment_indent) if reasons.get(n) and not LEAN_PROOF_LINE.match(line) else line
+           for n, line in enumerate(lines, start=1)]
+    return '\n'.join(out) + '\n', result
+
 #########################################################
 ## export: a checked file as Lean 4 (`kurt --lean`) ##
 #########################################################
@@ -25944,7 +27835,7 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
 #   the type its arity and `prop` declaration give it. `implies`, `and`, `or`, `not`, `iff`, `true`,
 #   `false`, `=`, `≠`, `forall`, `exists` are Lean's own. A `flat`/`sym` operator comes with its
 #   associativity/commutativity as an axiom (what the declaration asserts), and `a · b · c` is
-#   nested. A symbol that is applied and also an object (`f a`, `f ∈ (A → B)`) is an `Obj`, applied
+#   nested. A symbol that is applied and also an object (`f a`, `f : A → B`) is an `Obj`, applied
 #   with `k_apply` (`find_mixed`).
 # - With set.kurt's `lean Obj ZFSet` (set.kurt, every theory of numbers), `Obj` is Mathlib's
 #   `ZFSet` and a sort with a `lean` type (`lean real ℝ`) that type, embedded into the sets by the
@@ -25962,16 +27853,19 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
 #   forms (`and`/`or` flat and symmetric, `=` symmetric, the `flat`/`sym` operators) are allowed for
 #   by a fallback with `and_comm`, `and_assoc`, ..., and `grind` as the last resort; a conjunct of
 #   one fact ("and-elim") is first its projection by position, `h.2.2.1` (`projection`). A `case` step
-#   (`case-elim`) is `rcases` on the disjunction.
+#   (`case-elim`) is `rcases` on the disjunction. In plain Lean, where the step's formulas are the
+#   goal and the facts as Lean has them (`lean_same`: no reordering), it is just the term, `have f5 :
+#   B := f3 f4`, `f7 (P := B) ⟨f4, f6⟩`, `f4.2.1`, without the fallbacks (`plain_step`).
 # - A closed block is a `have ... := by intro ...; ...; exact ...` (`assume`, `case`: `intro h`;
 #   `let`: `intro x`, with a condition also `intro h`; `pick`: `obtain ⟨c, h⟩`), a `show`/`proof` a
-#   `theorem`.
+#   `theorem`. An `assume A` ending in `false` gives `A ⇒ false` and `¬A`: the block once, the
+#   second its first (`same_block`).
 #
 # What isn't translated yet (numbers, `calc`, a step whose rule has no Lean statement) becomes a
 # `sorry` with a comment -- never a wrong statement; `strict` (`export_lean`) makes it an error
 # instead. See the end of the output for what was left out.
 
-LEAN_NATIVE_INFIX = {'implies': '→', 'and': '∧', 'or': '∨', 'iff': '↔', '=': '=', 'neq': '≠'}   # (`neq`: equality.kurt's `≠`)
+LEAN_NATIVE_INFIX = {'_implies_': '→', '_and_': '∧', '_or_': '∨', '_iff_': '↔', '_=_': '=', '_neq_': '≠'}   # (`neq`: equality.kurt's `≠`)
 LEAN_NATIVE_CONST = {'true': 'True', 'false': 'False'}
 LEAN_BINDERS = {'forall': '∀', 'exists': '∃'}
 LEAN_CARRIER = 'Obj'       # `lean Obj ZFSet`: the Lean type of Kurt's objects (with Mathlib), see `LeanTranslator`
@@ -25979,17 +27873,21 @@ LEAN_ZFSET = 'ZFSet'       # `lean Obj ZFSet` (set.kurt): the objects are Mathli
 LEAN_SORT_PREFIX = 'sort '   # `lean real ℝ`: the Lean type of the sort `real`, stored as `sort real` (a sort is no symbol)
 LEAN_PROFILE = ' @'         # `lean complex ^ k_cpow $1 $2`: the `complex` profile of `^`, stored as `^ @complex` (decision 19 of dev/todo-sorts.md)
 LEAN_COMPLEX = 'ℂ'          # `lean complex ℂ` (complex.kurt): a type above the numbers' `ℝ`, embedded into the sets by `k_embC` (`LeanWriter.complex_preamble`)
+LEAN_EREAL = 'EReal'        # `lean ereal EReal` (sequences.kurt): the extended reals, ∞ and -∞ beyond `ℝ`, embedded into the sets by `k_embE` (`LeanWriter.ereal_preamble`)
 LEAN_GENERIC = 'α'         # the type of the unsorted variables of a generic theorem (`LeanTranslator.statement`)
-LEAN_OPAQUE = 'opaque'     # `lean - opaque $1`: no Lean meaning (a constant of its own, an `axiom`)
+LEAN_OPAQUE = 'opaque'     # `lean -_ opaque $1`: no Lean meaning (a constant of its own, an `axiom`)
 LEAN_MEMBER = 'member'     # `lean Nat member $1 ∈ Set.range (fun n : ℕ => (n : Obj))`: what membership in the constant means
+LEAN_INDUCTIVE = 'inductive'   # `lean has inductive` (lambda.kurt): an inductive predicate, the theories' rules its constructors (`LeanWriter.inductives`)
 LEAN_PROOF_TOKEN = 'LEANPROOF'   # `lean "label" TACTIC`: the label (the tactic is the next token, a STRING)
 
-def lean_key_shown(key: str) -> str:
-    # a key of `KnowledgeBase.lean` as the declaration writes it: `real` for `sort real`, `complex ^` for `^ @complex`
+def lean_key_shown(key: str, kb: 'KnowledgeBase', written: Optional[str] = None) -> str:
+    # a key of `KnowledgeBase.lean` as the declaration writes it: `real` for `sort real`, `complex _^_` for `_^_ @complex`
     if LEAN_PROFILE in key:
         op, sort = key.split(LEAN_PROFILE, 1)
-        return f'{sort} {shown_builtin_symbol(op)}'
-    return shown_builtin_symbol(key.removeprefix(LEAN_SORT_PREFIX))
+        return f'{sort} {declared_name(op, kb)}'
+    if key.startswith(LEAN_SORT_PREFIX):
+        return key.removeprefix(LEAN_SORT_PREFIX)
+    return shown_builtin_symbol(key) if '$$$' in key else declared_name(key, kb, written)
 
 class LeanUnsupported(Exception):
     pass
@@ -26062,6 +27960,9 @@ def lean_ident(name: str) -> str:
         return f'P_{lean_ident(name[1:])}'
     if name.startswith('$'):
         return f'x_{lean_ident(name[1:])}'
+    kind, token = shape_kind_token(name)
+    if kind and token:
+        name = token                            # an operator by its token, `_subset_` -> `subset`
     if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
         return f'k_{name}' if name in LEAN_KEYWORDS else name
     # (`λ`, `Π`, `Σ` are tokens of Lean, not letters of an identifier)
@@ -26083,7 +27984,7 @@ class LeanTranslator:
         self.laws: dict[str, str] = {}              # Lean name -> declaration: what `flat`/`sym` assert (associativity, commutativity)
         self.binders: dict[str, tuple[str, str]] = {}   # a binder's shape -> its Lean name and type (a higher-order constant)
         self.defined: set[str] = set()              # the Lean names of `def`s (a `def`, not an `axiom`)
-        self.mixed: set[str] = set()                # symbols used as a function and as an object (`f a`, `f ∈ A → B`): `Obj`, applied with `k_apply`
+        self.mixed: set[str] = set()                # symbols used as a function and as an object (`f a`, `f : A → B`): `Obj`, applied with `k_apply`
         self.missing: list[str] = []                # what wasn't translated
         self.members: dict[str, str] = {}           # a set constant -> the declarations that say what membership in it means (`lean Nat member ...`)
         self.infos: dict[int, tuple] = {}           # id of a formula -> its free variables, schema, the types of its variables, generic or not (`statement`)
@@ -26105,6 +28006,9 @@ class LeanTranslator:
         # the complex numbers (`lean complex ℂ`, complex.kurt): their own embedding into the sets, `k_embC`
         self.complex = self.zfset and self.num is not None and any(
             k.startswith(LEAN_SORT_PREFIX) and v.get(0, '').strip() == LEAN_COMPLEX for k, v in self.maps.items())
+        # the extended reals (`lean ereal EReal`, sequences.kurt): their own embedding into the sets, `k_embE`
+        self.ereal = self.zfset and self.num is not None and any(
+            k.startswith(LEAN_SORT_PREFIX) and v.get(0, '').strip() == LEAN_EREAL for k, v in self.maps.items())
         self.casts = self.number_casts()
         self.model_definitions()
 
@@ -26134,7 +28038,9 @@ class LeanTranslator:
             raise LeanGeneric()
         if want == 'Obj' and self.is_number_type(have):
             # (a complex number by `k_embC`, which embeds a real as `k_emb` does: `real ⊂ complex`)
-            return f'(k_embC {text})' if have == LEAN_COMPLEX and self.complex else f'(k_emb {text})'
+            if have == LEAN_COMPLEX and self.complex:
+                return f'(k_embC {text})'
+            return f'(k_embE {text})' if have == LEAN_EREAL and self.ereal else f'(k_emb {text})'
         if 'Prop' in (have, want) or '→' in have or '→' in want:
             return text                          # (Lean's own check decides, as before)
         if (have, want) in self.casts:
@@ -26164,7 +28070,7 @@ class LeanTranslator:
         if name == LEAN_CARRIER or name.startswith(LEAN_SORT_PREFIX):
             return None
         template = self.maps.get(name, {}).get(nargs)
-        if template is None or template.split()[0] in (LEAN_OPAQUE, LEAN_MEMBER):
+        if template is None or template.split()[0] in (LEAN_OPAQUE, LEAN_MEMBER, LEAN_INDUCTIVE):
             return None
         return template
 
@@ -26192,7 +28098,7 @@ class LeanTranslator:
                 return self.num is not None
             case Token(label='SYMBOL', value=v) if isinstance(v, str):
                 return v in LEAN_NATIVE_CONST or v.startswith(('$', '%')) or kb.is_var(v) or self.mapped(v, 0) is not None
-            case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and (op in LEAN_NATIVE_INFIX or op in LEAN_BINDERS or op == 'not'):
+            case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and (op in LEAN_NATIVE_INFIX or op in LEAN_BINDERS or op == NOT_SYMBOL):
                 return all(self.all_mapped(a, kb) for a in args)
             case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and not kb.is_binder(op):
                 return self.mapped(op, len(args)) is not None and all(self.all_mapped(a, kb) for a in args)
@@ -26241,7 +28147,7 @@ class LeanTranslator:
             params = ' '.join(f'a{i}' for i in range(1, arity + 1))
             body = re.sub(r'\$(\d+)', lambda m: f'a{m.group(1)}', template[4:].strip())
             binders = f' ({params} : Obj)' if arity else ''
-            self.members[ident] = f'@[irreducible] noncomputable def {ident}{binders} : Obj := {body}   -- `lean {name} def ...`'
+            self.members[ident] = f'@[irreducible] noncomputable def {ident}{binders} : Obj := {body}   -- `lean {shown_builtin_symbol(name)} def ...`'
         return ident
 
     def apply_template(self, name: str, template: str, args: list[str], kb: KnowledgeBase) -> str:
@@ -26280,10 +28186,10 @@ class LeanTranslator:
         t = lean_type or self.position_type(name, 1, kb) or 'Obj'
         if kb.is_flat(name):
             self.laws.setdefault(f'{lean}_assoc', f'theorem {lean}_assoc : ∀ (a b c : {t}), {op(op("a", "b"), "c")} = {op("a", op("b", "c"))} := by\n'
-                                                  f'  intro a b c; {proof}   -- `flat {name}`')
+                                                  f'  intro a b c; {proof}   -- `flat {out_symbol(name, kb)}`')
         if kb.is_sym(name):
             self.laws.setdefault(f'{lean}_comm', f'theorem {lean}_comm : ∀ (a b : {t}), {op("a", "b")} = {op("b", "a")} := by\n'
-                                                 f'  intro a b; {proof}   -- `sym {name}`')
+                                                 f'  intro a b; {proof}   -- `sym {out_symbol(name, kb)}`')
         if kb.is_flat(name) and kb.is_sym(name):
             self.laws.setdefault(f'{lean}_left_comm', f'theorem {lean}_left_comm : ∀ (a b c : {t}), {op("a", op("b", "c"))} = {op("b", op("a", "c"))} := by\n'
                                                       f'  intro a b c; {proof}')
@@ -26309,7 +28215,7 @@ class LeanTranslator:
         return self.kb.is_bool(name) or name.startswith('%')
 
     def find_mixed(self, exprs: list, links: list[tuple[str, Expr]], kb: KnowledgeBase) -> None:
-        # Kurt has one sort: `f` can be applied, `f a`, and be an object, `f ∈ (A → B)` (a mapping as
+        # Kurt has one sort: `f` can be applied, `f a`, and be an object, `f : A → B` (a mapping as
         # a set of pairs, set.kurt). Lean's `f : Obj → Obj` can't be an `Obj`: such a symbol is an
         # `Obj`, and `f a` is `k_apply f a`. A variable with such a value (or a value used so) is one too.
         applied: set[str] = set()
@@ -26365,6 +28271,7 @@ class LeanTranslator:
         # numbers says of an embedded number (`k_emb_inj`, `k_lift_emb`)
         extra = ['k_emb_inj'] + (['k_lift_emb'] if self.num is not None else []) if self.zfset else []
         extra += ['k_embC_inj', 'k_embC_ofReal'] if self.complex else []
+        extra += ['k_embE_inj', 'k_embE_coe'] if self.ereal else []
         return ', '.join([LEAN_AC] + extra + list(self.laws))
 
     def declared_arity(self, name: str, kb: KnowledgeBase) -> int:
@@ -26385,6 +28292,9 @@ class LeanTranslator:
             raise LeanUnsupported(f'`{name}` with {nargs} arguments')
         key = name if arity == self.declared_arity(name, kb) else f'{name}/{arity}'
         lean = lean_ident(name) if key == name else f'{lean_ident(name)}_{arity}'
+        if key == name and shape_kind_token(name)[0] not in ('', 'infix') and kb.is_shape(name) \
+                and len(kb.operator_shapes(op_token_of(name))) > 1:
+            lean = f'{lean_ident(name)}_{arity}'     # (`-_` besides `_-_`: `k_u2d_1` besides `k_u2d`)
         # the type of an argument: `Prop` if `prop` says so, or if it gets a statement (Kurt's light
         # type check allows `□ X` with `prop b` only for the result); a sort's type (`ℝ` for a
         # number), an object otherwise
@@ -26406,16 +28316,16 @@ class LeanTranslator:
             # is `b + a` -- in Lean, associativity and commutativity, used like `and_assoc`, `and_comm`
             t, eq = types[0], '↔' if result == 'Prop' else '='
             if kb.is_flat(name):
-                self.laws[f'{lean}_assoc'] = f'axiom {lean}_assoc : ∀ (a b c : {t}), {lean} ({lean} a b) c {eq} {lean} a ({lean} b c)   -- `flat {name}`'
+                self.laws[f'{lean}_assoc'] = f'axiom {lean}_assoc : ∀ (a b c : {t}), {lean} ({lean} a b) c {eq} {lean} a ({lean} b c)   -- `flat {out_symbol(name, kb)}`'
             if kb.is_sym(name):
-                self.laws[f'{lean}_comm'] = f'axiom {lean}_comm : ∀ (a b : {t}), {lean} a b {eq} {lean} b a   -- `sym {name}`'
+                self.laws[f'{lean}_comm'] = f'axiom {lean}_comm : ∀ (a b : {t}), {lean} a b {eq} {lean} b a   -- `sym {out_symbol(name, kb)}`'
             if kb.is_flat(name) and kb.is_sym(name):
                 self.laws[f'{lean}_left_comm'] = (f'theorem {lean}_left_comm : ∀ (a b c : {t}), {lean} a ({lean} b c) {eq} {lean} b ({lean} a c) := by\n'
                                                   f'  intro a b c; rw [← {lean}_assoc, {lean}_comm a b, {lean}_assoc]')
         return lean
 
     def curried(self, name: str, kb: KnowledgeBase) -> Optional[int]:
-        # a constant over a tuple, `arity coprime (_, _)` (one argument, a pair): in Lean a function
+        # a constant over a tuple, `arity coprime (_,_)` (one argument, a pair): in Lean a function
         # of the components, `coprime a b` -- a tuple of Kurt has no Lean type (`(a, b)` would be an
         # opaque pairing without projections, over which a `def` couldn't say anything), so the
         # number of the components, and a use with a tuple that isn't written out is not translated
@@ -26610,13 +28520,13 @@ class LeanTranslator:
                     c = sub_term(condition, (x,))[0]
                     inner = f'{c} → {inner}' if op == 'forall' else f'{c} ∧ {inner}'
                 return f'({LEAN_BINDERS[op]} ({lean_ident(x)} : {t}), {inner})', 'Prop'
-            case [Token(label='SYMBOL', value='not'), a]:
+            case [Token(label='SYMBOL', value='not_'), a]:
                 return f'(¬ {sub_term(a)[0]})', 'Prop'
             case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and op in LEAN_NATIVE_INFIX and len(args) >= 2:
-                if len(args) > 2 and op not in ('and', 'or'):
+                if len(args) > 2 and op not in (AND_SYMBOL, OR_SYMBOL):
                     raise LeanUnsupported(f'`{op}` with {len(args)} arguments')
                 parts = [sub_term(a) for a in args]
-                if op in ('=', 'neq'):
+                if op in (EQUAL_SYMBOL, '_neq_'):
                     # `=` of Kurt takes any two values: a number and a set are compared as sets
                     (ta, ha), (tb, hb) = parts
                     if ha != hb and self.zfset:
@@ -26643,8 +28553,16 @@ class LeanTranslator:
                     # a theory's `lean` for the binder (`lean lim (limUnder (nhdsWithin $1 {$1}ᶜ) $2)`):
                     # the condition and the body as functions, the arguments between, the parts of a
                     # range `(a, b)` each a place of its own (`sum i (a, b) T`: $1 a, $2 b, $3 the body)
+                    middle = self.spliced(body[:-1])
+                    texts = [sub_term(m) for m in middle]
+                    if len(middle) == len(body) - 1:
+                        # (an argument where the place takes a larger type of numbers, a real limit of
+                        # `converges` in `EReal`: its cast, `((L : ℝ) : EReal)`)
+                        wants = [self.position_type(op, i, kb) for i in range(2, len(texts) + 2)]
+                        texts = [(self.coerce(t, have, want), want) if (have, want) in self.casts else (t, have)
+                                 for (t, have), want in zip(texts, wants)]
                     places = ([lam(condition)] if condition is not None else []) + \
-                             [sub_term(m)[0] for m in self.spliced(body[:-1])] + [lam(body[-1])]
+                             [t for t, _ in texts] + [lam(body[-1])]
                     return self.apply_template(op, template, places, kb), result
                 middle_parts = [sub_term(m) for m in body[:-1]]
                 middle = [p[0] for p in middle_parts]
@@ -26959,6 +28877,35 @@ class LeanTranslator:
 
 LEAN_AC = 'and_comm, and_assoc, and_left_comm, or_comm, or_assoc, or_left_comm, eq_comm'
 
+def lean_same(t1: Expr, t2: Expr, kb: KnowledgeBase, bmap1: Optional[dict] = None, bmap2: Optional[dict] = None) -> bool:
+    # the same formula as Lean reads it: `equal_expr` without its leniency for the `sym` operators
+    # (Lean's `A ∧ B` is not `B ∧ A`), only the names of bound variables may differ -- where it
+    # holds, a step is a plain `exact` (`LeanWriter.plain_step`), no fallback for Kurt's normal forms
+    bmap1, bmap2 = bmap1 or {}, bmap2 or {}
+    match (t1, t2):
+        case (Token(label=l1, value=v1), Token(label=l2, value=v2)):
+            if l1 != l2:
+                return False
+            if v1 in bmap1 or v2 in bmap2:
+                return bmap1.get(v1) == v2 and bmap2.get(v2) == v1
+            return v1 == v2
+        case ([Token(label='SYMBOL', value=op1), cond1, *tail1], [Token(label='SYMBOL', value=op2), cond2, *tail2]) \
+                if isinstance(op1, str) and op1 == op2 and kb.is_binder(op1) and len(tail1) == len(tail2) and tail1:
+            if not (is_bound_condition(cond1) or isinstance(cond1, Token)) or not (is_bound_condition(cond2) or isinstance(cond2, Token)):
+                return False                       # (a rule's `sub` condition: not compared)
+            bv1, c1 = unpack_condition(cond1, kb)
+            bv2, c2 = unpack_condition(cond2, kb)
+            if (c1 is None) != (c2 is None) or kb.variable_sorts(bv1) != kb.variable_sorts(bv2):
+                return False
+            inner1, inner2 = {**bmap1, bv1: bv2}, {**bmap2, bv2: bv1}
+            if c1 is not None and c2 is not None and not lean_same(c1, c2, kb, inner1, inner2):
+                return False
+            return (all(lean_same(a, b, kb, bmap1, bmap2) for a, b in zip(tail1[:-1], tail2[:-1]))
+                    and lean_same(tail1[-1], tail2[-1], kb, inner1, inner2))
+        case ([*children1], [*children2]) if len(children1) == len(children2):
+            return all(lean_same(a, b, kb, bmap1, bmap2) for a, b in zip(children1, children2))
+    return False
+
 class LeanWriter:
     def __init__(self, recorder: LeanRecorder, kb: KnowledgeBase, source: str) -> None:
         self.r = recorder
@@ -27026,6 +28973,124 @@ class LeanWriter:
         return (f'first | exact {term} | (have r := {term}; simp only [{ac}] at r ⊢; exact r){cast}'
                 f' | (have r := {term}; (try simp only [{ac}] at r ⊢); first | done | {self.t.grind()})')
 
+    # --- the plain steps: `exact f12`, `exact f7 f12`, `exact f3 (x := a) ⟨f5, f6⟩` ---
+    # Where the formulas of a step are, as Lean reads them, the goal and the cited facts themselves
+    # (`lean_same`: the same trees, no reordering by Kurt's normal forms), the step is a plain `exact`,
+    # without the fallbacks of `exactly`/`step`. Only in plain Lean (no `lean Obj`): with Mathlib a
+    # term's Lean form depends on its types and casts, which the trees don't show.
+
+    def plain(self) -> bool:
+        return self.t.carrier is None and not self.t.casts
+
+    def exact_or(self, term: str, have: Optional[Expr], goal: Optional[Expr], kb, statement: bool = False) -> str:
+        # `exact term` if `term` (a name) proves `have` and that is the goal, else `exactly`'s fallbacks.
+        # The goal is a statement (`statement`: `∀ (x y), ...` of its variables, as `have`'s), or what is
+        # left after `intro` (its variables are Lean's local ones: `have` must have none, else it is a `∀`)
+        if self.plain() and have is not None and goal is not None:
+            if self.same_statement(have, goal, kb) if statement else (not self.t.info(have, kb)[0] and lean_same(have, goal, kb)):
+                return f'exact {term}'
+        return self.exactly(term)
+
+    def goal_after(self, e, names: list[str], kb) -> Optional[Expr]:
+        # the goal of `have ... : ∀ (x y), e` after `intro names`: `e` with its variables, in order, renamed to them
+        order = self.t.schema_of(e, kb)[0]
+        if len(order) != len(names):
+            return None
+        return self.renamed(e, order, names)
+
+    @staticmethod
+    def renamed(e, old: list[str], new: list[str]) -> Expr:
+        # the variables `old` renamed to `new`, all at once (through names of no variable: one may be another's new name)
+        for k, v in enumerate(old):
+            if v != new[k]:
+                e = k_rename(e, v, f'{v}\0{k}')
+        for k, v in enumerate(old):
+            if v != new[k]:
+                e = k_rename(e, f'{v}\0{k}', new[k])
+        return e
+
+    def same_statement(self, e1, e2, kb) -> bool:
+        # `∀ (x y), e1` is `∀ (u v), e2` for Lean: the same up to the names of the variables, in the order of
+        # their first occurrence (`statement`), with the same types
+        o1, s1, t1, g1 = self.t.info(e1, kb)
+        o2, s2, t2, g2 = self.t.info(e2, kb)
+        if len(o1) != len(o2) or s1 or s2 or g1 or g2:
+            return False
+        if any(self.t.var_type(a, kb, t1) != self.t.var_type(b, kb, t2) for a, b in zip(o1, o2)):
+            return False
+        return lean_same(self.renamed(e1, o1, o2), e2, kb)
+
+    def instance_expr(self, e, values: dict, kb, extra: AbstractSet[str] = frozenset()) -> Optional[Expr]:
+        # the statement of `name args` (`arguments`) as a Kurt formula -- `e` with the values -- if
+        # every variable of `e` gets one (a value, or itself from `extra`), and the values have no
+        # variable of their own (a `_` for Lean); None if it isn't that simple
+        order, schema, _, generic = self.t.info(e, kb)
+        if generic or any(v not in values and (v not in extra or v in schema) for v in order):
+            return None
+        used = {v: values[v] for v in order if v in values}
+        try:
+            binders = k_binder_variables(e, kb)
+            for v, value in values.items():
+                # (a bound variable of the rule with a variable as its value: renamed, as `k_instance` does)
+                if v in binders and isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) \
+                        and value.value != v and kb.is_var(value.value):
+                    e = k_rename(e, v, value.value)
+            # (a substitution, `sub x a A`, is Lean's `(fun x => A) a`, which `exact` reduces: evaluated)
+            instance = k_evaluate(k_instantiate(e, used, k_dependencies(e, kb), kb), kb)
+            if any(isinstance(t.value, str) and t.value == SUB_SYMBOL for t in get_token_set(instance)):
+                return None
+            if not k_free(instance, kb) <= set(self.scope):
+                return None
+        except (KernelReject, KurtException):
+            return None
+        return instance
+
+    def plain_step(self, cert, kb, goal: Optional[Expr], term: str, names: list[str]) -> Optional[str]:
+        # a rule step as one `exact`: the rule's instance is the goal (a fact), or its premise is the
+        # cited facts and its conclusion the goal (`exact rule fact`, `exact rule ⟨fact1, fact2⟩`)
+        if not self.plain() or goal is None or cert.premise_fresh or cert.conclusion_fresh or any(cert.fact_fresh):
+            return None
+        rule = cert.rule
+        e = rule.simplified_expr
+        stated = e if rule.direction_of is None else rule.direction_of
+        if stated is not e:
+            # one direction of an `iff`, `(f3 ...).mp`: its sides as they stand in the `iff`
+            if not (is_implication(e) and isinstance(stated, list) and len(stated) == 3
+                    and ((e[1] is stated[1] and e[2] is stated[2]) or (e[1] is stated[2] and e[2] is stated[1]))):
+                return None
+        if stated is not e and self.instance_expr(stated, cert.values, kb) is None:   # (every variable of the `iff` has a value)
+            return None
+        instance = self.instance_expr(e, cert.values, kb)
+        if instance is None:
+            return None
+        if cert.form == 'fact':
+            return f'exact {term}' if not cert.facts and lean_same(instance, goal, kb) else None
+        if cert.form != 'impl' or not is_implication(instance) or not cert.facts or not lean_same(instance[2], goal, kb):
+            return None
+        facts = []
+        for f, n in zip(cert.facts, names):
+            if f.direction_of is not None:
+                return None
+            fact = self.instance_expr(f.simplified_expr, cert.values, kb, extra=set(self.scope))
+            if fact is None:
+                return None
+            arg = self.instance(f, n, cert.values, kb)
+            facts.append((fact, arg if ' ' not in arg else f'({arg})'))
+        premise = instance[1]
+        if len(facts) == 1:
+            return f'exact {term} {facts[0][1]}' if lean_same(premise, facts[0][0], kb) else None
+        if not (is_op_expr(premise, AND_SYMBOL) and len(premise) == len(facts) + 1):
+            return None
+        # (the conjuncts of the premise in their order, each by a fact: `⟨f5, f6⟩`, Lean's `∧` nested to the right)
+        args, unused = [], list(facts)
+        for part in premise[1:]:
+            match = next((x for x in unused if lean_same(part, x[0], kb)), None)
+            if match is None:
+                return None
+            unused.remove(match)
+            args.append(match[1])
+        return f"exact {term} ⟨{', '.join(args)}⟩"
+
     def instance(self, f, name: str, values: dict, kb) -> str:
         # a fact with the certificate's values for its variables (and those introduced in the
         # proof for themselves)
@@ -27033,8 +29098,8 @@ class LeanWriter:
         args = self.t.arguments(e, values, kb, self.scope, extra=tuple(self.scope))
         return f'{name} {" ".join(args)}' if args else name
 
-    def step(self, cert, kb, indent: str) -> list[str]:
-        # tactic lines proving the goal of a certificate
+    def step(self, cert, kb, indent: str, goal: Optional[Expr] = None) -> list[str]:
+        # tactic lines proving the goal of a certificate (`goal`: the goal as Lean has it, if known)
         ac = self.t.ac()
         if cert.kind == 'top':
             return [f'{indent}trivial']
@@ -27042,10 +29107,15 @@ class LeanWriter:
             # a flat disjunction and one implication per alternative (`nary_case_elim`): the cases
             # of the disjunction, each closed by its implication
             names = [self.require(f, kb) for f in cert.facts]
+            if (plain := self.plain_cases(cert, names, kb, goal)) is not None:
+                return [f'{indent}{line}' for line in plain]
             haves = [f'have d := {self.instance(cert.facts[0], names[0], {}, kb)}']
             haves += [f'have i{k} := {self.instance(f, n, {}, kb)}' for k, (f, n) in enumerate(zip(cert.facts[1:], names[1:]), start=1)]
             cases = [f'rcases d with {" | ".join("h" for _ in names[1:])}']
-            cases += [f'({self.exactly(f"(i{k} h)")})' for k in range(1, len(names))]
+            # (each case tries every implication: with `calc on`, the alternatives of the disjunction
+            # may be in another order than the implications -- `x ≤ 0 ∨ 0 + 1 ≤ x` sorted as computed, 2026-12-04)
+            tries = ' | '.join(f'({self.exactly(f"(i{k} h)")})' for k in range(1, len(names)))
+            cases += [f'(first | {tries})' for _ in range(1, len(names))]
             return [f'{indent}({"; ".join(haves + cases)})']
         if cert.kind in ('calc', 'calc-fact') and self.t.carrier is not None:
             return [f'{indent}{self.calculation(cert, kb)}']
@@ -27064,11 +29134,16 @@ class LeanWriter:
         if direction:
             term = f'({term}){direction}'
         names = [self.require(f, kb) for f in cert.facts]
+        if (plain := self.plain_projection(cert, names, kb, goal) or self.plain_step(cert, kb, goal, term, names)) is not None:
+            return [f'{indent}{plain}']
         facts = ', '.join(names)
-        elim = f'solve_by_elim [And.intro{", " + facts if facts else ""}]'
+        elim =f'solve_by_elim [And.intro{", " + facts if facts else ""}]'
         # the last resort: Lean's `grind`, with just the rule and the facts of the certificate (it
         # uses the local ones by itself) -- for Kurt's normal forms inside a fact, like `or` reordered
         filled = [f'have h{k} := {self.instance(f, n, cert.values, kb)}' for k, (f, n) in enumerate(zip(cert.facts, names), start=1)]
+        # (the parts of the premise the calculator computed, `cert.calc`: proved by `norm_num` and
+        # given to the tactics below like the facts, so that `grind` and `simp` see them too)
+        filled += [f'have h{k} : {self.t.expr(c, kb)} := (by norm_num)' for k, c in enumerate(cert.calc, start=len(filled) + 1)]
         hs = [f'h{k}' for k in range(1, len(filled) + 1)]
         targets = ' '.join(['r'] + hs)
         grind = '(' + '; '.join([f'have r := {term}'] + filled + [f'(try simp only [{ac}] at {targets} ⊢)', f'first | done | {self.t.grind()}']) + ')'
@@ -27096,6 +29171,7 @@ class LeanWriter:
         # one `simp` over the whole conjunction can take Lean longer than its heartbeats allow)
         by_parts = (f"(apply {term}; (repeat' apply And.intro); all_goals first | assumption"
                     + (f' | solve_by_elim [{facts}]' if facts else '')
+                    + (' | (norm_num; done)' if cert.calc else '')      # (a part computed by the calculator)
                     + f' | (simp only [{ac}] at ⊢; first | assumption | done))')
         # a conjunct of the one fact ("and-elim"): first picked by its position in Lean's
         # right-nested `∧` (`h.2.2.1`) -- Kurt's flat `and` has its own order, and the `simp` with
@@ -27114,7 +29190,7 @@ class LeanWriter:
             return None
         f = cert.facts[0]
         e = f.simplified_expr
-        if f.direction_of is not None or not (isinstance(e, list) and isinstance(e[0], Token) and e[0].value == 'and'):
+        if f.direction_of is not None or not (isinstance(e, list) and isinstance(e[0], Token) and e[0].value == AND_SYMBOL):
             return None
         conjuncts = e[1:]
         k = next((i for i, c in enumerate(conjuncts) if equal_expr_alpha(c, cert.goal, kb, {}, {})), None)
@@ -27122,6 +29198,43 @@ class LeanWriter:
             return None
         path = '.2' * k + ('.1' if k < len(conjuncts) - 1 else '')
         return f'({self.instance(f, names[0], cert.values, kb)}){path}'
+
+    def plain_cases(self, cert, names: list[str], kb, goal: Optional[Expr]) -> Optional[list[str]]:
+        # a `case` step as `rcases d with h | h` and `· exact i1 h` per case, where each implication
+        # goes from its alternative (in the order of the disjunction) to the goal, as Lean has them
+        if not self.plain() or goal is None or any(f.direction_of is not None for f in cert.facts):
+            return None
+        facts: list[Expr] = []
+        for f in cert.facts:
+            if (e := self.instance_expr(f.simplified_expr, {}, kb, extra=set(self.scope))) is None:
+                return None
+            facts.append(e)
+        if not facts or not is_op_expr(facts[0], OR_SYMBOL) or len(facts[0]) != len(facts):
+            return None
+        terms = []
+        for f, n in zip(cert.facts, names):
+            arg = self.instance(f, n, {}, kb)
+            terms.append(arg if ' ' not in arg else f'({arg})')
+        for branch, implication in zip(facts[0][1:], facts[1:]):
+            if not (is_implication(implication) and lean_same(implication[1], branch, kb) and lean_same(implication[2], goal, kb)):
+                return None
+        return [f"rcases {terms[0]} with {' | '.join('h' for _ in terms[1:])}"] + [f'· exact {t} h' for t in terms[1:]]
+
+    def plain_projection(self, cert, names: list[str], kb, goal: Optional[Expr]) -> Optional[str]:
+        # `exact f5.2.1` alone, where that conjunct of the fact is the goal as Lean has it
+        if not self.plain() or goal is None or len(cert.facts) != 1 or cert.facts[0].direction_of is not None:
+            return None
+        f = cert.facts[0]
+        fact = self.instance_expr(f.simplified_expr, cert.values, kb, extra=set(self.scope))
+        if fact is None or not is_op_expr(fact, AND_SYMBOL) or len(fact) < 3:
+            return None
+        conjuncts = fact[1:]
+        k = next((i for i, c in enumerate(conjuncts) if lean_same(c, goal, kb)), None)
+        if k is None:
+            return None
+        arg = self.instance(f, names[0], cert.values, kb)
+        path = '.2' * k + ('.1' if k < len(conjuncts) - 1 else '')
+        return f'exact {arg if " " not in arg else f"({arg})"}{path}'
 
     def calculation(self, cert, kb) -> str:
         # a step of the calculator (`calc on`): the goal computes to true ('calc'), or a fact
@@ -27200,7 +29313,7 @@ class LeanWriter:
             self.scope |= set(names)
             try:
                 e = f.simplified_expr
-                conjuncts = len(e) - 1 if isinstance(e, list) and isinstance(e[0], Token) and e[0].value == 'and' else 1
+                conjuncts = len(e) - 1 if isinstance(e, list) and isinstance(e[0], Token) and e[0].value == AND_SYMBOL else 1
                 if len(certs) > 1 and conjuncts != len(certs):
                     # not one certificate per conjunct: a link of a chain, `5 = 2 + 3 ≤ 7`, whose
                     # certificates are those of the calculator for the computed links (`5 ≤ 7`) --
@@ -27208,11 +29321,13 @@ class LeanWriter:
                     if not (self.t.carrier is not None and all(c.kind == 'calc' for c in certs)):
                         raise LeanUnsupported('certificates that are not one per conjunct')
                     certs = certs[:1]
+                goal = self.goal_after(e, names, kb)
                 if len(certs) == 1:
-                    return intro + self.step(certs[0], kb, indent)
+                    return intro + self.step(certs[0], kb, indent, goal)
                 lines = intro + [f"{indent}refine ⟨{', '.join('?_' for _ in certs)}⟩"]
-                for c in certs:
-                    lines += [f'{indent}·'] + self.step(c, self.r.levels[kb_id], indent + '  ')
+                for k, c in enumerate(certs):
+                    part = e[k + 1] if goal is not None and conjuncts == len(certs) else None
+                    lines += [f'{indent}·'] + self.step(c, self.r.levels[kb_id], indent + '  ', part)
                 return lines
             finally:
                 self.scope = saved
@@ -27220,15 +29335,19 @@ class LeanWriter:
             # a conjunction of the lines before it (`conjuncts_before`): each conjunct by its line
             kb = self.r.levels[kb_id]
             names = [self.require(g, kb) for g in payload]
+            closed = not self.t.schema_of(f.simplified_expr, kb)[0]
             return [f"{indent}refine ⟨{', '.join('?_' for _ in names)}⟩"] + \
-                   [f'{indent}· {self.exactly(n)}' for n in names]
+                   [f'{indent}· {self.exact_or(n, g.simplified_expr if g.direction_of is None else None, c if closed else None, kb)}'
+                    for n, g, c in zip(names, payload, f.simplified_expr[1:])]
         if kind == 'block':
             cert, block_id = payload
             return self.block(cert, block_id, f, indent)
         if kind == 'proof':
             block_id, last = payload
             body = self.body(block_id, indent)
-            return body + [f'{indent}{self.exactly(self.require(last, self.r.levels[block_id]))}']
+            block = self.r.levels[block_id]
+            name = self.require(last, block)
+            return body + [f'{indent}{self.exact_or(name, last.simplified_expr if last.direction_of is None else None, f.simplified_expr, block, statement=True)}']
         raise LeanUnsupported(kind)
 
     def block(self, cert, block_id: int, f, indent: str) -> list[str]:
@@ -27240,20 +29359,26 @@ class LeanWriter:
         saved = set(self.scope)
         self.scope |= set(goal_vars)
         try:
-            return self.block_lines(cert, block, block_id, intros, indent)
+            return self.block_lines(cert, block, block_id, intros, indent, self.goal_after(f.simplified_expr, goal_vars, parent))
         finally:
             self.scope = saved
 
-    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str) -> list[str]:
+    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str, result: Optional[Expr] = None) -> list[str]:
+        # (`result`: the block's formula as Lean has it after `intro intros`, if known)
         lines = [f"{indent}intro {' '.join(intros)}"] if intros else []
         hyps = [g for g in self.formulas[block_id] if g.id not in self.justification and g.keyword != 'def']   # (a `def` of the block: see `body`)
+        given, goal = None, None                 # (the assumption and the last goal, as Lean has them)
         match cert.kind:
             case 'impl-intro' | 'not-intro':
+                if cert.kind == 'impl-intro' and result is not None and is_implication(result) and len(result) == 3:
+                    given, goal = result[1], result[2]
+                elif cert.kind == 'not-intro' and result is not None and is_not(result) and len(result) == 2:
+                    given, goal = result[1], Token('SYMBOL', FALSE_SYMBOL)
                 assumption = hyps[0] if hyps else None
                 if assumption is None:
                     lines.append(f'{indent}intro _')
                 else:
-                    lines += self.restate(assumption, block, indent)
+                    lines += self.restate(assumption, block, indent, given=given)
             case 'forall-intro':
                 # `let x, y`: `intro x y`; a condition (`let x ∈ A`: `∀ x, x ∈ A → ...`) is an
                 # assumption, one of the block's facts, in the order of the `let`
@@ -27275,22 +29400,54 @@ class LeanWriter:
             case _:
                 raise LeanUnsupported(f'the block rule `{cert.kind}`')
         lines += self.body(block_id, indent)
-        lines.append(f'{indent}{self.exactly(self.require(cert.rule, block))}')
+        last = cert.rule
+        lines.append(f'{indent}{self.exact_or(self.require(last, block), last.simplified_expr if last.direction_of is None else None, goal, block)}')
         return lines
 
-    def restate(self, f, kb, indent: str, introduced: str | None = None) -> list[str]:
+    def restate(self, f, kb, indent: str, introduced: str | None = None, given: Optional[Expr] = None) -> list[str]:
         # an assumption (introduced by `intro`, or by `obtain` as `introduced`), stated again as Kurt
-        # stores it: with the names of its variables that the certificates use
+        # stores it: with the names of its variables that the certificates use -- or just introduced
+        # with its name, if it is the formula Lean introduces (`given`)
+        stmt, order, _ = self.t.statement(f.simplified_expr, kb)
+        if not introduced and not order and self.plain() and given is not None and lean_same(f.simplified_expr, given, kb):
+            return [f'{indent}intro {self.name(f)}']
         h = introduced or f'h_{self.name(f)}'
         lines = [] if introduced else [f'{indent}intro {h}']
-        stmt, order, _ = self.t.statement(f.simplified_expr, kb)
         # (with free variables, `∀ x y, ...`: `intro x y`, then `h` for these -- `apply` finds the order)
         intro = f"intro {' '.join(lean_ident(v) for v in order)}; first | exact {h} | (apply {h} <;> assumption) | solve_by_elim [{h}] | " if order else 'first | '
         return lines + [f'{indent}have {self.name(f)} : {stmt} := by {intro}{self.exactly(h)[len("first | "):]}']
 
+    def same_block(self, g, done: dict[int, Formula], kb) -> Optional[str]:
+        # an `assume A` block ending in `false` gives `A ⇒ false` and `¬A`, two formulas of one
+        # block: the second is the first (in Lean `¬A` is `A → False`), its block isn't written
+        # again. `done`: the block ids written so far, with the formula each gave
+        just = self.justification.get(g.id)
+        if just is None or just[0] != 'block':
+            return None
+        block_id = just[1][1]
+        if block_id not in done:
+            done[block_id] = g
+            return None
+        prev = done[block_id]
+        if self.names.get(prev.id) in self.untranslated or prev.id not in self.names:
+            return None
+        def negation(e) -> Optional[Expr]:
+            # `A` of `¬A` or of `A ⇒ false`
+            if is_not(e) and len(e) == 2:
+                return e[1]
+            if is_implication(e) and len(e) == 3 and isinstance(e[2], Token) and e[2].value == FALSE_SYMBOL:
+                return e[1]
+            return None
+        a, b = negation(prev.simplified_expr), negation(g.simplified_expr)
+        if a is None or b is None or not lean_same(a, b, kb) \
+                or self.t.schema_of(prev.simplified_expr, kb)[0] != self.t.schema_of(g.simplified_expr, kb)[0]:
+            return None
+        return self.names[prev.id]
+
     def body(self, kb_id: int, indent: str) -> list[str]:
         # `have`s for the formulas of a block that steps or closed blocks gave
         lines = []
+        done: dict[int, Formula] = {}
         kb = self.r.levels[kb_id]
         for g in self.formulas.get(kb_id, []):
             if g.id not in self.justification and g.keyword == 'def' and g.def_symbol is not None:
@@ -27313,15 +29470,38 @@ class LeanWriter:
                 self.t.missing.append(f'line {g.line} `{g.input_line}` ({e})')
                 lines.append(f'{indent}-- line {g.line}: {g.input_line} -- not translated: {e}')
                 continue
+            if (prev := self.same_block(g, done, kb)) is not None:
+                lines.append(f'{indent}have {name} : {stmt} := {prev}')
+                continue
             try:
                 proof = self.proof_of(g, kb_id, indent + '  ')
             except LeanUnsupported as e:
                 self.sorries += 1
                 self.t.missing.append(f'line {g.line} `{g.input_line}` ({e})')
                 proof = [f'{indent}  sorry   -- not translated: {e}']
-            lines.append(f'{indent}have {name} : {stmt} := by')
-            lines += proof
+            term = self.plain_term(proof)
+            if term is not None:
+                lines.append(f'{indent}have {name} : {stmt} := {term}')     # (a plain `exact`: the term itself)
+            else:
+                lines.append(f'{indent}have {name} : {stmt} := by')
+                lines += proof
         return lines
+
+    @staticmethod
+    def line_comment(f) -> str:
+        # `-- line 3: A ⇒ B` over a theorem (a block's lines `3-8` without a text of their own)
+        text = (f.input_line or '').strip()
+        return f'-- line {f.line}' + (f': {text}' if text else '')
+
+    @staticmethod
+    def plain_term(proof: list[str]) -> Optional[str]:
+        # the term of a proof that is one plain `exact` (`plain_step`, `exact_or`), else None
+        if len(proof) != 1:
+            return None
+        line = proof[0].strip()
+        if not line.startswith('exact ') or any(c in line for c in ('|', ';', '--', '<;>')):
+            return None
+        return line.removeprefix('exact ')
 
     def local_definition(self, f, kb, indent: str) -> list[str]:
         # a `def` inside a block (todo 77): its symbol is a constant of the proof there, with its
@@ -27346,9 +29526,9 @@ class LeanWriter:
     def definition_sides(self, f, e, kb):
         # the sides of a `def` (`e`, or one direction of it): the symbol applied to its parameters,
         # the right side, the parameters, their names (variables), and whether it is an `iff`
-        if not (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and e[0].value in ('=', 'iff')):
+        if not (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and e[0].value in (EQUAL_SYMBOL, IFF_SYMBOL)):
             raise LeanUnsupported('a `def` not with `=` or `iff`')
-        is_prop = e[0].value == 'iff'
+        is_prop = e[0].value == IFF_SYMBOL
         head = lambda side: side.value if isinstance(side, Token) else (side[0].value if isinstance(side[0], Token) else None)
         sides = [s for s in e[1:] if head(s) == f.def_symbol]
         if len(sides) != 1:
@@ -27442,7 +29622,7 @@ class LeanWriter:
                 self.justification[f.id] = ('certs', [w[1] for w in waiting])   # a conjunction, one certificate per conjunct
                 waiting.clear()
             elif not waiting and f.keyword == '' and isinstance(f.simplified_expr, list) and isinstance(f.simplified_expr[0], Token) \
-                    and f.simplified_expr[0].value == 'and' and (parts := self.conjuncts_before(f, kid, kb)) is not None:
+                    and f.simplified_expr[0].value == AND_SYMBOL and (parts := self.conjuncts_before(f, kid, kb)) is not None:
                 # a conjunction after its conjuncts, each a line of its own (`35a`, `35b`: `0 ∈ V ∧ ∀ $u
                 # ∈ $M (...)` right after the `let u ∈ $M` that gives the second part) -- and-intro
                 self.justification[f.id] = ('conj', parts)
@@ -27504,6 +29684,7 @@ class LeanWriter:
             with contextlib.suppress(LeanUnsupported):
                 self.definition(f, kb)
         out = []
+        done: dict[int, Formula] = {}             # (`same_block`)
         for kind, x, kb in self.r.events:
             if kind != 'formula' or id(kb) != self.top:
                 continue
@@ -27529,6 +29710,10 @@ class LeanWriter:
                 self.t.missing.append(f'line {f.line} `{f.input_line}` ({e})')
                 out += [f'-- line {f.line}: {f.input_line} -- not translated: {e}', f'theorem {name} : True := by sorry', '']
                 continue
+            if (prev := self.same_block(f, done, kb)) is not None:
+                self.globals.add(name)
+                out += [self.line_comment(f), f'theorem {name} : {stmt} := {prev}', '']
+                continue
             try:
                 proof = self.proof_of(f, id(kb), '  ')
             except LeanUnsupported as e:
@@ -27536,7 +29721,7 @@ class LeanWriter:
                 self.t.missing.append(f'line {f.line} `{f.input_line}` ({e})')
                 proof = [f'  sorry   -- not translated: {e}']
             self.globals.add(name)
-            out += [f'-- line {f.line}: {f.input_line}', f'theorem {name} : {stmt} := by'] + proof + ['']
+            out += [self.line_comment(f), f'theorem {name} : {stmt} := by'] + proof + ['']
         if self.t.carrier is None:
             header = [f'-- {self.source}, translated from Kurt by `kurt --lean` (a prototype); check with `lean`']
             objects = ['axiom Obj : Type']
@@ -27550,10 +29735,12 @@ class LeanWriter:
                       'set_option linter.unnecessarySeqFocus false']
             objects = [f'abbrev Obj : Type := {self.t.carrier}   -- `lean {LEAN_CARRIER} {self.t.carrier}`: Kurt\'s objects']
             if self.t.zfset:
-                objects = self.zfset_preamble() + (self.complex_preamble() if self.t.complex else [])
+                objects = self.zfset_preamble() + (self.complex_preamble() if self.t.complex else []) \
+                    + (self.ereal_preamble() if self.t.ereal else [])
         header += ['set_option linter.unusedSimpArgs false   -- the fallback for Kurt\'s normal forms lists all of them',
                    'set_option maxHeartbeats 2000000   -- (steps with large conjunctions of defined predicates need more than the default)',
                    'namespace Kurt   -- Kurt\'s symbols, apart from Lean\'s own names (`Nat`, `Pow`, ...)', ''] + objects + ['']
+        inductives = self.inductives()         # (first: their constructors may need more symbols)
         symbols = [f'axiom {lean} : {t}' for lean, t in self.t.symbols.values() if lean not in self.t.defined]
         symbols += [f'axiom {lean} : {t}   -- a binder' for lean, t in self.t.binders.values()]
         symbols += [m for m in self.t.members.values() if m]
@@ -27561,7 +29748,75 @@ class LeanWriter:
         footer = []
         if self.t.missing:
             footer = ['', '/- not translated:'] + [f'   - {m}' for m in self.t.missing] + ['-/']
-        return '\n'.join(header + symbols + [''] + self.decls + [''] + out + ['end Kurt'] + footer) + '\n'
+        return '\n'.join(header + symbols + [''] + inductives + self.decls + [''] + out + ['end Kurt'] + footer) + '\n'
+
+    def inductives(self) -> list[str]:
+        # `lean has inductive` (lambda.kurt): the relation is an inductive predicate of Lean, its
+        # constructors the axioms (`use`) that conclude it, one each, named after its label -- the
+        # least relation closed under the rules, so that each rule is a theorem (`lean "abstraction"
+        # intros; apply has.abstraction <;> assumption`), nothing assumed about the relation. A premise
+        # `A ∧ B` is curried (Lean doesn't take the relation inside `∧`); a rule with the relation
+        # elsewhere in a premise (`¬`, `∨`, ...) is no constructor (it stays an axiom). Several
+        # relations in one `mutual` block (a rule of one may have another as a premise: `value` in `⇝`'s)
+        kb = self.t.kb
+        relations = sorted((name for name, v in self.t.maps.items() if v.get(0, '').strip() == LEAN_INDUCTIVE), key=op_token_of)
+        if not relations:
+            return []
+        def mentions(e) -> bool:
+            if isinstance(e, Token):
+                return e.label == 'SYMBOL' and e.value in relations
+            return any(mentions(c) for c in e)
+        def atom(e) -> Optional[str]:
+            # the relation of `has Γ M A` (none of them in its arguments)
+            match e:
+                case [Token(label='SYMBOL', value=head), *args] if isinstance(head, str) and head in relations and not any(mentions(a) for a in args):
+                    return head
+            return None
+        def horn(e: Expr) -> tuple[Expr, Optional[str]]:
+            # `A ∧ B ⇒ C` as `A ⇒ (B ⇒ C)`, and the relation of the conclusion (None: no constructor)
+            match e:
+                case [Token(label='SYMBOL', value='_implies_') as imp, premise, c]:
+                    rest, head = horn(c)
+                    match premise:
+                        case [Token(label='SYMBOL', value='_and_'), *ps]:
+                            pass
+                        case _:
+                            ps = [premise]
+                    if any(mentions(p) and atom(p) is None for p in ps):
+                        return e, None
+                    for p in reversed(ps):
+                        rest = [imp, p, rest]
+                    return rest, head
+                case Token():
+                    return e, None
+            return e, atom(e)
+        clauses: dict[int, tuple[Formula, Expr, Optional[str]]] = {}
+        for node in kb.levels():
+            for g in node.theory:
+                if g.keyword == 'use' and g.id not in clauses:
+                    clauses[g.id] = (g, *horn(g.simplified_expr))
+        blocks: dict[str, list[str]] = {}
+        while todo := [r for r in relations if r in self.t.symbols and r not in blocks]:
+            for r in todo:             # (used: by the file, or by a constructor of another one)
+                lean, t = self.t.symbols[r]
+                self.t.defined.add(lean)
+                lines = [f'inductive {lean} : {t} where   -- `lean {out_symbol(r, kb)} {LEAN_INDUCTIVE}`: the least relation closed under its rules']
+                try:
+                    for _, (g, e, head) in sorted(clauses.items()):
+                        if head == r:
+                            name = lean_ident(re.sub(r'\W', '_', g.label)) if g.label else f'rule{g.id}'
+                            stmt, _, _ = self.t.statement(e, kb)
+                            where = f'{os.path.basename(g.filename)}:{g.line}' + (f' "{g.label}"' if g.label else '')
+                            lines.append(f'  | {name} : {stmt}   -- {where}')
+                except LeanUnsupported as e:
+                    self.t.defined.discard(lean)     # (an axiom then: a rule not translated would be one about it)
+                    self.t.missing.append(f'`{r}` as an inductive relation ({e})')
+                    lines = []
+                blocks[r] = lines
+        lines = [line for r in sorted(blocks, key=op_token_of) for line in blocks[r]]      # (by name: `has`, `reduces`, `value`)
+        if sum(1 for b in blocks.values() if b) > 1:
+            lines = ['mutual'] + lines + ['end']
+        return lines + [''] if lines else []
 
     def complex_preamble(self) -> list[str]:
         # `lean complex ℂ` (complex.kurt, `real ⊂ complex`): the complex numbers are Mathlib's, a real
@@ -27604,6 +29859,34 @@ class LeanWriter:
                 '@[simp] theorem k_cpow_one (z : ℂ) : k_cpow z 1 = z := by simpa using k_cpow_natCast z 1',
                 '@[simp] theorem k_cpow_ofNat (z : ℂ) (n : ℕ) [n.AtLeastTwo] : k_cpow z (no_index (OfNat.ofNat n : ℂ)) = z ^ (OfNat.ofNat n : ℕ) := by',
                 '  simpa using k_cpow_natCast z (OfNat.ofNat n)']
+
+    def ereal_preamble(self) -> list[str]:
+        # `lean ereal EReal` (sequences.kurt, `real ⊂ ereal`): the extended reals are Mathlib's, a real
+        # where an extended real is required its cast `((x : ℝ) : EReal)`, ∞ and -∞ are `⊤` and `⊥`. Among
+        # the sets a real is the same object as the extended real it is: `k_embE` embeds `(x : EReal)` as
+        # `k_emb x`, and `⊤`, `⊥` at two von Neumann levels above those of all the reals and of the
+        # complex numbers (`k_embC`: below `type + type`) -- injective, a definition, nothing assumed
+        top = 'Ordinal.type (WellOrderingRel : ℝ → ℝ → Prop)'
+        return ['-- the extended reals among the sets (`lean ereal EReal`): a real is embedded as itself, ∞ and -∞ above',
+                'noncomputable def k_embE (z : EReal) : Obj :=',
+                f'  if z = ⊤ then ZFSet.vonNeumann ({top} + ({top} + 1))',
+                f'  else if z = ⊥ then ZFSet.vonNeumann ({top} + ({top} + 2))',
+                '  else k_emb z.toReal',
+                '@[simp] theorem k_embE_coe (x : ℝ) : k_embE (x : EReal) = k_emb x := by simp [k_embE]',
+                'theorem k_embE_injective : Function.Injective k_embE := by',
+                f'  have low : ∀ (x : ℝ) (o : Ordinal), k_emb x ≠ ZFSet.vonNeumann ({top} + o) := by',
+                '    intro x o h',
+                '    have h2 := Ordinal.typein_lt_type (WellOrderingRel : ℝ → ℝ → Prop) x',
+                '    rw [ZFSet.vonNeumann_injective h] at h2',
+                '    exact absurd h2 (not_lt.mpr le_self_add)',
+                f'  have two : ZFSet.vonNeumann ({top} + ({top} + 1)) ≠ ZFSet.vonNeumann ({top} + ({top} + 2)) := by',
+                '    intro h',
+                '    have h2 := add_left_cancel (add_left_cancel (ZFSet.vonNeumann_injective h))',
+                '    exact absurd h2 (by norm_num)',
+                '  intro z w h',
+                '  induction z using EReal.rec <;> induction w using EReal.rec <;> simp [k_embE] at h ⊢',
+                '  all_goals first | exact h | exact absurd h (low _ _) | exact absurd h.symm (low _ _) | exact absurd h two | exact absurd h.symm two',
+                '@[simp] theorem k_embE_inj (a b : EReal) : k_embE a = k_embE b ↔ a = b := k_embE_injective.eq_iff']
 
     def zfset_preamble(self) -> list[str]:
         # `lean Obj ZFSet` (set.kurt): Kurt's objects are Mathlib's ZF sets (`ZFSet`, a model of
@@ -27695,7 +29978,7 @@ def main() -> None:
     # shell) with the same options
     config = RunConfig(strict=args.strict, paths=(args.path,) if args.path else (),
                        kurtc=not args.no_kurtc, comment_indent=args.comment_indent,
-                       line_numbers=not args.no_line_numbers, all_errors=args.all_errors,
+                       line_numbers=not args.no_line_numbers, all_lines=args.all_lines, all_errors=args.all_errors,
                        time_limit=(CLI_BUDGET if args.budget is None else args.budget) or None, profile=args.profile)
     if args.lsp:
         # a language server for editors: its own sessions, one per check (not inside this one,
@@ -27774,17 +30057,17 @@ def run_command_line(args: argparse.Namespace, session: 'Session', kb: Knowledge
         sys.exit(0 if ok else 1)
 
 
-    # the file as LaTeX, Markdown or Lean, written next to it -- or to `-o FILE`, `-o -` to stdout
+    # the file as LaTeX, Markdown, Lean or annotated, written next to it -- or to `-o FILE`, `-o -` to stdout
     # (then whatever Kurt says goes to stderr, and a failed check writes nothing: no half document in a pipe)
     formats = [(fmt, ext) for wanted, fmt, ext in ((args.latex, 'latex', '.tex'), (args.markdown, 'markdown', '.md'),
-                                                    (args.lean, 'lean', '.lean')) if wanted]
+                                                    (args.lean, 'lean', '.lean'), (args.annotate, 'annotate', '.annotated.kurt')) if wanted]
     if args.output is not None and not formats:
-        sys.exit('-o needs --latex, --markdown or --lean')
+        sys.exit('-o needs --latex, --markdown, --lean or --annotate')
     if formats:
         if args.filename is None:
-            sys.exit('--latex, --markdown and --lean need a file')
+            sys.exit('--latex, --markdown, --lean and --annotate need a file')
         if args.output is not None and len(formats) > 1:
-            sys.exit('-o takes one of --latex, --markdown, --lean')
+            sys.exit('-o takes one of --latex, --markdown, --lean, --annotate')
         fname = args.filename if args.filename.endswith('.kurt') else args.filename + '.kurt'
         if args.output is not None and os.path.abspath(args.output) == os.path.abspath(fname):
             sys.exit(f'-o {args.output}: that is the file being checked')
@@ -27797,6 +30080,11 @@ def run_command_line(args: argparse.Namespace, session: 'Session', kb: Knowledge
                 if fmt == 'lean':
                     text, missing = export_lean(fname)
                     note = f' ({len(missing)} thing(s) not translated, see its end)' if missing else ''
+                elif fmt == 'annotate':
+                    text, result = annotated_text(fname, session.config)
+                    note = ''
+                    if not result.ok:
+                        sys.exit(f'{fname}: {result.error}')      # (nothing is written)
                 else:
                     text, result = document_and_result(fname, fmt, session.config)
                     note = ''

@@ -1,5 +1,5 @@
 {
-  "kurtVersion": "0.13.1",
+  "kurtVersion": "0.14.0",
   "declarations": [
     "var",
     "const",
@@ -25,10 +25,10 @@
     "format",
     "summary",
     "load",
-    "list",
     "save",
     "syntax",
     "info",
+    "notation",
     "sort",
     "default",
     "builtin",
