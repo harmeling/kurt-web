@@ -172,7 +172,7 @@ test('continues in the shell where the check stopped', async ({ page }) => {
 });
 
 test('continues at a breakpoint, and completes with Tab in the shell', async ({ page }) => {
-  await typeProof(page, 'load number\ncalc on\nbreakpoint\n1 + 1 = 2\n');
+  await typeProof(page, 'load number\ncalc on\nbreakpoint\n1 + 1 = 2\n', 240000);   // (`load number` with Kurt 0.14.0: over 60 s on a CI runner)
   await page.locator('#shellBtn').click();
   await expect(page.locator('#shellHint')).toContainText('at the breakpoint', { timeout: 60000 });
   await page.locator('#shellInput').fill('17*42=');
