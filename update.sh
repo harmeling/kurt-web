@@ -25,6 +25,14 @@ cp "$lang_dir"/src/kurt/theories/*.kurt "$web_dir/theories/"
 cp "$lang_dir"/tutorial/*.kurt "$web_dir/tutorial/"
 cp "$lang_dir"/keywords/*.kurt "$web_dir/keywords/"
 cp "$lang_dir"/proofs/mafi1/*.kurt "$web_dir/proofs/mafi1/"     # the course "Mathematik für Informatik 1"
+# the proofs the paper shows (proofs/classics, the Gauss sum, the sequences), each folder a menu: a proof that
+# loads its lemmas (`load gauss-lemmas`) finds them next to it
+for folder in classics natural-numbers analysis; do
+    if [ -d "$lang_dir/proofs/$folder" ]; then
+        mkdir -p "$web_dir/proofs/$folder"
+        cp "$lang_dir/proofs/$folder"/*.kurt "$web_dir/proofs/$folder/"
+    fi
+done
 # the exercises, each topic with its scene in theory/ (loaded as `load theory/NAME`)
 if [ -d "$lang_dir/exercises" ]; then
     for topic in "$lang_dir"/exercises/*/; do
