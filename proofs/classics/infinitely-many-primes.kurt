@@ -1,0 +1,19 @@
+;; infinitely-many-primes.kurt
+; Euclid: above every natural number n there is a prime, a prime divisor of n! + 1. The lemmas are
+; proved in euclid-lemmas.kurt (infinitely-many-primes-short.kurt takes them as given with `use`).
+load euclid-lemmas
+
+var n, p
+show ∀ n ∈ Nat ∃ p (p ∈ Nat ∧ prime p ∧ n < p)                     "infinitely-many-primes"
+proof
+    let n ∈ Nat
+        n! + 1 ∈ Nat ∧ 2 <= n! + 1                     ; n! + 1 is at least 2,
+        ∃ p (p ∈ Nat ∧ prime p ∧ p divides n! + 1)          ; so it has a prime divisor p
+        pick p with p ∈ Nat ∧ prime p ∧ p divides n! + 1
+            assume p <= n                              ; if p were at most n,
+                p divides n!                                 ; p would divide n!
+                ¬(p divides n! + 1)                          ; and not n! + 1
+                false
+            n < p                                      ; so p is larger than n
+            ∃ q (q ∈ Nat ∧ prime q ∧ n < q)
+qed

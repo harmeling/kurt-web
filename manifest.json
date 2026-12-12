@@ -91,6 +91,38 @@
       "51-lean.kurt",
       "local-helper.kurt"
     ],
+    "proofs/analysis/": [
+      "argmax.kurt",
+      "continuity-by-limits.kurt",
+      "derivative-by-epsilon-delta.kurt",
+      "derivative-rules.kurt",
+      "harmonic-diverges.kurt",
+      "harmonic-to-infinity.kurt",
+      "integral-of-2x.kurt",
+      "integral-rules.kurt",
+      "limit-laws.kurt",
+      "limit-of-linear-function.kurt",
+      "limit-with-condition.kurt",
+      "max-and-sup.kurt",
+      "n-diverges.kurt",
+      "n-to-infinity.kurt",
+      "one-over-n.kurt",
+      "sequence-lemmas.kurt",
+      "sequences-and-series.kurt",
+      "sum-empty-range.kurt"
+    ],
+    "proofs/classics/": [
+      "cantor-lemmas.kurt",
+      "cantor.kurt",
+      "euclid-lemmas.kurt",
+      "infinitely-many-primes-short.kurt",
+      "infinitely-many-primes.kurt",
+      "intermediate-value-theorem.kurt",
+      "knaster-tarski.kurt",
+      "lagrange.kurt",
+      "lambda-church-rosser.kurt",
+      "lambda-preservation.kurt"
+    ],
     "proofs/mafi1/": [
       "01-two-equal-sets.kurt",
       "03-formulas.kurt",
@@ -109,6 +141,19 @@
       "matrices.kurt",
       "scalar-product.kurt",
       "tautologies.kurt"
+    ],
+    "proofs/natural-numbers/": [
+      "ackermann.kurt",
+      "gauss-lemmas.kurt",
+      "gauss.kurt",
+      "induction-for-sets.kurt",
+      "induction-several-occurrences.kurt",
+      "induction.kurt",
+      "intervals.kurt",
+      "peano.kurt",
+      "progressions.kurt",
+      "sets-of-numbers-are-equal.kurt",
+      "square-root-two-is-irrational.kurt"
     ]
   },
   "exercises": {

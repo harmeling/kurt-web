@@ -289,6 +289,13 @@ test('shows the first lesson of the tutorial on a first visit, checked', async (
   await expect(page.locator('#status')).toHaveText('Proof checked', { timeout: 60000 });
 });
 
+test('a proof of the paper opens by its link and loads its lemmas from its folder', async ({ page }) => {
+  test.setTimeout(300000);   // (analysis.kurt and the theories it loads, checked the first time)
+  await page.goto('/#file=proofs/natural-numbers/gauss.kurt');
+  await expect(page.locator('#editor')).toHaveValue(/load gauss-lemmas/, { timeout: 60000 });
+  await expect(page.locator('#status')).toHaveText('Proof checked', { timeout: 240000 });
+});
+
 test('lands on the first lesson, not on the file that was open before', async ({ page }) => {
   await page.goto('/#file=tutorial/02-prove-an-implication.kurt');
   await expect(page.locator('#editor')).toHaveValue(/02-prove-an-implication/);
