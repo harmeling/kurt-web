@@ -1,10 +1,11 @@
 name: Sync with Kurt
 
 # every day, and by hand (Actions, "Sync with Kurt", Run workflow): is there a newer release of Kurt
-# (harmeling/kurt-lang) than the playground's? Then `./update.sh TAG` brings it up to that release,
-# the browser tests run, the change is committed to main, and the playground is deployed
-# (pages.yml). Nothing new: nothing happens. A test fails: nothing is committed or deployed, and
-# GitHub sends an email.
+# (harmeling/kurt-lang) than the playground's? Then `./update.sh TAG` brings it up to that release.
+# The reference is built from kurt-lang's main in any case (REFERENCE_FROM=main): a fix in
+# doc/kurt-ref.md needs no release. If anything changed, the browser tests run, the change is
+# committed to main, and the playground is deployed (pages.yml). Nothing new: nothing happens. A
+# test fails: nothing is committed or deployed, and GitHub sends an email.
 
 on:
   schedule:
@@ -43,25 +44,31 @@ jobs:
         run: |
           tag=${WANTED:-$(gh api repos/harmeling/kurt-lang/releases/latest --jq .tag_name)}
           have=$(python3 -c "import re; print(re.search(r\"^version\s*=\s*'([^']+)'\", open('kurt.py').read(), re.M).group(1))")
-          echo "Kurt $tag; the playground has $have"
+          main=$(gh api repos/harmeling/kurt-lang/commits/main --jq .sha | cut -c1-7)
+          echo "Kurt $tag; the playground has $have; kurt-lang main is $main"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "main=$main" >> "$GITHUB_OUTPUT"
           if [ "v$have" = "$tag" ]; then echo "same=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Python with MkDocs (update.sh builds the reference with it)
-        if: steps.which.outputs.same != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install mkdocs-material
-        if: steps.which.outputs.same != 'true'
         run: python3 -m pip install -r requirements-reference.txt
 
-      - name: Bring the playground up to the release
+      - name: Bring the playground up to the release, the reference up to main
         id: update
-        if: steps.which.outputs.same != 'true'
         run: |
-          ./update.sh "${{ steps.which.outputs.tag }}"
+          if [ "${{ steps.which.outputs.same }}" = true ]; then
+            REFERENCE_ONLY=1 REFERENCE_FROM=main ./update.sh
+            message="the reference from kurt-lang main ${{ steps.which.outputs.main }} (sync.yml)"
+          else
+            REFERENCE_FROM=main ./update.sh "${{ steps.which.outputs.tag }}"
+            message="Kurt ${{ steps.which.outputs.tag }}, the reference from kurt-lang main ${{ steps.which.outputs.main }} (sync.yml)"
+          fi
+          echo "message=$message" >> "$GITHUB_OUTPUT"
           if [ -n "$(git status --porcelain)" ]; then echo "updated=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Commit (pushed after the tests)
@@ -70,7 +77,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Kurt ${{ steps.which.outputs.tag }} (sync.yml)"
+          git commit -q -m "${{ steps.update.outputs.message }}"
 
       - name: Browser tests
         if: steps.update.outputs.updated == 'true'

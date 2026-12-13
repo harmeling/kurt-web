@@ -54,14 +54,15 @@ serve -p 8000
 
 ## Using your real kurt.py
 
-The playground follows the releases of Kurt by itself: every day, and on the "Run workflow" button of [Sync with Kurt](https://github.com/harmeling/kurt-web/actions/workflows/sync.yml), the workflow `sync.yml` looks for a newer release; if there is one, it runs `./update.sh vX.Y.Z` (Kurt from the public repository at that tag), the browser tests, commits to `main`, and deploys. By hand, `./update.sh v0.8.1` (a release) or `./update.sh ../kurt-lang-dev` (a checkout, e.g. to try what isn't released yet) regenerates `kurt.py`, synchronizes theories and tutorials, regenerates the manifest, and runs smoke tests; it doesn't commit or push.
+The playground follows the releases of Kurt by itself: every day, and on the "Run workflow" button of [Sync with Kurt](https://github.com/harmeling/kurt-web/actions/workflows/sync.yml), the workflow `sync.yml` looks for a newer release; if there is one, it runs `./update.sh vX.Y.Z` (Kurt from the public repository at that tag). The reference is rebuilt from the public repository's `main` every day, also without a new release (`REFERENCE_FROM=main`, see below). If anything changed, it runs the browser tests, commits to `main`, and deploys. By hand, `./update.sh v0.8.1` (a release) or `./update.sh ../kurt-lang-dev` (a checkout, e.g. to try what isn't released yet) regenerates `kurt.py`, synchronizes theories and tutorials, regenerates the manifest, and runs smoke tests; it doesn't commit or push.
 
 ## The reference
 
 `reference/` is Kurt's language reference as a website (<https://harmeling.github.io/kurt-web/reference/>):
-`doc/kurt-doc.md` of the Kurt that `update.sh` syncs from, built by that Kurt's
+`doc/kurt-ref.md` of the Kurt that `update.sh` syncs from (with `REFERENCE_FROM=main`, as sync.yml does: of the public
+repository's `main`, which may be ahead of the release; `REFERENCE_ONLY=1`: only the reference), built by that Kurt's
 `scripts/build_reference_site.py` with MkDocs and the Material theme (a page per section, a search,
-light and dark). `doc/kurt-doc.md` is its only source: don't edit `reference/`, it is regenerated at each
+light and dark). `doc/kurt-ref.md` is its only source: don't edit `reference/`, it is regenerated at each
 sync. `update.sh` needs mkdocs-material for it (`pip install -r requirements-reference.txt`, the pinned
 versions sync.yml installs; `PYTHON=.venv/bin/python ./update.sh ...` for a venv; `SKIP_REFERENCE=1` to leave
 it out); a Kurt without the script (0.10 and older) keeps `reference/` as it is. The help links it; the
