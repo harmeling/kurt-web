@@ -740,39 +740,45 @@
 
 
 <h1 id="sec-0">0. The goal of Kurt<a class="headerlink" href="#sec-0" title="Permanent link">&para;</a></h1>
-<p>Lean, Isabelle, Coq, Mizar, Metamath and others exist to formalize
-substantial mathematics: large libraries, strong automation, decades of
-engineering behind each. Kurt isn't trying to do that, and measured against
-that goal it looks small. It was designed for a
-different goal: a student learning to prove things should get the same
-fast, specific, automatic feedback that a test suite gives someone learning
-to program. A proof is a text a person can read -- one claim per line, no
-tactics or rule names to learn, and each line carries the reason the checker
-found for it, immediately.</p>
-<p>That goal is also why Kurt's search only ever finds and reports <em>one</em>
-inference step per line (<a href="../the-theory/#sec-6-1">§6.1</a>), rather than letting a tactic or an automated
-solver jump from premises to a conclusion in one call. A tactic that closes
-a goal in one step can save real work, but it also hides the steps it took
--- the file does not contain them for a reader to check. Writing out every
-single step is slower, and that's the point: it's the same discipline as
-refusing to write "clearly" or "trivially" or "obviously" in a proof on paper, and
-it's where whatever understanding a proof is supposed to produce actually
-happens. Kurt is built to make that slower way of proving the easy, checked
-default, not an inefficiency to automate away later.</p>
-<p>The price is real and stays real: no large library of already-formalized
-mathematics, and limited automation. The kernel itself (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a>
-§7) is independent of the <em>search's reasoning</em> -- unification, substitution,
-alpha-equivalence and binder handling are separately implemented in the
-kernel and cross-tested against the search's versions -- but both still call
-the same parser, and the same <code>flat</code>/<code>sym</code>/<code>calc</code> rules for when two terms
-count as equal. A bug in either of those would fool the search and the
-kernel identically, which the kernel's own independent checks can't catch.
-Metamath's and HOL Light's kernels keep that part inside (or checked by)
-their own minimal trusted core instead, so it isn't shared with whatever
-found the proof. That trade was made for the teaching goal above, not as a
-stage on the way to becoming a system like those. Whether the same
-readability also matters for proofs a language model produces, which a
-person still has to understand, is a separate, open question.</p>
+<p>People who write programs can run their code and find out within seconds whether it does what
+they meant. A proof on paper lacks this loop: a reader checks it, often days later. Proof
+assistants give immediate feedback, but the proofs they check are often hard to read. Kurt is a
+proof language in which a proof is readable, structured and checked at the same time. Each line
+states one claim. Blocks for assumptions, cases, arbitrary objects and witnesses are indented, so
+the structure of the argument is visible on the page. Kurt checks every line and says why it
+holds, or which premise is missing. There are no tactics or rule names to learn: Kurt finds the
+rules in the theories the proof loads.</p>
+<p>Kurt is made for the reader of a proof, whether the proof comes from a person or a machine. As
+machines get better at finding proofs, it matters more that people can read and understand them,
+one step at a time. A checker that only answers <em>accepted</em> says that a claim holds, not why. Kurt's
+output explains the proof line by line, and <code>--foundation</code> (<a href="../running-kurt/">§1</a>) says on what a theorem rests: its
+axioms, definitions, admitted steps and computed steps. Whoever writes proofs, or learns to write
+them, gets the feedback that tests give to programmers. The message for a failed line names the
+rules that came closest and their missing premises. It tells the writer what to add next, a person
+or an AI agent alike (most of the larger proofs in <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/classics"><code>proofs/classics/</code></a> and <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/mafi1"><code>proofs/mafi1/</code></a> were
+written by agents this way).</p>
+<p>Lean, Isabelle, Coq, Mizar, Metamath and others exist to formalize substantial mathematics: large
+libraries, strong automation, decades of engineering behind each. Kurt does not compete with them
+on that, and measured against that goal it looks small. Its goal is the readable proof.</p>
+<p>That goal is why Kurt's search finds and reports <em>one</em> inference step per line (<a href="../the-theory/#sec-6-1">§6.1</a>), rather than
+letting a tactic or an automated solver jump from premises to a conclusion in one call. A tactic
+that closes a goal in one step can save real work, but the file does not contain the steps it took
+for a reader to check. One step need not be a small step: a lemma, proved earlier or stated with
+<code>use</code>, makes a long argument a single step. So the writer chooses how much detail a proof shows
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/infinitely-many-primes-short.kurt"><code>proofs/classics/infinitely-many-primes-short.kurt</code></a> is Euclid's proof at the length of the proof on
+paper). What Kurt rules out is a step that the file does not show. It is the discipline of refusing
+to write "clearly" or "obviously" in a proof on paper, made the checked default.</p>
+<p>The price is real and stays real: no large library of already-formalized mathematics, and limited
+automation. The kernel itself (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §7) is independent of the <em>search's reasoning</em>.
+Unification, substitution, alpha-equivalence and binder handling are separately implemented in the
+kernel and cross-tested against the search's versions. But both still call the same parser, and
+the same <code>flat</code>/<code>sym</code>/<code>calc</code> rules for when two terms count as equal. A bug in either of those would
+fool the search and the kernel identically, which the kernel's own independent checks can't catch.
+Metamath's and HOL Light's kernels keep that part inside (or checked by) their own minimal trusted
+core instead, so it isn't shared with whatever found the proof. Kurt traded this for a checker
+whose logic, grammar and notation are readable <code>.kurt</code> files, not as a stage on the way to becoming
+a system like those. The export to Lean (<code>--lean</code>, <a href="../running-kurt/">§1</a>) is an independent check of a whole proof
+from outside.</p>
 <h2 id="sec-0-1">0.1 Where Kurt goes beyond many-sorted first-order logic<a class="headerlink" href="#sec-0-1" title="Permanent link">&para;</a></h2>
 <p>The logic under Kurt is classical first-order logic with equality and sorts (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md"><code>doc/kurt-spec.md</code></a>; the
 soundness argument is in <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §8). Everything below is <em>added</em> to that core, or changes
@@ -801,7 +807,7 @@ declaration boilerplate. <em>Con:</em> a typo is a new constant (<code>--strict<
 lists what was added). <em>Alternative:</em> every symbol declared with its sort before use.</p>
 <p><strong>Binders with conditions, lists and a binding power (<a href="../building-the-grammar/#sec-4-4">§4.4</a>).</strong> <code>∀ x &gt; 0 P</code>, <code>∃ x ∈ A, y ∈ B P</code>,
 <code>sum k (1, n) f(k)</code>; <code>binder SYMBOL POWER</code> says how far the body reaches, <code>nested</code> that a list of variables
-nests. <em>Use:</em> the notation of the lecture, and the same for <code>sum</code>, <code>lim</code>, <code>integral</code>, <code>{x ∈ A | P}</code>. <em>Pro:</em>
+nests. <em>Use:</em> the notation of mathematics on paper, and the same for <code>sum</code>, <code>lim</code>, <code>integral</code>, <code>{x ∈ A | P}</code>. <em>Pro:</em>
 conditioned quantifiers have rules of their own (<code>∀ x &gt; 0</code>), so a step is not "unfold the condition, then
 instantiate". <em>Con:</em> each binder's rules are axioms of its theory (the audit lists them); the condition
 syntax is a convention the parser must agree on with the kernel (it does, one implementation). <em>Alternative:</em>
@@ -836,11 +842,11 @@ and instantiated per structure (Isabelle's locales, Lean's structures and type c
 object; binders range over terms; there is no choice operator (ε), and the one description operator, logic.kurt's
 <code>the x P(x)</code>, says something only where exactly one x has P(x) (<a href="../building-the-grammar/#sec-4-4">§4.4</a>). <em>Use:</em> the logic stays
 first-order. <em>Pro:</em> every step is a fact about objects, and the soundness argument stays short. <em>Con:</em>
-no <code>Prop</code>-valued functions, no <code>if P then a else b</code>, no <code>ε</code>; some proofs of the lecture need a theory
+no <code>Prop</code>-valued functions, no <code>if P then a else b</code>, no <code>ε</code>; some proofs on paper need a theory
 (the characteristic function by cases). <em>Alternative:</em> the higher-order encodings (<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/logic-encodings"><code>proofs/logic-encodings/</code></a>).</p>
 <p><strong>Partial functions are total (<code>a / 0</code>).</strong> <code>a / 0</code> is some object, and the rules carry the conditions:
 <code>b ≠ 0 ⇒ (a / b) * b = a</code>. <em>Pro:</em> no sort of the nonzero numbers, no hidden assumption (as in Lean).
-<em>Con:</em> <code>1 / 0</code> is some number that nothing is known about, and a student who forgets the condition finds the rule does not
+<em>Con:</em> <code>1 / 0</code> is some number that nothing is known about, and a writer who forgets the condition finds the rule does not
 apply -- the failure explanation says which condition is missing. <em>Alternative:</em> a sort of nonzero numbers, or
 a guard in every term.</p>
 <p><strong>Definitions (<a href="../the-theory/#sec-6-2">§6.2</a>).</strong> <code>def</code> is a conservative extension and is checked (a new symbol, no recursion
@@ -851,19 +857,19 @@ introduced by its equations as <code>use</code> axioms in a theory, with a Lean 
 <p><strong>Natural-deduction blocks and chains (<a href="../blocks-and-natural-deduction/">§9</a>, <a href="../building-the-grammar/#sec-4-6">§4.6</a>).</strong> <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code>, <code>proof</code>/<code>qed</code>
 mirror the rules of natural deduction; a chain <code>a = b</code>, <code>&lt; c</code> is a calculation. <em>Use:</em> a proof is
 laid out the way a person writes it. <em>Pro:</em> the indentation is the structure; a block closed wrongly is a
-layout error. <em>Con:</em> the layout is part of the syntax (a student must learn it), and a statement that
+layout error. <em>Con:</em> the layout is part of the syntax (a writer must learn it), and a statement that
 runs over several lines needs an open bracket or an operator at the end of the line (<a href="../lexical-structure/#sec-2-1">§2.1</a>). <em>Alternative:</em>
 a linear list of formulas with line numbers and justifications.</p>
 <p><strong>Search with a certificate for each step (<code>derive_expr</code>, <code>kernel_verify</code>; <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a>).</strong> The
 search finds <em>one</em> step per line and the kernel checks it again without search; a step it rejects stops
-the file. <em>Use:</em> immediate feedback for a student without trusting the search. <em>Pro:</em> the trusted part
+the file. <em>Use:</em> immediate feedback for each line without trusting the search. <em>Pro:</em> the trusted part
 is small (kernel plus parser), and the failure explanation can use the search freely. <em>Con:</em> a second
 implementation of unification, substitution and alpha-equivalence has to be kept in step with the
 search (the differential run and the fuzzer exist for that), and a single step is all the search
 offers (no tactics; deliberate, <a href="#">§0</a>). <em>Alternative:</em> tactics and a proof term, as in Lean or Coq.</p>
 <p><strong>Theories are files (<code>load</code>, <code>local</code>, <a href="../building-the-theory/">§8</a>).</strong> Rules, grammar, sorts and notation live in <code>.kurt</code> files
 that a proof loads; only labelled facts and the symbols they need cross a file boundary. <em>Pro:</em> the logic
-is data, a student can read and change it, and no theory is built into the program. <em>Con:</em> no
+is data, a reader can open, read and change it, and no theory is built into the program. <em>Con:</em> no
 namespaces (<a href="../known-gaps/#sec-11-2">§11.2</a>), so the syntax of a symbol is declared by one file only (another file may add
 signatures, as complex.kurt does for <code>+</code>); the load time of a theory is a cost for
 every file that uses it (<code>load number</code> takes a few seconds). <em>Alternative:</em> a built-in library with fixed names.</p>
@@ -871,7 +877,7 @@ every file that uses it (<code>load number</code> takes a few seconds). <em>Alte
 admitted visibly and every report lists it; an <code>expect "ProofError"</code> checks that an error happens; each
 fact reports what it rests on. <em>Pro:</em> an unfinished proof can not pass for a finished one; a rule of
 the checker has a regression test written in Kurt. <em>Con:</em> a <code>todo</code> is a hole the whole file depends on
-until it is filled; nothing prevents a student from leaving one (the grader counts them). <em>Alternative:</em>
+until it is filled; nothing prevents a writer from leaving one (every report and <code>--foundation</code> list them, and <code>--strict</code> counts them). <em>Alternative:</em>
 <code>sorry</code> that only a warning shows.</p>
 <p><strong>Budgets (<a href="../running-kurt/">§1</a>).</strong> The search for a line has a time budget (60 s on the command line, 30 s in the editors);
 a line that runs out of it fails with a <code>ResourceError</code>, neither proved nor refuted. <em>Pro:</em> a check always

@@ -703,7 +703,7 @@ kurt --lsp                           # a language server for editors (see below)
 </code></pre></div>
 <p><strong>In the browser:</strong> the playground, <a href="https://www.kurt-lang.org">www.kurt-lang.org</a>, runs the same
 Kurt, checked as you type, with the tutorial, the keyword lessons, the exercises, the theories and
-the proofs of a lecture in its menus. A link can open one of these files:
+the proofs of a lecture (mafi1) and of the paper (classics, natural numbers, analysis) in its menus. A link can open one of these files:
 <code>https://www.kurt-lang.org/#file=</code> followed by its path in the playground, e.g.
 <code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code>,
 <code>#file=tutorial/02-prove-an-implication.kurt</code> or <code>#file=theories/set.kurt</code> (<code>&amp;line=12</code> after it: at that line); it shows the
@@ -723,7 +723,7 @@ session don't affect the exit code either.</p>
 it goes on after an error in the checked file, so it finds all errors that don't depend on each
 other; each is printed when it is found, the lines after it get their reasons as usual, and the
 file ends with <code>Proof not checked: N errors.</code> (exit code <code>1</code>). To go on, Kurt does internally
-what a student would do to get past the error -- the file isn't changed:</p>
+what a writer would do to get past the error -- the file isn't changed:</p>
 <ul>
 <li>a formula that can't be derived is admitted, as <code>todo</code> would (so the lines that use it don't
   fail because of it);</li>
@@ -916,7 +916,7 @@ is <em>established, relative to</em> these axioms and definitions; one with a <c
 <code>--all-errors</code>, a line admitted after an error) is <em>accepted relative to</em> it. The class of a fact
 stays what it is (<a href="../the-theory/#sec-6-3-1">§6.3.1</a>): <code>use</code> is an axiom, also where it could be proved. After the facts, the
 reverse: each postulate with the facts that rest on it -- for a change of an axiom, this is who is
-affected. For a teacher choosing a trusted set of theories: which <code>use</code>s a theorem really needs.
+affected. For whoever chooses a trusted set of theories (a reviewer, a teacher): which <code>use</code>s a theorem really needs.
 <code>kurt --foundation LABEL foo.kurt</code> (or <code>kurt foo.kurt --foundation LABEL</code>) shows one fact, found by its
 label or its line: a theorem with what it rests on, an axiom, definition or <code>todo</code> with the facts of the
 file resting on it. In an editor (<code>kurt --lsp</code>), the hover of a theorem at the top level says it in
