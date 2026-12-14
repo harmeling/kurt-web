@@ -103,69 +103,83 @@
     <div class="help-header"><h2 id="helpTitle">Help</h2><button id="helpCloseBtn" class="btn small" aria-label="Close help">Close</button></div>
     <div class="help-body">
       <p><strong>Kurt</strong> is a proof language in which a proof is readable, structured and automatically
-      checked: one claim per line, and Kurt checks each one and says why it follows, or which premise is
-      missing. Everything runs here in your browser; nothing is uploaded.</p>
-      <p>The proof is checked while you type, and the results are in the editor itself. To look something up -- a
-      keyword, the grammar, what is checked -- see the <a id="referenceLink" href="reference/" target="_blank" rel="noopener">Reference</a>.</p>
+      checked. A proof has one claim per line. Kurt checks each line and says why it follows, or which premise
+      is missing. Everything runs here in your browser. Nothing is uploaded.</p>
+      <p>The proof is checked while you type, and the results appear in the editor itself. To look something
+      up, such as a keyword, the grammar or what is checked, see the
+      <a id="referenceLink" href="reference/" target="_blank" rel="noopener">Reference</a>.</p>
 
       <h3>Reading the results</h3>
       <ul>
-        <li>Each checked line has its <strong>reason</strong> at its end, in grey: <code>; by 3(4)</code> says that
+        <li>Each checked line has its reason at its end, in grey. The reason <code>; by 3(4)</code> says that
         the line follows by the rule of line 3 from the fact of line 4.</li>
-        <li>A line that doesn't follow is <strong>underlined in red</strong>, a <code>todo</code> in yellow; their
-        numbers are marked too. <strong>Problems</strong>, below the editor, lists them all; tap one to go there.</li>
-        <li><strong>Hover</strong> over a line (or put the cursor on it: the bar below the editor) to see what Kurt
-        says about it: the error, or how the line follows -- the rule and the facts it uses, marked in the editor.
-        Tap the bar for the details. A rule from another file (a theory, the scene of an exercise) is a link:
-        it opens that file at the rule, and the browser's Back button returns.</li>
-        <li>The address bar names the file in the editor (<code>#file=tutorial/02-...</code>): a link to it.
-        Your edits to a file stay in this browser, also when you open other files and come back;
-        <strong>File</strong> > <em>Discard my changes</em> gives the file as it came.</li>
-        <li>The header says whether the whole proof is checked. A check that takes a while shows the file and line
-        it is at, with a bar above the editor: a theory that <code>load</code> brings in is checked once, the first
-        time, and the number of files grows as their <code>load</code>s are found.</li>
+        <li>A line that doesn't follow is underlined in red, a <code>todo</code> in yellow. Their line numbers
+        are marked too. The list <strong>Problems</strong> below the editor shows them all. Tap one to go
+        there.</li>
+        <li>Hover over a line, or put the cursor on it, to see what Kurt says about it in the bar below the
+        editor. This is the error, or how the line follows: the rule and the facts it uses, marked in the
+        editor. Tap the bar for the details. A rule from another file, such as a theory or the scene of an
+        exercise, is a link. It opens that file at the rule, and the browser's Back button returns.</li>
+        <li>The address bar names the file in the editor (<code>#file=tutorial/02-...</code>), so it is a link
+        to the file. Your edits to a file stay in this browser, also when you open other files and come back.
+        The command <strong>File</strong> &gt; <em>Discard my changes</em> restores the file as it came.</li>
+        <li>The header says whether the whole proof is checked. During a longer check, a bar above the editor
+        shows the file and line it is at. A theory that <code>load</code> brings in is checked once, the first
+        time. The number of files grows as their <code>load</code> lines are found.</li>
       </ul>
+      <p>A line that Kurt cannot derive need not be false. Often a step in between is missing. The message
+      names the rules that came closest and the premises they still need.</p>
 
       <h3>Writing</h3>
       <ul>
-        <li>Open the <strong>tutorial</strong> menu and start with the first lesson; <strong>keywords</strong> has a
-        lesson on each keyword, <strong>theories</strong> the theories that <code>load</code> brings in.</li>
-        <li>Proofs to read: <strong>classics</strong> (infinitely many primes, Cantor, Lagrange, ...), <strong>natural-numbers</strong>
-        and <strong>analysis</strong> are the proofs of the paper on Kurt, <strong>mafi1</strong> those of a
-        lecture on linear algebra.</li>
-        <li><strong>exercises</strong>: exercises by topic (logic puzzles, sets, functions, groups, induction, limits,
-        ...). Each part is a <code>show</code> whose proof is a <code>todo</code>: replace the <code>todo</code> by your
-        proof until the header says <em>Proof checked</em>. An exercise loads the rules of its topic, its
-        <em>scene</em>, from <code>theory/</code>.</li>
-        <li>Declare what you use, e.g. <code>prop A, B</code>; <code>use</code> states an axiom, a plain line is a
-        claim that must follow. Blocks are indented by four spaces. Comments start with <code>;</code>.</li>
-        <li>Tab completes at the cursor: on an empty line a next proof step, after <code>=</code> with
-        <code>calc on</code> the value.</li>
-        <li>Symbols: tap them in the bar below the editor, or type a LaTeX-style name followed by a space, e.g.
-        <code>\forall</code> → ∀, <code>\implies</code> → ⇒, <code>\and</code> → ∧.</li>
-        <li><strong>View</strong>: the text size, the reasons on or off and their column, and checking while typing
-        (off: <strong>Check</strong> or Cmd/Ctrl+Enter). <strong>Cancel</strong> stops a check that takes too long.</li>
-        <li><strong>File</strong>: upload or download a <code>.kurt</code> file, or copy a link: to a file of the playground, as long as you haven't changed it (<code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code>, it always shows the current version), otherwise a link that contains the proof.
-        <strong>Download certificate</strong> (for a checked proof): for each line, the rule, the facts and the
-        values that Kurt's kernel checked (<code>.kurtc</code>); next to the same <code>proof.kurt</code>, the
-        command-line <code>kurt</code> checks it again without searching.</li>
+        <li>Open the menu <strong>tutorial</strong> and start with the first lesson. The menu
+        <strong>keywords</strong> has a lesson on each keyword, and <strong>theories</strong> has the theories
+        that <code>load</code> brings in.</li>
+        <li>The menus <strong>classics</strong> (infinitely many primes, Cantor, Lagrange, and more),
+        <strong>natural-numbers</strong> and <strong>analysis</strong> have the proofs of the paper on Kurt. The
+        menu <strong>mafi1</strong> has those of a lecture on linear algebra.</li>
+        <li>The menu <strong>exercises</strong> has exercises by topic, from logic puzzles and sets to groups,
+        induction and limits. Each part is a <code>show</code> whose proof is a <code>todo</code>. Replace the
+        <code>todo</code> by your proof until the header says <em>Proof checked</em>. An exercise loads the
+        rules of its topic, its <em>scene</em>, from <code>theory/</code>.</li>
+        <li>Declare what you use, for example <code>prop A, B</code>. A line with <code>use</code> states an
+        axiom. A plain line is a claim that must follow. Blocks are indented by four spaces. Comments start
+        with <code>;</code>.</li>
+        <li>Tab completes at the cursor. On an empty line it offers a next proof step. After <code>=</code>
+        with <code>calc on</code> it offers the value.</li>
+        <li>To enter a symbol, tap it in the bar below the editor, or type its LaTeX-style name followed by a
+        space. For example, <code>\forall</code> becomes ∀, <code>\implies</code> becomes ⇒ and
+        <code>\and</code> becomes ∧.</li>
+        <li>The menu <strong>View</strong> sets the text size, shows or hides the reasons and sets their
+        column. It also turns checking while typing on or off. When it is off, <strong>Check</strong> or
+        Cmd/Ctrl+Enter starts a check. <strong>Cancel</strong> stops a check that takes too long.</li>
+        <li>The menu <strong>File</strong> uploads or downloads a <code>.kurt</code> file and copies a link.
+        For a file of the playground that you haven't changed, the link names the file
+        (<code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code>) and always shows its current
+        version. Otherwise the link contains the proof itself. The command <strong>Download certificate</strong>
+        saves, for a checked proof, the rule, the facts and the values of each line that Kurt's kernel checked
+        (<code>.kurtc</code>). Next to the same <code>proof.kurt</code>, the command-line <code>kurt</code>
+        checks it again without searching.</li>
       </ul>
+      <p>The tutorial, the exercises and the proofs of the menus are the same files as in Kurt's repository, so
+      a link to one of them names its path in the repository.</p>
 
       <h3>The shell</h3>
-      <p><strong>Shell</strong> checks the whole proof as the command-line <code>kurt</code> does, and continues
-      where it stops -- at a <code>breakpoint</code> line, at the first failing line, or after the last line --
-      with the open blocks and the facts there. A line typed there (Enter) is checked at once; Shift+Enter starts
-      a new line, Tab completes (the next step, the value after <code>=</code> with <code>calc on</code>,
-      <code>\forall</code>, names). The shell is for trying steps: when the proof fails at a line, type
-      candidates until one is accepted; <strong>Insert into the proof</strong> then puts the accepted lines
-      into the proof where the shell started (before the failing line, after the breakpoint, or at the end),
-      so what worked in the shell lands in the file. The bar between the editor and the shell moves (double-click: back to the
-      default), and <strong>View</strong> puts the shell beside the editor instead of below it.</p>
+      <p>The <strong>Shell</strong> checks the whole proof as the command-line <code>kurt</code> does. It then
+      continues where the check stops: at a <code>breakpoint</code> line, at the first failing line, or after the
+      last line. The open blocks and the facts of that place are available there. A line typed in the shell is
+      checked at once when you press Enter. Shift+Enter starts a new line. Tab completes the next step, the value
+      after <code>=</code> with <code>calc on</code>, names and symbols such as <code>\forall</code>.</p>
+      <p>The shell is for trying steps. When the proof fails at a line, type candidates until one is accepted.
+      The button <strong>Insert into the proof</strong> then puts the accepted lines into the proof where the
+      shell started: before the failing line, after the breakpoint, or at the end. The bar between the editor
+      and the shell can be moved, and a double-click puts it back. The menu <strong>View</strong> puts the shell
+      beside the editor instead of below it.</p>
 
       <h3>More</h3>
-      <p>The <a href="reference/" target="_blank" rel="noopener">Reference</a> of the language: every keyword, the
-      grammar, the blocks, what is checked and what isn't.</p>
-      <p>Kurt is developed by Stefan Harmeling (TU Dortmund, 2016-2026):
+      <p>The <a href="reference/" target="_blank" rel="noopener">Reference</a> describes the language: every
+      keyword, the grammar, the blocks and what is checked. Kurt is developed by Stefan Harmeling (TU Dortmund,
+      2016-2026). Its repository is
       <a href="https://github.com/harmeling/kurt-lang" target="_blank" rel="noreferrer noopener">github.com/harmeling/kurt-lang</a>.</p>
     </div>
   </dialog>
