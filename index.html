@@ -102,8 +102,9 @@
   <dialog id="helpDialog" class="help-dialog" aria-labelledby="helpTitle">
     <div class="help-header"><h2 id="helpTitle">Help</h2><button id="helpCloseBtn" class="btn small" aria-label="Close help">Close</button></div>
     <div class="help-body">
-      <p><strong>Kurt</strong> is a programming language for mathematical proofs: one claim per line, and Kurt checks
-      each one and says why it follows. Everything runs here in your browser; nothing is uploaded.</p>
+      <p><strong>Kurt</strong> is a proof language in which a proof is readable, structured and automatically
+      checked: one claim per line, and Kurt checks each one and says why it follows, or which premise is
+      missing. Everything runs here in your browser; nothing is uploaded.</p>
       <p>The proof is checked while you type, and the results are in the editor itself. To look something up -- a
       keyword, the grammar, what is checked -- see the <a id="referenceLink" href="reference/" target="_blank" rel="noopener">Reference</a>.</p>
 
@@ -129,6 +130,9 @@
       <ul>
         <li>Open the <strong>tutorial</strong> menu and start with the first lesson; <strong>keywords</strong> has a
         lesson on each keyword, <strong>theories</strong> the theories that <code>load</code> brings in.</li>
+        <li>Proofs to read: <strong>classics</strong> (infinitely many primes, Cantor, Lagrange, ...), <strong>natural-numbers</strong>
+        and <strong>analysis</strong> are the proofs of the paper on Kurt, <strong>mafi1</strong> those of a
+        lecture on linear algebra.</li>
         <li><strong>exercises</strong>: exercises by topic (logic puzzles, sets, functions, groups, induction, limits,
         ...). Each part is a <code>show</code> whose proof is a <code>todo</code>: replace the <code>todo</code> by your
         proof until the header says <em>Proof checked</em>. An exercise loads the rules of its topic, its
