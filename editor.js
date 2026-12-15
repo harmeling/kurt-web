@@ -46,8 +46,8 @@ function spawnWorker() {
     if (data.type === 'ready') {
       ready = true; $('#checkBtn').disabled = false;
       kurtRuntime = { version: data.version, fingerprint: data.fingerprint || '' };
-      $('#version').textContent = `Kurt ${data.version}${data.fingerprint ? `, ${data.fingerprint}` : ''}`;
-      if (data.fingerprint) $('#version').title = 'the first 12 digits of the SHA-256 of kurt.py, as Kurt shows them when it starts (This is Kurt, ...)';
+      $('#version').textContent = `Kurt ${data.version}${data.fingerprint ? ` (${data.fingerprint})` : ''}`;
+      if (data.fingerprint) $('#version').title = 'the first 12 digits of the SHA-256 of kurt.py, as Kurt shows them when it starts in the command line';
       checkNow();
     } else if (data.type === 'progress') {
       showProgress(data);

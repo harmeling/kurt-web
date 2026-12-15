@@ -84,7 +84,7 @@ test('links the repository of Kurt, and the old addresses of the playground stil
   await expect(page.locator('.header-link[href="https://github.com/harmeling/kurt-lang"]')).toBeVisible();
   await expect(page.locator('.header-link[href="https://arxiv.org/abs/2612.20362"]')).toBeVisible();
   // the version and the fingerprint of kurt.py (the first 12 hex digits of its SHA-256, as Kurt prints it when it starts)
-  await expect(page.locator('#version')).toHaveText(/^Kurt \d+\.\d+\.\d+, [0-9a-f]{12}$/, { timeout: 60000 });
+  await expect(page.locator('#version')).toHaveText(/^Kurt \d+\.\d+\.\d+ \([0-9a-f]{12}\)$/, { timeout: 60000 });
   // Report a problem: a new issue of kurt-lang, filled in with the version and a link to the proof
   await expect(page.locator('#reportLink')).toBeVisible();
   const report = await page.evaluate(() => { const link = document.getElementById('reportLink'); link.onclick(); return link.href; });
