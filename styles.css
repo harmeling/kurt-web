@@ -109,7 +109,7 @@ body {
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { height: 26px; width: auto; color: var(--text); flex: none; }   /* the wordmark "⊢kurt" (from kurt-syntax: scripts/make_icon.py) */
-.title { font-weight: 600; letter-spacing: 0.2px; }
+.title { font-weight: 600; letter-spacing: 0.2px; font-size: 12px; }   /* the size of the links next to it */
 .status { color: var(--muted); font-size: 12px; }
 
 .layout {
