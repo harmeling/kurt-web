@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/blocks-and-natural-deduction/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/blocks-and-natural-deduction/">
       
       
         <link rel="prev" href="../building-the-theory/">
@@ -720,7 +720,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -728,6 +728,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -850,172 +877,151 @@
 
 
 <h1 id="sec-9">9. Blocks and natural deduction<a class="headerlink" href="#sec-9" title="Permanent link">&para;</a></h1>
-<p>Every open <code>proof</code>/<code>assume</code>/<code>case</code>/<code>let</code>/<code>pick</code>/<code>sandbox</code>/<code>expect</code> pushes a
-new <strong>level</strong> onto the knowledge base. <code>summary</code> prints where the proof is:
-the open blocks with what opened them (<code>; open: case A</code>), the claims of open
-<code>show</code>s still to prove, the latest facts, and what could come next -- the same
-view that <code>breakpoint</code> and <code>kurt -i</code> show after stopping (<a href="../session-toggles-and-output/">§10</a>), and that the
-playground and the editors use. <code>syntax</code> and <code>theory</code> have a different job: they inspect declarations and facts
-(<a href="../building-the-grammar/#sec-4-8">§4.8</a>, <a href="../building-the-grammar/#sec-4-9">§4.9</a>). A
-block's own <code>const</code>/<code>var</code> declarations and any axioms <code>use</code>d inside it
-disappear again once the block closes; only the formula the block's
-closing produces survives, on the <em>parent</em> level.</p>
-<p><strong>Indentation drives block closing, identically whether you're reading a
-file or typing/pasting into the interactive shell.</strong> Dedenting — writing
-(or, in the shell, typing) a line less indented than the block's content —
-closes as many levels as the drop in indentation implies, applying
-whatever each level's closing rule is (<code>impl-intro</code>, <code>forall-intro</code>, ...,
-below). There is no separate "shell mode" for this: the interactive shell
-reads real leading whitespace exactly like a file does, so pasting file
-content into <code>kurt -i</code> behaves the same as running it as a file. To help
-with typing, the shell (at a terminal) starts each line with the indentation
-of the current block, one level (four spaces) deeper after a line that opens a
-block; a backspace over the indentation dedents by one level. The shell edits
-its lines itself, the same on macOS, Linux and Windows (no <code>readline</code>): ←/→,
-Home/End, Delete, Ctrl-A/E/K/U/W, the history with ↑/↓ (kept in
-<code>~/.kurt_history</code>), Ctrl-R to search it, Tab (below), Ctrl-C drops the line,
-Ctrl-D on an empty line ends the shell; a long line wraps, and pasted lines
-are read one after the other. Not at a terminal (a pipe), it reads plain
-lines. Two
-keywords remain as <em>optional</em> alternatives to dedenting, and work
-identically in files and the shell: <code>qed</code> (<a href="../goal-directed-proof/">§7</a> — still needs a real dedent,
-but also checks you're closing a <code>proof</code>) and <code>break</code> (<a href="#sec-9-5">§9.5</a> — needs no
-dedent at all, and is the only way to close a <code>sandbox</code> other than
-dedenting past it).</p>
-<p><strong>Running a file itself already starts one level deep, inside an implicit
-<code>sandbox</code></strong> (the same mechanism <code>load</code> uses, see <a href="../building-the-theory/#sec-8-2">§8.2</a>); <code>summary</code> doesn't
-list that one.</p>
+<p>Every open <code>proof</code>, <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code>, <code>sandbox</code> or <code>expect</code> opens a new <em>level</em> of
+the proof. The command <code>summary</code> prints where the proof is: the open blocks with what opened them
+(<code>; open: case A</code>), the claims of open <code>show</code>s still to prove, the latest facts and what could come
+next. This is the same view that <code>breakpoint</code> and <code>kurt -i</code> show after stopping (<a href="../session-toggles-and-output/">§10</a>), and that the
+playground and the editors use. The commands <code>syntax</code> and <code>theory</code> have a different job, since they
+show declarations and facts (<a href="../building-the-grammar/#sec-4-8">§4.8</a>, <a href="../building-the-grammar/#sec-4-9">§4.9</a>). The <code>const</code> and <code>var</code> declarations of a block and any
+axioms stated inside it are gone once the block closes. Only the formula that the closing of the
+block gives remains, on the level <em>above</em>.</p>
+<p>Indentation closes blocks, in the same way in a file and in the interactive shell. A dedent, a line
+less indented than the content of the block, closes as many levels as the drop in indentation
+implies. Each level closes by its own rule (<code>impl-intro</code>, <code>forall-intro</code>, ..., below). The shell
+has no separate mode for this. It reads the leading whitespace as a file does, so content of a file
+pasted into <code>kurt -i</code> behaves as when the file is run. To help with typing, the shell at a
+terminal starts each line with the indentation of the current block, one level (four spaces)
+deeper after a line that opens a block, and a backspace over the indentation dedents by one level.
+The shell edits its lines itself, in the same way on macOS, Linux and Windows, without <code>readline</code>.
+It has ←/→, Home/End, Delete and Ctrl-A/E/K/U/W, the history with ↑/↓ (kept in <code>~/.kurt_history</code>),
+Ctrl-R to search it and Tab (below). Ctrl-C drops the line, and Ctrl-D on an empty line ends the
+shell. A long line wraps, and pasted lines are read one after the other. Not at a terminal, as in a
+pipe, the shell reads plain lines.</p>
+<p>Two keywords are <em>optional</em> alternatives to a dedent, and they work in the same way in files and
+in the shell. The keyword <code>qed</code> (<a href="../goal-directed-proof/">§7</a>) still needs a dedent, but it also checks that it closes a
+<code>proof</code>. The keyword <code>break</code> (<a href="#sec-9-5">§9.5</a>) needs no dedent at all, and it is the only way other than a
+dedent to close a <code>sandbox</code>. A file that is run already starts one level deep, inside a <code>sandbox</code>
+of its own, by the same mechanism that <code>load</code> uses (<a href="../building-the-theory/#sec-8-2">§8.2</a>). The command <code>summary</code> doesn't list this
+level.</p>
 <h2 id="sec-9-1">9.1 <code>assume</code> and <code>case</code><a class="headerlink" href="#sec-9-1" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">assume</span> EXPR
     <span class="o">...</span>
 <span class="p">(</span>closes by dedenting<span class="p">,</span> or <span class="o">`</span><span class="k">qed</span><span class="o">`/`</span><span class="k">break</span><span class="o">`</span><span class="p">)</span>
 </code></pre></div>
-<p>Opens a block that adds <code>EXPR</code> as a local axiom; for a conjunction <code>A ∧ B</code>,
-its parts are facts too, shown as derived lines <code>6a A</code>, <code>6b B</code> ("and-elim";
-also for <code>case</code> and <code>pick ... with A ∧ B</code>). Closing it derives
-"impl-intro": whatever you proved last inside the block becomes <code>EXPR
-implies &lt;that&gt;</code>, on the parent level. If the last thing derived inside the
-block was literally <code>false</code>, closing <em>additionally</em> derives <code>not EXPR</code> via
-"not-intro" (both formulas are added). Inside the block, the free variables
-of <code>EXPR</code> are <em>fixed</em>: in <code>assume P $x</code>, <code>$x</code> is one arbitrary object, the
-same in every line of the block -- so <code>P $x</code> follows, but not <code>P $y</code>. Closing
-the block generalizes again: <code>P $x implies ...</code> holds for every <code>$x</code>. <code>case</code> closes like
-<code>assume</code>: a sequence of <code>case</code>s produces one <code>EXPR implies &lt;goal&gt;</code> for every branch. On the final
-explicit goal, Kurt looks for a flat <code>or</code> fact and exactly one such implication for every
-alternative. This shortcut is available only when the theory contains the general binary
-<code>or-elim</code> schema; it does not assign a built-in meaning to an operator merely named <code>or</code>. A
-dedicated <code>case-elim</code> certificate records that rule and the finite list, and the independent
-kernel checks both. This works for any number of alternatives without generating a schematic
-n-premise rule or searching a Cartesian product of facts. The disjunction itself must already be
-derivable/<code>use</code>d, and every branch must have the same goal. Forgetting a branch, the disjunction
-fact, or the final explicit claim is the most common way a <code>case</code> proof silently doesn't finish — it fails with an
-ordinary "can not derive" on that final line, not a <code>case</code>-specific error.</p>
-<p>The running time of <code>case</code> (measured with <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/bench_case.py"><code>scripts/bench_case.py</code></a>): the final <code>case-elim</code> step itself is cheap and grows about
-quadratically with the number n of alternatives -- about 50 ms for n = 128 -- and it is always
-<code>case-elim</code>, never a combination the general search finds. The blocks are ordinary lines,
-though: if every block derives the goal with one of n rules that all have the goal as their
-conclusion, each block's search tries all of them, and the whole proof grows about cubically
-(about 0.2 s for n = 16, 5 s for n = 64, 40 s for n = 128 on a slow machine). For proofs with a
-handful of cases this doesn't matter. For very many cases, implications that name their case
-(<code>A3 implies G</code>, stated or proven) are fast: then <code>case-elim</code> uses them directly, without
-blocks (0.4 s for n = 128).</p>
+<p>The keyword <code>assume</code> opens a block that adds <code>EXPR</code> as a local axiom. For a conjunction <code>A ∧ B</code>,
+its parts are facts too, shown as derived lines <code>6a A</code> and <code>6b B</code> ("and-elim"). This also holds for
+<code>case</code> and for <code>pick ... with A ∧ B</code>. Closing the block derives "impl-intro". The last line proved
+inside the block becomes <code>EXPR implies &lt;that&gt;</code>, on the level above. If the last line derived inside
+the block was <code>false</code>, closing it <em>also</em> derives <code>not EXPR</code> by "not-intro", and both formulas are
+added. Inside the block, the free variables of <code>EXPR</code> are <em>fixed</em>. In <code>assume P $x</code>, <code>$x</code> is one
+arbitrary object, the same in every line of the block, so <code>P $x</code> follows but not <code>P $y</code>. Closing
+the block generalizes again, and <code>P $x implies ...</code> holds for every <code>$x</code>.</p>
+<p>A <code>case</code> closes like an <code>assume</code>, so a sequence of <code>case</code>s gives one <code>EXPR implies &lt;goal&gt;</code> for every
+branch. On the final goal, written out, Kurt looks for a flat <code>or</code> fact and one such implication for
+every alternative. This works only when the theory contains the general binary schema "or-elim",
+and it gives no built-in meaning to an operator that is merely named <code>or</code>. A certificate of its own,
+<code>case-elim</code>, records the rule and the finite list, and the kernel checks both. This works for any
+number of alternatives, without making a schematic rule of n premises or searching a Cartesian
+product of facts. The disjunction itself must already be derived or stated by <code>use</code>, and every
+branch must have the same goal. A forgotten branch, disjunction or final claim is the most common
+reason why a proof by <code>case</code> doesn't finish. It fails with an ordinary "can not derive" on the
+final line, not with an error about <code>case</code>.</p>
+<p>The script <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/bench_case.py"><code>scripts/bench_case.py</code></a> measures the running time of <code>case</code>. The final step
+<code>case-elim</code> is cheap and grows about quadratically with the number n of alternatives, to about
+50 ms for n = 128. It is always <code>case-elim</code>, never a combination that the general search finds. The
+blocks are ordinary lines, though. If every block derives the goal with one of n rules that all have
+the goal as their conclusion, the search of each block tries all of them, and the whole proof grows
+about cubically. It takes about 0.2 s for n = 16, 5 s for n = 64 and 40 s for n = 128 on a slow
+machine. For proofs with a handful of cases this doesn't matter. For very many cases, implications
+that name their case (<code>A3 implies G</code>, stated or proved) are fast, since <code>case-elim</code> then uses them
+directly, without blocks (0.4 s for n = 128).</p>
 <h2 id="sec-9-2">9.2 <code>let</code><a class="headerlink" href="#sec-9-2" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">let</span> SYMBOL             <span class="c1">; or a comma-separated list: let x, y, z</span>
 <span class="k">let</span> CONDITION           <span class="c1">; e.g. let x&gt;0</span>
 <span class="k">let</span> SYMBOL <span class="k">with</span> CONDITION   <span class="c1">; the same, naming the constant, e.g. let x with P(x)</span>
     <span class="o">...</span>
 </code></pre></div>
-<p>Introduces one or more brand-new constants (each must not already be a
-declared constant, nor fixed by an enclosing <code>assume</code>; a <code>$</code> or <code>%</code> name is refused:
-the free <code>$</code>-variables of a claim need no <code>let</code>, they are one arbitrary object in its proof). A condition (<code>let x&gt;0</code>) also <code>use</code>s the condition as a
-local axiom, in one step. Closing the block derives "forall-intro": the
-last thing proven inside becomes universally quantified over each new
-constant, in reverse declaration order, skipping any that turn out to be
-statement variables. <code>let x with C</code> is <code>let C</code>, with the constant named: it
-is rejected if <code>C</code> is about another symbol.</p>
-<p><code>let</code> and <code>pick</code> take their conditions the same way, but they are opposite
-rules: <code>let</code> <em>assumes</em> the condition for an arbitrary <code>x</code> and gives "for all
-x" (∀-introduction); <code>pick</code> needs a known <code>∃</code> and gives a witness
-(∃-elimination). A <code>pick</code> without a matching <code>∃</code> says so, and suggests <code>let</code>.</p>
+<p>The keyword <code>let</code> introduces one or more new constants. None may already be a declared constant or
+be fixed by an <code>assume</code> around it. A <code>$</code> or <code>%</code> name is refused, since the free <code>$</code> variables of a
+claim need no <code>let</code>: they are one arbitrary object in its proof. A condition, as in <code>let x&gt;0</code>, also
+states the condition as a local axiom, in one step. Closing the block derives "forall-intro". The
+last line proved inside is quantified universally over each new constant, in the reverse order of
+their declaration, skipping any that turn out to be statement variables. The form <code>let x with C</code> is
+<code>let C</code> with the constant named, and it is refused if <code>C</code> is about another symbol.</p>
+<p>The keywords <code>let</code> and <code>pick</code> take their conditions in the same way, but they are opposite rules.
+The keyword <code>let</code> <em>assumes</em> the condition for an arbitrary <code>x</code> and gives "for all x"
+(∀-introduction). The keyword <code>pick</code> needs a known <code>∃</code> and gives a witness (∃-elimination). A
+<code>pick</code> without a matching <code>∃</code> says so, and suggests <code>let</code>.</p>
 <h2 id="sec-9-3">9.3 <code>pick</code><a class="headerlink" href="#sec-9-3" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">pick</span> SYMBOL <span class="k">with</span> FACT
 <span class="k">pick</span> FACT              <span class="c1">; the same, with the SYMBOL that FACT is about, e.g. pick c &gt; 0</span>
     <span class="o">...</span>
 </code></pre></div>
-<p>Requires some already-known formula <code>exists $x P</code> in the theory such that
-substituting the new <code>SYMBOL</code> for <code>$x</code> in <code>P</code> gives exactly <code>FACT</code> -- or one
-that follows in one step, which Kurt then shows as a derived line <code>13a</code> before
-the <code>pick</code> (e.g. from <code>P(c)</code> and a rule <code>P($x) ⇒ ∃ y (Q y)</code>, <code>pick b with Q(b)</code>
-derives <code>∃ b (Q b)</code> first). The reason of the <code>pick</code> line names the fact it picks from
-(<code>... new constant `b`, by 13a</code>), and the closing line cites it (<code>exists-elim(13a)</code>). If found, it opens a block with <code>SYMBOL</code> as a new constant and <code>FACT</code> as a local
-axiom. Closing the block derives "exists-elim": the last formula proven
-inside must not mention <code>SYMBOL</code> (checked, and also not mention any other
-constant introduced on the block's own level) — with that check passed, it
-becomes the block's result on the parent level, without any reference to
+<p>A <code>pick</code> requires a known formula <code>exists $x P</code> such that putting the new <code>SYMBOL</code> in for <code>$x</code> in
+<code>P</code> gives <code>FACT</code>. It may also be a formula that follows in one step, which Kurt then shows as a
+derived line <code>13a</code> before the <code>pick</code>. From <code>P(c)</code> and a rule <code>P($x) ⇒ ∃ y (Q y)</code>, for example,
+<code>pick b with Q(b)</code> first derives <code>∃ b (Q b)</code>. The reason of the <code>pick</code> line names the fact it picks
+from (<code>... new constant `b`, by 13a</code>), and the closing line cites it (<code>exists-elim(13a)</code>). If the
+fact is found, the <code>pick</code> opens a block with <code>SYMBOL</code> as a new constant and <code>FACT</code> as a local axiom.
+Closing the block derives "exists-elim". The last formula proved inside must not mention <code>SYMBOL</code>,
+nor any other constant introduced on the level of the block, and Kurt checks this. With the check
+passed, the formula becomes the result of the block on the level above, without any reference to
 the witness.</p>
-<p>From an existential with a condition, <code>exists $x &gt; 0 P($x)</code> (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), <code>FACT</code> is the condition and
-the body for the witness: <code>pick c with c &gt; 0 ∧ P c</code> -- as logic.kurt's "exists-cond-def" says,
-<code>∃ (sub $x $v %C) %P</code> is <code>∃ $w ((sub $x $w %C) ∧ (sub $v $w %P))</code>, so no detour through that
-rule is needed.</p>
-<p>Several witnesses at once: <code>pick x, y, z with F</code> is <code>pick x with ∃ y ∃ z F</code>, <code>pick y with ∃ z F</code>
-and <code>pick z with F</code>, one inside the other -- three blocks, but the lines indent once, and a
-dedent closes all three (the existential <code>∃ x ∃ y ∃ z F</code>, or one step to it, must be known).
-The names are distinct, and only the last carries <code>with F</code>. A <code>break</code> gives up all the blocks
-the <code>pick</code> line opened (they share one indentation), not only the innermost.</p>
-<p>The formula side has the same list: <code>∃ x, y, z P</code> is <code>∃ x ∃ y ∃ z P</code>, and <code>∀ x, y P</code> is <code>∀ x ∀ y P</code> (the parser
-writes the binder once for each name, for the binders that are <code>nested</code>, <a href="../building-the-grammar/#sec-4-4">§4.4</a>; <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/exists-several-variables.kurt">proofs/debug/exists-several-variables.kurt</a>). Each name can have
-its own condition, <code>∀ x &gt; 0, y &gt; 0 P</code> (<code>∀ x &gt; 0 ∀ y &gt; 0 P</code>); a condition after a list of plain names
-belongs to one variable, so <code>∃ x, y &gt; 0 P</code> is a <code>ParseError</code> (write <code>∃ x, y &gt; 0 P</code> as <code>∃ x &gt; 0, y &gt; 0 P</code> or <code>∃ x ∃ y &gt; 0 P</code>). Only the
-two quantifiers take a list, not <code>sum</code>, <code>lim</code>, ... (their body or range is not repeatable).</p>
-<p><code>SYMBOL</code> must be a bare new-or-existing name, unlike <code>let</code>'s otherwise
-similar <code>let SYMBOL</code> / <code>let SYMBOL&gt;0</code> (<a href="#sec-9-2">§9.2</a>) — a <code>pick</code>ed witness can never
-carry an extra condition of its own the way a <code>let</code>-bound one can: <code>let</code>'s
-condition becomes an assumption that gets quantified away when the block
-closes, but a <code>pick</code>ed witness is existential, so an unearned extra
-condition on it would just be an unproven fact about a specific value, not
-a sound derivation. <code>pick x&gt;0 with FACT</code> is therefore rejected outright
-(<code>EvalError</code>) rather than silently accepted or silently ignored; the
-witness's only property comes from <code>FACT</code> itself. Without <code>with</code>, as in
-<code>pick c &gt; 0</code>, the whole line is the <code>FACT</code> (as <code>let c &gt; 0</code> is the condition),
-and the witness is the one new symbol it is about.</p>
+<p>From an existential with a condition, <code>exists $x &gt; 0 P($x)</code> (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), <code>FACT</code> is the condition and the
+body for the witness: <code>pick c with c &gt; 0 ∧ P c</code>. The rule "exists-cond-def" of logic.kurt says that
+<code>∃ (sub $x $v %C) %P</code> is <code>∃ $w ((sub $x $w %C) ∧ (sub $v $w %P))</code>, so no detour through this rule
+is needed.</p>
+<p>Several witnesses can be picked at once. The line <code>pick x, y, z with F</code> is <code>pick x with ∃ y ∃ z F</code>,
+<code>pick y with ∃ z F</code> and <code>pick z with F</code>, one inside the other. These are three blocks, but the lines
+indent once, and a dedent closes all three. The existential <code>∃ x ∃ y ∃ z F</code>, or one step to it, must
+be known. The names are distinct, and only the last one carries <code>with F</code>. A <code>break</code> gives up all
+the blocks that the <code>pick</code> line opened, since they share one indentation, not only the innermost.</p>
+<p>Formulas have the same list. So <code>∃ x, y, z P</code> is <code>∃ x ∃ y ∃ z P</code>, and <code>∀ x, y P</code> is <code>∀ x ∀ y P</code>. The
+parser writes the binder once for each name, for the binders that are <code>nested</code> (<a href="../building-the-grammar/#sec-4-4">§4.4</a>,
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/exists-several-variables.kurt">proofs/debug/exists-several-variables.kurt</a>). Each name can have its own condition, as in
+<code>∀ x &gt; 0, y &gt; 0 P</code>, which is <code>∀ x &gt; 0 ∀ y &gt; 0 P</code>. A condition after a list of plain names belongs to
+one variable, so <code>∃ x, y &gt; 0 P</code> is a <code>ParseError</code>. It is written <code>∃ x &gt; 0, y &gt; 0 P</code> or
+<code>∃ x ∃ y &gt; 0 P</code>. Only the two quantifiers take a list, not <code>sum</code>, <code>lim</code> and the like, whose body or
+range can't be repeated.</p>
+<p>The <code>SYMBOL</code> of a <code>pick</code> must be a bare name, unlike <code>let SYMBOL&gt;0</code> (<a href="#sec-9-2">§9.2</a>). A witness can't carry
+a condition of its own as a constant of <code>let</code> can. The condition of <code>let</code> becomes an assumption that
+is quantified away when the block closes. A witness is existential, so an extra condition on it
+would be an unproved fact about a specific value, not a sound step. So <code>pick x&gt;0 with FACT</code> is
+refused with an <code>EvalError</code>, and the only property of the witness comes from <code>FACT</code>. Without
+<code>with</code>, as in <code>pick c &gt; 0</code>, the whole line is the <code>FACT</code>, as <code>let c &gt; 0</code> is the condition, and the
+witness is the one new symbol it is about.</p>
 <h2 id="sec-9-4">9.4 <code>sandbox</code><a class="headerlink" href="#sec-9-4" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">sandbox</span>
     <span class="o">...</span>
 <span class="p">(</span>closes by dedenting<span class="p">,</span> discarding <span class="kd">everything</span> inside <span class="o">--</span> or by <span class="o">`</span><span class="k">break</span><span class="o">`</span><span class="p">,</span> immediately<span class="p">)</span>
 </code></pre></div>
-<p>A scratch block: everything inside is discarded by default, never merged
-into the surrounding theory, whether it closes by dedenting (<a href="#">§9</a>'s
-introduction) or by <code>break</code> (<a href="#sec-9-5">§9.5</a>) right away. The end of the file closes
-a <code>sandbox</code> still open there like a dedent, discarding its content
+<p>A <code>sandbox</code> is a block for trying things out. Everything inside it is discarded and never added to
+the theory around it, whether it closes by a dedent (<a href="#">§9</a>) or at once by <code>break</code> (<a href="#sec-9-5">§9.5</a>). The end of
+the file closes a <code>sandbox</code> still open there like a dedent and discards its content
 (<code>sandbox ; 5-7 closed, its content is discarded</code>).</p>
 <h2 id="sec-9-5">9.5 <code>break</code><a class="headerlink" href="#sec-9-5" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">break</span>     <span class="c1">; discard the current block immediately, without proving anything</span>
 </code></pre></div>
-<p><code>break</code> closes the current block right away, discarding it — no
-<code>impl-intro</code>, <code>forall-intro</code>, etc., nothing is added anywhere — without
-needing to dedent past it first. Works identically in a file or the
-interactive shell, and on any open block: it gives up the innermost open
-thing. Breaking out of a <code>proof</code> gives up only that attempt: the <code>show</code> it
-was trying to prove stays open, and a new <code>proof</code> can follow. Right after a
-<code>show</code>, or after the <code>break</code> of its <code>proof</code>, no block is open for the claim,
-so <code>break</code> withdraws the claim itself — <code>break</code>, <code>break</code> gives up a proof
-completely. A withdrawn claim is still to do: the file ends with "Proof
-almost checked" and the claim among its <code>todo</code>s (it is not complete, for
-<code>--json</code> and the grader). A claim that is neither proved nor withdrawn is an
-error at the end of the file ("has no proof"). (Before 0.9, the first <code>break</code>
-withdrew the claim too.)</p>
-<p><code>break</code> can't close the file's own implicit top-level scope (<a href="../building-the-theory/#sec-8-2">§8.2</a>, <a href="#">§9</a>'s
-introduction) — there is no real, user-written block there to close, so it
-raises a clean error rather than doing anything to it.</p>
+<p>The keyword <code>break</code> closes the current block at once and discards it, without a dedent. No
+<code>impl-intro</code>, <code>forall-intro</code> or other rule applies, and nothing is added anywhere. It works in the
+same way in a file and in the shell, on any open block, and gives up the innermost open thing.
+Breaking out of a <code>proof</code> gives up only this attempt. The <code>show</code> it was trying to prove stays open,
+and a new <code>proof</code> can follow. Right after a <code>show</code>, or after the <code>break</code> of its <code>proof</code>, no block is
+open for the claim, so <code>break</code> withdraws the claim itself. So <code>break</code>, <code>break</code> gives up a proof
+completely. A withdrawn claim is still to do. The file ends with "Proof almost checked" and the
+claim among its <code>todo</code>s, and it is not complete for <code>--json</code> and the grader. A claim that is
+neither proved nor withdrawn is an error at the end of the file ("has no proof").</p>
+<p>A <code>break</code> can't close the level that a file starts in (<a href="../building-the-theory/#sec-8-2">§8.2</a>, <a href="#">§9</a>). No block written by the user is
+there to close, so <code>break</code> raises an error and leaves the level as it is.</p>
 <h2 id="sec-9-6">9.6 <code>expect</code><a class="headerlink" href="#sec-9-6" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="k">expect</span> <span class="s">"KIND"</span>
     <span class="o">...</span>
 <span class="k">expect</span> <span class="s">"KIND"</span> <span class="s">"TEXT"</span>
     <span class="o">...</span>
 </code></pre></div>
-<p>Opens a block whose content is <em>expected to raise</em> an error of the given
-<code>KIND</code> (and, with <code>TEXT</code>, whose message contains <code>TEXT</code>). The kinds, each
-for one stage of reading and checking a line:</p>
+<p>The keyword <code>expect</code> opens a block whose content is <em>expected to raise</em> an error of the kind
+<code>KIND</code>, and with <code>TEXT</code>, an error whose message contains <code>TEXT</code>. Each kind belongs to one stage of
+reading and checking a line:</p>
 <table>
 <thead>
 <tr>
@@ -1046,33 +1052,26 @@ for one stage of reading and checking a line:</p>
 </tr>
 </tbody>
 </table>
-<p>(Every <code>KurtException</code> carries its <code>.kind</code>, see <code>KurtException.KNOWN_KINDS</code>
-in <code>kurt.py</code>.) If something inside the block
-raises exactly that kind, the whole block (including anything it did) is
-discarded and checking simply continues with the next statement, the same
-way <code>break</code> discards a <code>sandbox</code>. If the block closes normally with nothing
-having raised, <em>that itself</em> is the failure
-(<code>ExpectationError: this `expect "KIND"` block finished without raising a `KIND`</code>); if something
-raises but of the <em>wrong</em> kind, that's also a failure, reported with both
-kinds shown.</p>
-<p>This exists so a proof file (or a lesson, see <a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/16-expect.kurt"><code>keywords/16-expect.kurt</code></a>) can
-demonstrate a mistake and have Kurt itself confirm it still fails the
-expected way, rather than relying on a comment nobody re-checks, or on a
-separate test harness matching exact (and therefore fragile) error text.</p>
-<p>The expected error may come from anywhere inside the block: from a
-statement directly inside it, from inside a nested block (<code>assume</code>,
-<code>proof</code>, another <code>expect</code>, ...), or while such a nested block closes (a
-failing <code>qed</code>, or the dedent that closes a <code>let</code>/<code>pick</code>/<code>proof</code>). In the
-last case the line that triggered the dedent is already outside the
-<code>expect</code> block, so it is still evaluated afterwards. Any lines of the
-block after the one that raised the error are skipped. Since the content
-of an <code>expect</code> block is always discarded, <code>use</code> is allowed inside it (see
-<a href="../the-theory/#sec-6-2">§6.2</a>). A second string is a text that the error message must contain:
-<code>expect "ProofError" "can not derive"</code> (a string can't contain <code>"</code>). A
-<code>break</code> inside <code>expect</code> closes the <code>expect</code> block itself; an error that only
-a whole file can make (a proof still unfinished at its end, a <code>show</code>
-without a proof, <code>break</code> at its top level, ...) is checked by <code>expect</code> around a <code>load</code> of such a file (see
-<a href="https://github.com/harmeling/kurt-lang/blob/main/tests/how-to-write-test-proofs.md"><code>tests/how-to-write-test-proofs.md</code></a>).</p>
+<p>The library gives each error its kind as <code>.kind</code> (<code>KurtException.KNOWN_KINDS</code> lists them). If
+something inside the block raises this kind, the whole block, with anything it did, is discarded,
+and the check goes on with the next statement, as when <code>break</code> discards a <code>sandbox</code>. If the block
+closes normally without an error, that itself is the failure
+(<code>ExpectationError: this `expect "KIND"` block finished without raising a `KIND`</code>). An error of
+the <em>wrong</em> kind is a failure too, reported with both kinds.</p>
+<p>So a proof file, or a lesson such as <a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/16-expect.kurt"><code>keywords/16-expect.kurt</code></a>, can show a mistake and have Kurt
+confirm that it still fails in the expected way. A comment that nobody checks again can't do this,
+and neither can a separate test that matches the exact text of an error, which breaks easily.</p>
+<p>The expected error may come from anywhere inside the block. It may come from a statement directly
+inside it, from inside a nested block (<code>assume</code>, <code>proof</code>, another <code>expect</code>, ...), or while such a
+nested block closes, by a failing <code>qed</code> or by the dedent that closes a <code>let</code>, <code>pick</code> or <code>proof</code>. In
+the last case, the line that caused the dedent is already outside the <code>expect</code> block, so it is still
+evaluated afterwards. The lines of the block after the one that raised the error are skipped. Since
+the content of an <code>expect</code> block is always discarded, <code>use</code> is allowed inside it (<a href="../the-theory/#sec-6-2">§6.2</a>). A second
+string is a text that the message of the error must contain, as in
+<code>expect "ProofError" "can not derive"</code>, and a string can't contain <code>"</code>. A <code>break</code> inside <code>expect</code>
+closes the <code>expect</code> block itself. Some errors only a whole file can make, such as a proof still
+unfinished at its end, a <code>show</code> without a proof or <code>break</code> at its top level. These are checked by an
+<code>expect</code> around a <code>load</code> of such a file (<a href="https://github.com/harmeling/kurt-lang/blob/main/tests/how-to-write-test-proofs.md"><code>tests/how-to-write-test-proofs.md</code></a>).</p>
 
 
 

@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/lexical-structure/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/lexical-structure/">
       
       
         <link rel="prev" href="../running-kurt/">
@@ -397,6 +397,50 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#comments-and-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comments and labels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#symbols-numbers-and-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symbols, numbers and strings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#operator-characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator characters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lines-that-the-lexer-reads-specially" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lines that the lexer reads specially
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sec-2-1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -676,7 +720,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -684,6 +728,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -721,6 +792,50 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#comments-and-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comments and labels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#symbols-numbers-and-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symbols, numbers and strings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#operator-characters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator characters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lines-that-the-lexer-reads-specially" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lines that the lexer reads specially
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#sec-2-1" class="md-nav__link">
@@ -762,110 +877,110 @@
 
 
 <h1 id="sec-2">2. Lexical structure<a class="headerlink" href="#sec-2" title="Permanent link">&para;</a></h1>
-<p>Kurt reads a proof one <em>statement</em> at a time; a statement occupies one or
-more physical lines (see <a href="#sec-2-1">§2.1</a> on indentation/continuation).</p>
-<ul>
-<li><strong>Comments and labels</strong> are two different things, with two syntaxes. A
-  <em>comment</em> starts with <code>;</code> and runs to the end of the line; Kurt ignores
-  it completely. A <code>;</code> inside a string is part of the string (<code>"x;y"</code> is a
-  label), and a <code>lean "label" TACTIC</code> line has no comment (it takes the rest
-  of its line raw, <code>;</code> too). A line with nothing but a comment is skipped
-  like a blank line, whatever its indentation (<a href="#sec-2-1">§2.1</a>). A <em>label</em> is a string
-  written after a fact: <code>use A implies B "mp"</code>, <code>show A implies C "ac"</code>, <code>Q
-  "derived-q"</code> (a bare claim), <code>def ... "name"</code>. It names the fact in Kurt's
-  output (<code>; by mp(3)</code> instead of <code>; by 2(3)</code>), in error messages and in
-  <code>--foundation</code>, and a label that isn't marked <code>local</code> exports the fact to
-  a file that loads this one (<a href="../the-theory/#sec-6-1">§6.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>, <a href="../building-the-theory/#sec-8-2">§8.2</a>). A comment never labels:
-  <code>use A implies B ; mp</code> is an unlabelled fact.</li>
-<li><strong>Symbols</strong> (identifiers) are <code>[A-Za-z][A-Za-z0-9]*</code>, optionally followed by primes (<code>a'</code>,
-  <code>f''</code>) and preceded by <code>$</code>, <code>%</code> or <code>$$</code> (variables, see <a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>). A Greek letter followed by digits or
-  primes is one symbol too (<code>λ1</code>, <code>ε'</code>), also as a variable (<code>$Γ</code>, <code>%φ</code>, <code>$Γ2</code>). Plain
-  multi-character identifiers remain ASCII; Greek letters next to each other (<code>αβ</code>) are
-  individual symbols.</li>
-<li><strong>Numbers</strong> are <code>INT</code> (<code>[0-9]+</code>) or <code>FLOAT</code> (<code>[0-9]+\.[0-9]+</code>) literals.</li>
-<li><strong>Strings</strong> are <code>"..."</code> (no escaping of embedded quotes); used for labels
-  (<code>use ... "my-label"</code>) and for some keyword arguments that take an
-  operator symbol as text (<code>notation _+_ 20 20</code>).</li>
-<li><strong>Operator characters.</strong> Besides letters/digits, <code>(</code>, <code>)</code>, <code>{</code>, <code>}</code>, <code>[</code>,
-  <code>]</code>, and <code>,</code> are always their own single-character symbols — they never
-  glue to each other or to anything else, precisely so a custom <code>brackets</code>
-  pair keeps working next to unrelated punctuation with no space (e.g. a
-  trailing <code>...}</code> is two tokens, <code>...</code> then <code>}</code>, not one token that
-  swallows the closing brace). A run of characters from <code>.:=+-*/#&amp;^'∈!&lt;&gt;|_~</code>
-  (note: no brackets in this class) glues together into <em>one</em> symbol
-  instead (so declaring <code>!=</code> gives you a single two-character operator, but
-  writing <code>!!</code> without spaces is one symbol <code>!!</code>, not two <code>!</code> tokens). One exception: <code>-∞</code> (a <code>-</code> right before <code>∞</code>) is one
-  symbol, minus infinity of sequences.kurt, not <code>-</code> applied to <code>∞</code>; <code>- ∞</code> with a space is two. <code>∃!</code> and <code>⁻¹</code> are one symbol each too, and the transpose <code>ᵀ</code> (a modifier letter) is a symbol of its own: <code>Aᵀ</code> is <code>A</code> and <code>ᵀ</code>. Other characters are symbols
-  one character at a time: every character of the Unicode categories <code>Sm</code> (mathematical symbols: <code>⋈ ⊗ ∮ ∈ ≤</code>),
-  <code>So</code> (other symbols: arrows, <code>⊕ ↪ ⊢</code>, also emoji), <code>Sc</code> and <code>Sk</code> (currency and modifier symbols), and the letters of the blocks of
-  the mathematics, the Letterlike Symbols (<code>ℝ ℂ ℓ</code>) and the Mathematical Alphanumeric Symbols (<code>𝒜 𝔸 𝐀</code>). Such a character means nothing until it is
-  declared: <code>notation _⋈_ 50 50</code>, <code>alias</code>, <code>tex _⋈_ \bowtie</code> (otherwise a first use makes it a constant, as any new name). The common ones have
-  a typing shortcut (<a href="#sec-2-2">§2.2</a>: <code>\bowtie</code>, <code>\otimes</code>, <code>\oplus</code>, ...); any other is typed or pasted. <strong>Letters of other scripts, digits, combining marks and
-  invisible characters are a lexing error</strong>: a Cyrillic <code>а</code> must not be a second <code>a</code>, so names stay ASCII and Greek. Before a line is scanned
-  it is normalised to Unicode form NFC (a symbol typed as a base character and a combining mark is one character, <code>=</code> and U+0338 are <code>≠</code>);
-  not NFKC, which would turn <code>ℝ</code> into <code>R</code>. A character that looks like an ASCII one, <code>−</code> (U+2212, the minus sign), <code>∕</code>, <code>∶</code>, <code>∗</code> and the fullwidth
-  <code>＋ ＝ ＜ ＞ ｜ ～</code>, is a symbol of its own, and its first use as a new symbol gives a warning that says the ASCII spelling (an error with <code>--strict</code>,
-  as for the notations of other languages). In a LaTeX export a symbol without a <code>tex</code> declaration is written as the character itself, which needs
-  a Unicode engine (<code>xelatex</code>, <code>lualatex</code>): declare <code>tex</code>.</li>
-<li><strong><code>load</code> (and <code>save</code>, <code>tex</code>, <code>lean</code>) are special in the lexer.</strong> A line starting with <code>load</code> is scanned specially: everything after it up to a <code>;</code> or end
-  of line is taken as a comma-separated list of filenames (quoted or bare),
-  not parsed as an expression. This is why <code>load propositional, equality</code> and <code>load
-  "my-theory.kurt"</code> both work, without <code>propositional</code>/<code>equality</code>/<code>"my-theory.kurt"</code>
-  needing to be otherwise-valid symbols. <code>tex SYMBOL ...</code> and <code>lean SYMBOL ...</code> take the rest of
-  the line raw, as LaTeX or Lean text (<a href="../running-kurt/">§1</a>, documents and Lean), up to a comment; <code>lean "label"
-  ...</code> (a line of a proof in Lean) takes all of it, <code>;</code> too -- such a line has no comment.</li>
-</ul>
+<p>Kurt reads a proof one <em>statement</em> at a time. A statement takes one or more physical lines (<a href="#sec-2-1">§2.1</a>
+describes indentation and continuation). This section describes the pieces of a line: comments and
+labels, symbols, numbers, strings, operator characters and the lines that the lexer reads in a
+special way.</p>
+<h3 id="comments-and-labels">Comments and labels<a class="headerlink" href="#comments-and-labels" title="Permanent link">&para;</a></h3>
+<p>Comments and labels are two different things, with two syntaxes. A <em>comment</em> starts with <code>;</code> and
+runs to the end of the line. Kurt ignores it. A <code>;</code> inside a string is part of the string, so
+<code>"x;y"</code> is a label. A <code>lean "label" TACTIC</code> line has no comment, because it takes the rest of its
+line as it is, <code>;</code> included. A line with nothing but a comment is skipped like a blank line,
+whatever its indentation (<a href="#sec-2-1">§2.1</a>).</p>
+<p>A <em>label</em> is a string written after a fact, as in <code>use A implies B "mp"</code>, <code>show A implies C "ac"</code>,
+<code>def ... "name"</code> or a bare claim <code>Q "derived-q"</code>. It names the fact in Kurt's output
+(<code>; by mp(3)</code> instead of <code>; by 2(3)</code>), in error messages and in <code>--foundation</code>. A label that isn't
+marked <code>local</code> exports the fact to a file that loads this one (<a href="../the-theory/#sec-6-1">§6.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>, <a href="../building-the-theory/#sec-8-2">§8.2</a>). A comment never
+labels a fact, so <code>use A implies B ; mp</code> is an unlabelled fact.</p>
+<h3 id="symbols-numbers-and-strings">Symbols, numbers and strings<a class="headerlink" href="#symbols-numbers-and-strings" title="Permanent link">&para;</a></h3>
+<p>A symbol (an identifier) has the form <code>[A-Za-z][A-Za-z0-9]*</code>. It may be followed by primes (<code>a'</code>,
+<code>f''</code>) and preceded by <code>$</code>, <code>%</code> or <code>$$</code>, which make it a variable (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>). A Greek letter followed by
+digits or primes is one symbol too (<code>λ1</code>, <code>ε'</code>), also as a variable (<code>$Γ</code>, <code>%φ</code>, <code>$Γ2</code>). Names of
+several letters stay ASCII. Greek letters next to each other (<code>αβ</code>) are separate symbols. Numbers
+are <code>INT</code> (<code>[0-9]+</code>) or <code>FLOAT</code> (<code>[0-9]+\.[0-9]+</code>) literals. Strings are written <code>"..."</code>, without
+a way to escape a quote inside them. They are used for labels (<code>use ... "my-label"</code>) and for some
+keyword arguments that take an operator symbol as text (<code>notation _+_ 20 20</code>).</p>
+<h3 id="operator-characters">Operator characters<a class="headerlink" href="#operator-characters" title="Permanent link">&para;</a></h3>
+<p>Besides letters and digits, <code>(</code>, <code>)</code>, <code>{</code>, <code>}</code>, <code>[</code>, <code>]</code> and <code>,</code> are always symbols of one
+character. They never stick to each other or to anything else, so that a pair of brackets declared
+by a theory works next to other punctuation without a space. A trailing <code>...}</code> is two tokens, <code>...</code>
+and <code>}</code>. A run of characters from <code>.:=+-*/#&amp;^'∈!&lt;&gt;|_~</code> forms <em>one</em> symbol instead. This class
+contains no brackets. So declaring <code>!=</code> gives a single operator of two characters, and <code>!!</code> written
+without spaces is one symbol <code>!!</code>, not two <code>!</code> tokens. There is one exception: <code>-∞</code> (a <code>-</code> right
+before <code>∞</code>) is one symbol, the minus infinity of sequences.kurt, not <code>-</code> applied to <code>∞</code>. With a
+space, <code>- ∞</code> is two symbols. The symbols <code>∃!</code> and <code>⁻¹</code> are one symbol each too. The transpose <code>ᵀ</code>
+(a modifier letter) is a symbol of its own, so <code>Aᵀ</code> is <code>A</code> and <code>ᵀ</code>.</p>
+<p>All other characters are symbols one character at a time. These are the characters of the Unicode
+categories <code>Sm</code> (mathematical symbols such as <code>⋈ ⊗ ∮ ∈ ≤</code>), <code>So</code> (other symbols: arrows, <code>⊕ ↪ ⊢</code>,
+also emoji), <code>Sc</code> and <code>Sk</code> (currency and modifier symbols). They are also the letters of the blocks
+for mathematics, the Letterlike Symbols (<code>ℝ ℂ ℓ</code>) and the Mathematical Alphanumeric Symbols
+(<code>𝒜 𝔸 𝐀</code>). Such a character means nothing until it is declared, with <code>notation _⋈_ 50 50</code>, <code>alias</code>
+or <code>tex _⋈_ \bowtie</code>. Otherwise its first use makes it a constant, as for any new name. The common
+ones have a shortcut for typing (<a href="#sec-2-2">§2.2</a>: <code>\bowtie</code>, <code>\otimes</code>, <code>\oplus</code>, ...). Any other one is typed
+or pasted.</p>
+<p>Letters of other scripts, digits other than ASCII, combining marks and invisible characters are a
+lexing error. A Cyrillic <code>а</code> must not be a second <code>a</code>, so names stay ASCII and Greek. Before a line
+is scanned, Kurt normalises it to the Unicode form NFC. So a symbol typed as a base character and a
+combining mark is one character, and <code>=</code> followed by U+0338 is <code>≠</code>. Kurt doesn't use NFKC, which
+would turn <code>ℝ</code> into <code>R</code>. A character that looks like an ASCII one is a symbol of its own. These are
+<code>−</code> (U+2212, the minus sign), <code>∕</code>, <code>∶</code>, <code>∗</code> and the fullwidth <code>＋ ＝ ＜ ＞ ｜ ～</code>. Its first use as a new
+symbol gives a warning that names the ASCII spelling. With <code>--strict</code> it is an error, as for the
+notations of other languages. In a LaTeX export, a symbol without a <code>tex</code> declaration is written as
+the character itself, which needs a Unicode engine (<code>xelatex</code>, <code>lualatex</code>). A <code>tex</code> declaration
+avoids this.</p>
+<h3 id="lines-that-the-lexer-reads-specially">Lines that the lexer reads specially<a class="headerlink" href="#lines-that-the-lexer-reads-specially" title="Permanent link">&para;</a></h3>
+<p>The lexer reads a line that starts with <code>load</code> in a special way. Everything after <code>load</code> up to a
+<code>;</code> or the end of the line is a list of file names, separated by commas, quoted or bare. It is not
+parsed as an expression. So <code>load propositional, equality</code> and <code>load "my-theory.kurt"</code> both work,
+although <code>"my-theory.kurt"</code> is not a valid symbol. The same holds for <code>save</code>. The lines
+<code>tex SYMBOL ...</code> and <code>lean SYMBOL ...</code> take the rest of the line as it is, as LaTeX or Lean text
+(<a href="../running-kurt/">§1</a>), up to a comment. A line <code>lean "label" ...</code>, a line of a proof in Lean, takes all of it, <code>;</code>
+included, so such a line has no comment.</p>
 <h2 id="sec-2-1">2.1 Statements, indentation, and line continuation<a class="headerlink" href="#sec-2-1" title="Permanent link">&para;</a></h2>
-<p>A statement can span more than one physical line: if a line ends
-mid-expression, Kurt automatically treats the next line as its
-continuation — no explicit continuation marker is needed.</p>
-<p>In a <em>file</em>, indentation is significant, and the same in the shell (<a href="../blocks-and-natural-deduction/">§9</a>).
-The rule:</p>
+<p>A statement can span more than one physical line. If a line ends in the middle of an expression,
+Kurt reads the next line as its continuation, without a marker. Indentation matters, in a file and
+in the shell alike (<a href="../blocks-and-natural-deduction/">§9</a>). The rules are these:</p>
 <ul>
-<li><strong>The indentation of a line</strong> is the number of its leading spaces. A
-  tab moves to the next multiple of four (a tab stop every four columns,
-  Python's <code>expandtabs(4)</code>): <code>⇥</code> and <code>␣␣⇥</code> are both 4, <code>␣␣␣␣⇥</code> and <code>⇥⇥</code> both</li>
-<li>There is no option or environment variable for this, and none for the
-  width of a block; <code>-r N</code> (<a href="../running-kurt/">§1</a>) sets only the column of the reasons in
-  Kurt's <em>output</em>.</li>
-<li><strong>A block</strong> opens with <code>proof</code>, <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code>,
-  <code>sandbox</code> or <code>expect</code> (<a href="../goal-directed-proof/">§7</a>, <a href="../blocks-and-natural-deduction/">§9</a>): the next line must be indented more than
-  the opening line -- by any number of spaces (2, 4, 7, ...; Kurt's own
-  output and the shell use 4) -- and that indentation is the block's: every
-  further line of the block has exactly it. A line indented less closes
-  blocks until its indentation is that of an enclosing block, and it must
-  hit one exactly ("does not match any previous block"). A line indented
-  more without a block opening before it is an error ("unexpected
-  increased indentation"), except for the continuation lines of a chain
-  (<a href="../building-the-grammar/#sec-4-6">§4.6</a>).</li>
-<li><strong>A blank line</strong>, or a line with nothing but a <strong>comment</strong>, is always
-  safe anywhere, at any indentation, including deep inside a nested block:
-  it's skipped outright rather than measured, so it never closes a block
-  on its own. A <strong>comment at the end of a line</strong> (<code>assume A ; the
-  premise</code>, <code>qed ; done</code>) changes nothing either.</li>
-<li><strong>A statement continued</strong> over several lines (a line that ends inside
-  brackets or after an operator, <code>use (A implies</code> then <code>B)</code>) is read as
-  one: the indentation of its continuation lines doesn't matter, and a
-  blank or comment line inside it is skipped.</li>
+<li><em>The indentation of a line</em> is the number of its leading spaces. A tab moves to the next multiple
+  of four, as Python's <code>expandtabs(4)</code> does. So <code>⇥</code> and <code>␣␣⇥</code> are both 4, and <code>␣␣␣␣⇥</code> and <code>⇥⇥</code> are
+  both 8. No option or environment variable changes this, or the width of a block. The option
+  <code>-r N</code> (<a href="../running-kurt/">§1</a>) sets only the column of the reasons in Kurt's output.</li>
+<li><em>A block</em> opens with <code>proof</code>, <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code>, <code>sandbox</code> or <code>expect</code> (<a href="../goal-directed-proof/">§7</a>, <a href="../blocks-and-natural-deduction/">§9</a>).
+  The next line must be indented more than the opening line, by any number of spaces. Kurt's own
+  output and the shell use 4. That indentation is the block's, and every further line of the block
+  has exactly it. A line indented less closes blocks until its indentation is that of an enclosing
+  block. It must match one exactly, or Kurt says "does not match any previous block". A line
+  indented more without a block opening before it is an error ("unexpected increased
+  indentation"), except for the continuation lines of a chain (<a href="../building-the-grammar/#sec-4-6">§4.6</a>).</li>
+<li><em>A blank line</em>, or a line with nothing but a comment, may stand anywhere, at any indentation,
+  also deep inside a nested block. It is skipped and not measured, so it never closes a block. A
+  comment at the end of a line (<code>assume A ; the premise</code>, <code>qed ; done</code>) changes nothing either.</li>
+<li><em>A statement continued</em> over several lines is read as one statement. Such a line ends inside
+  brackets or after an operator, as <code>use (A implies</code> followed by <code>B)</code>. The indentation of its
+  continuation lines doesn't matter, and a blank line or comment line inside it is skipped.</li>
 </ul>
-<p>(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/indentation-widths-and-tabs.kurt">proofs/debug/indentation-widths-and-tabs.kurt</a>; the errors in
-<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/errors/layout.kurt">proofs/errors/layout.kurt</a>.)</p>
+<p>The file <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/indentation-widths-and-tabs.kurt">proofs/debug/indentation-widths-and-tabs.kurt</a> shows these rules, and
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/errors/layout.kurt">proofs/errors/layout.kurt</a> has the errors.</p>
 <h2 id="sec-2-2">2.2 LaTeX-style input shortcuts (interactive shell only)<a class="headerlink" href="#sec-2-2" title="Permanent link">&para;</a></h2>
-<p>Typing Unicode symbols is inconvenient on most keyboards, so <strong>in the
-interactive shell</strong>, before a line is scanned, Kurt rewrites LaTeX-style
-commands to their Unicode equivalent: <code>\forall</code> → <code>∀</code>, <code>\exists</code> → <code>∃</code>,
-<code>\implies</code> → <code>⇒</code>, <code>\invimplies</code> → <code>⇐</code>, <code>\and</code>/<code>\or</code>/<code>\not</code> (or <code>\neg</code>)/<code>\iff</code>/<code>\equiv</code>/
-<code>\top</code>/<code>\bottom</code> → <code>∧</code>/<code>∨</code>/<code>¬</code>/<code>⇔</code>/<code>≡</code>/<code>⊤</code>/<code>⊥</code>, <code>\in</code>/<code>\notin</code>/<code>\ni</code>/<code>\subset</code>/<code>\subseteq</code>/
-<code>\supset</code>/<code>\supseteq</code>/<code>\cup</code>/<code>\cap</code>/<code>\setminus</code>/<code>\complement</code>/<code>\emptyset</code>/<code>\to</code>/<code>\mapsto</code>/<code>\leadsto</code>/<code>\circ</code>,
-<code>\times</code>/<code>\cdot</code>/<code>\langle</code>/<code>\rangle</code>/<code>\perp</code>/<code>\infty</code>, <code>\leq</code>/<code>\geq</code>/<code>\neq</code>, <code>\sim</code>/<code>\approx</code>/<code>\prec</code>/<code>\preceq</code>,
-<code>\inv</code> → <code>⁻¹</code>, <code>\T</code> → <code>ᵀ</code> (the transpose), <code>\N</code>/<code>\Z</code>/<code>\Q</code>/<code>\R</code>/<code>\C</code> → <code>ℕ</code>/<code>ℤ</code>/<code>ℚ</code>/<code>ℝ</code>/<code>ℂ</code>,
-<code>\box</code>/<code>\b</code>/<code>\diamond</code>/<code>\d</code> (modal logic), <code>\vdash</code> → <code>⊢</code>, <code>\star</code> → <code>⋆</code> (group.kurt), the other symbols of <a href="#">§2</a> (<code>\bowtie</code>, <code>\otimes</code>, <code>\oplus</code>, ...), and the full Greek alphabet
-(<code>\alpha</code>, <code>\Gamma</code>, ...). The standard LaTeX names work too: <code>\le</code>/<code>\ge</code>/<code>\ne</code>,
-<code>\lnot</code>, <code>\land</code>/<code>\wedge</code>, <code>\lor</code>/<code>\vee</code>, <code>\Rightarrow</code>, <code>\Leftrightarrow</code>, <code>\bot</code>. <strong>This replacement only happens for lines typed
-at the interactive prompt — it is not applied when reading a <code>.kurt</code> file.</strong>
-A saved proof file must already contain the real Unicode characters, or the ASCII words: every
-symbol of Kurt's theories has one (<code>union</code> for <code>∪</code>, <a href="../building-the-grammar/#sec-4-7">§4.7</a>), and a file's own symbol gets one with
-<code>alias</code>.</p>
+<p>Unicode symbols are hard to type on most keyboards. So in the interactive shell, before a line is
+scanned, Kurt replaces LaTeX-style commands by their Unicode symbol. These are the commands:</p>
+<ul>
+<li><code>\forall</code> → <code>∀</code>, <code>\exists</code> → <code>∃</code>, <code>\implies</code> → <code>⇒</code>, <code>\invimplies</code> → <code>⇐</code>,</li>
+<li><code>\and</code>, <code>\or</code>, <code>\not</code> (or <code>\neg</code>), <code>\iff</code>, <code>\equiv</code>, <code>\top</code>, <code>\bottom</code> → <code>∧</code>, <code>∨</code>, <code>¬</code>, <code>⇔</code>, <code>≡</code>, <code>⊤</code>, <code>⊥</code>,</li>
+<li><code>\in</code>, <code>\notin</code>, <code>\ni</code>, <code>\subset</code>, <code>\subseteq</code>, <code>\supset</code>, <code>\supseteq</code>, <code>\cup</code>, <code>\cap</code>,
+  <code>\setminus</code>, <code>\complement</code>, <code>\emptyset</code>, <code>\to</code>, <code>\mapsto</code>, <code>\leadsto</code>, <code>\circ</code>,</li>
+<li><code>\times</code>, <code>\cdot</code>, <code>\langle</code>, <code>\rangle</code>, <code>\perp</code>, <code>\infty</code>, <code>\leq</code>, <code>\geq</code>, <code>\neq</code>, <code>\sim</code>,
+  <code>\approx</code>, <code>\prec</code>, <code>\preceq</code>,</li>
+<li><code>\inv</code> → <code>⁻¹</code>, <code>\T</code> → <code>ᵀ</code> (the transpose), <code>\N</code>, <code>\Z</code>, <code>\Q</code>, <code>\R</code>, <code>\C</code> → <code>ℕ</code>, <code>ℤ</code>, <code>ℚ</code>, <code>ℝ</code>, <code>ℂ</code>,</li>
+<li><code>\box</code>, <code>\b</code>, <code>\diamond</code>, <code>\d</code> (modal logic), <code>\vdash</code> → <code>⊢</code>, <code>\star</code> → <code>⋆</code> (group.kurt),</li>
+<li>the other symbols of <a href="#">§2</a> (<code>\bowtie</code>, <code>\otimes</code>, <code>\oplus</code>, ...) and the full Greek alphabet
+  (<code>\alpha</code>, <code>\Gamma</code>, ...).</li>
+</ul>
+<p>The standard LaTeX names work too: <code>\le</code>, <code>\ge</code>, <code>\ne</code>, <code>\lnot</code>, <code>\land</code>, <code>\wedge</code>, <code>\lor</code>, <code>\vee</code>,
+<code>\Rightarrow</code>, <code>\Leftrightarrow</code> and <code>\bot</code>. The replacement happens only for lines typed at the
+interactive prompt, not when Kurt reads a <code>.kurt</code> file. A saved proof file must contain the Unicode
+characters themselves, or the ASCII words. Every symbol of Kurt's theories has such a word, such as
+<code>union</code> for <code>∪</code> (<a href="../building-the-grammar/#sec-4-7">§4.7</a>), and a file's own symbol gets one with <code>alias</code>.</p>
 
 
 

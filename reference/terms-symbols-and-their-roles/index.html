@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/terms-symbols-and-their-roles/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/terms-symbols-and-their-roles/">
       
       
         <link rel="prev" href="../lexical-structure/">
@@ -698,7 +698,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -706,6 +706,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -806,96 +833,88 @@
 
 
 <h1 id="sec-3">3. Terms, symbols, and their roles<a class="headerlink" href="#sec-3" title="Permanent link">&para;</a></h1>
-<p>Every parsed term (<code>Expr</code> internally) is either a single symbol/number/
-string (a leaf) or an operator applied to one or more sub-terms. There is no
-separate "statement" syntax — a term <em>is</em> a formula once it's been checked
-to be a statement (<a href="../statements-terms-and-sorts/">§5</a>).</p>
+<p>Every parsed term (<code>Expr</code> in the implementation) is either a leaf or an operator applied to one or
+more terms. A leaf is a single symbol, number or string. There is no separate syntax for
+statements. A term <em>is</em> a formula once Kurt has checked that it is a statement (<a href="../statements-terms-and-sorts/">§5</a>). This section
+describes how a function is applied, which symbols are constants and which are variables, and which
+line declares what.</p>
 <h2 id="sec-3-1">3.1 Function application is just an infix operator<a class="headerlink" href="#sec-3-1" title="Permanent link">&para;</a></h2>
-<p>Space is a built-in infix operator (declared in the hard-coded
-<code>minimal.kurt</code>, see <a href="../building-the-theory/#sec-8-1">§8.1</a>), so <code>f x</code> means "<code>f</code> applied to <code>x</code>". A symbol
-without an <code>arity</code> is curried: <code>f x y</code> is one call, <code>(f x y)</code> (so <code>f x</code> is no
-subterm of it that a rule could rewrite). <code>(f x) y</code> is another term, <code>f x</code> applied to
-<code>y</code>, and so is <code>f(x)(y)</code>: glued brackets are read left to right, <code>F(h)(a)</code> is <code>(F(h))(a)</code>, a
-functional applied to a function, then to a point (a glued bracket after a space still binds first:
-<code>inv det(A)</code> is <code>inv (det(A))</code>). So a rule about <code>$g($x)</code> takes <code>f(x)</code> for <code>$g</code> in <code>f(x)(y)</code>. With a declared <code>arity</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>f</code>
-takes exactly that many arguments, and further ones apply to the result: with
-<code>arity f 2</code>, <code>f x y z</code> is <code>(f x y) z</code>, and <code>(f x) y</code> is an error, <code>f x</code> lacks an
-argument -- a forgotten argument or a misplaced bracket is caught. <code>f(x, y)</code> is
-something else: <code>f</code> applied to one argument, the pair <code>(x, y)</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>). Where a
-function is applied in steps as a term of its own, as in the lambda calculus, a
-theory writes application as an operator (lambda.kurt). This is also why you can write <code>not A</code> even though <code>not</code> is
-declared as a <code>prefix</code> operator elsewhere — a bare <code>symbol symbol</code>
-juxtaposition is space-application regardless.</p>
-<p>Function application binds more tightly than every other operator, as in
-mathematics: <code>f x + y</code> and <code>f(x) + y</code> are <code>(f x) + y</code>, and <code>s n in Nat</code> is
-<code>(s n) in Nat</code>. Parentheses only group, so <code>f(x)</code> is just <code>f x</code> -- with one
-difference: a bracket written directly after a symbol, without a space, makes
-one term that binds more tightly still. So <code>inv det(A)</code> is <code>inv (det A)</code> (while
-<code>inv det (A)</code> is <code>inv det A</code>, <code>inv</code> with the two arguments <code>det</code> and <code>A</code>), and in the
-condition of a binder,
-<code>∀ $x ∈ Perp(M) Q($x)</code> reads <code>Perp(M)</code> as one term. Glued brackets one after the other are read left to
-right: <code>f(a)(b)</code> is <code>(f(a))(b)</code>, as for a mapping that returns a mapping (<a href="#sec-3-1">§3.1</a>). <code>f(a, b)</code> is <code>f</code> applied to the pair <code>(a, b)</code> (a mapping on <code>A × B</code>),
-while <code>f a b</code> is a symbol with two arguments (<code>arity f 2</code>).</p>
+<p>Space is an infix operator, declared in the core <code>minimal.kurt</code> (<a href="../building-the-theory/#sec-8-1">§8.1</a>). So <code>f x</code> means "<code>f</code> applied
+to <code>x</code>". A symbol without an <code>arity</code> is curried, and <code>f x y</code> is one call, <code>(f x y)</code>. So <code>f x</code> is no
+subterm of it that a rule could rewrite. The term <code>(f x) y</code> is a different term, <code>f x</code> applied to
+<code>y</code>, and so is <code>f(x)(y)</code>. Brackets written directly after a term are read from left to right, so
+<code>F(h)(a)</code> is <code>(F(h))(a)</code>, a functional applied to a function and then to a point. A rule about
+<code>$g($x)</code> therefore takes <code>f(x)</code> for <code>$g</code> in <code>f(x)(y)</code>.</p>
+<p>With a declared <code>arity</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>f</code> takes that many arguments, and further ones apply to the
+result. With <code>arity f 2</code>, <code>f x y z</code> is <code>(f x y) z</code>, and <code>(f x) y</code> is an error because <code>f x</code> lacks an
+argument. So a forgotten argument or a misplaced bracket is caught. The term <code>f(x, y)</code> is something
+else: <code>f</code> applied to one argument, the pair <code>(x, y)</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>). Where a theory applies a function in
+steps as a term of its own, as in the lambda calculus, it writes application as an operator
+(lambda.kurt). A symbol next to a symbol is always application by space. This is why <code>not A</code> works
+although <code>not</code> is declared as a <code>prefix</code> operator.</p>
+<p>Function application binds more tightly than every other operator, as in mathematics. So <code>f x + y</code>
+and <code>f(x) + y</code> are <code>(f x) + y</code>, and <code>s n in Nat</code> is <code>(s n) in Nat</code>. Parentheses only group, so
+<code>f(x)</code> is the same as <code>f x</code>, with one difference. A bracket written directly after a symbol, without
+a space, makes one term that binds more tightly still. So <code>inv det(A)</code> is <code>inv (det A)</code>, while
+<code>inv det (A)</code> is <code>inv det A</code>, the symbol <code>inv</code> with the two arguments <code>det</code> and <code>A</code>. In the
+condition of a binder, <code>∀ $x ∈ Perp(M) Q($x)</code> reads <code>Perp(M)</code> as one term. Brackets written one
+after the other are read from left to right, so <code>f(a)(b)</code> is <code>(f(a))(b)</code>, as for a mapping that
+returns a mapping. The term <code>f(a, b)</code> is <code>f</code> applied to the pair <code>(a, b)</code>, a mapping on <code>A × B</code>.
+The term <code>f a b</code> is a symbol with two arguments (<code>arity f 2</code>).</p>
 <h2 id="sec-3-2">3.2 Constants vs. variables<a class="headerlink" href="#sec-3-2" title="Permanent link">&para;</a></h2>
-<p>Every symbol in a formula is exactly one of (before its first use, a symbol with only a shape
-or type declaration, <code>infix</code>, <code>arity</code>, <code>prop</code>, is neither yet, <a href="#sec-3-4">§3.4</a>):</p>
+<p>Every symbol in a formula is either a constant or a variable. Before its first use, a symbol with
+only a declaration of its shape or type, such as <code>infix</code>, <code>arity</code> or <code>prop</code>, is neither yet (<a href="#sec-3-4">§3.4</a>).</p>
+<p>A <em>constant</em> is one fixed object. It is declared with <code>const x</code>. A constant is also introduced by
+<code>let</code>, <code>pick</code>, <code>def</code> and <code>brackets</code>, and by the first use in a formula of a symbol that isn't a
+variable, one without a sigil and without <code>var</code>. After <code>use P c</code>, for example, both <code>P</code> and <code>c</code> are
+constants. The declaration <code>prop</code> only records the statement places of a symbol (<a href="../statements-terms-and-sorts/">§5</a>), not whether it
+is a constant. Kurt shows such a first use as an ordinary declaration in the output
+(<code>const P ; added constant</code>), also when the symbol already had a declaration of its syntax or type
+such as <code>infix P ...</code> or <code>prop P</code>. A symbol that was never declared is often a typo. With
+<code>--strict</code> (<a href="../running-kurt/">§1</a>), it is an error. For the usual slips Kurt gives a warning at the line that names the
+Kurt spelling or the theory. These slips are a notation of another language (<code>!=</code>, <code>-&gt;</code>, <code>&lt;=&gt;</code>,
+<code>:=</code>, <code>by</code>) and a symbol that a theory of Kurt declares (<code>≤</code> needs <code>load number</code>). With <code>--strict</code>
+the warning is part of the error.</p>
+<p>A <em>variable</em> may stand for any object. It is declared with <code>var x</code>. Once the role of a symbol is
+fixed on a level (<a href="../blocks-and-natural-deduction/">§9</a> describes blocks and levels), it cannot change on that level. Declaring
+<code>const x</code> and then <code>var x</code> fails, and so does the reverse. A symbol that is a constant inside a
+block can be an undecided symbol outside it, once the block closes and its constants go out of
+scope.</p>
+<p>A <code>var</code> needs no <code>let</code> in a proof. A <code>show</code> about declared variables is a claim for all of them, and
+its proof works with them as they are. The keyword <code>let</code> is for a fresh object, like a <code>const</code>
+(<a href="../blocks-and-natural-deduction/#sec-9-2">§9.2</a>). After <code>var x, y</code>, the claim <code>show x &gt; y implies not x = y</code> is proved by <code>assume x &gt; y</code>,
+<code>assume x = y</code> and so on, directly. The regression test is <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/var-needs-no-let.kurt"><code>proofs/debug/var-needs-no-let.kurt</code></a>.</p>
+<p>A sort may stand before the names. The declaration <code>var real x, y, z</code> declares the variables <code>x</code>,
+<code>y</code> and <code>z</code> and gives them the sort <code>real</code>. It is <code>var x, y, z</code> followed by <code>real x, y, z</code> (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>). In
+the same way, <code>const real c, d</code> is <code>const c, d</code> and <code>real c, d</code>. Only this plain form is allowed: a
+sort in front of the list, with no places. The line <code>real x 0</code> is the sort line of <a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a> itself.</p>
+<p>Kurt handles variables and constants by five rules:</p>
 <ul>
-<li>a <strong>constant</strong> — one fixed, specific object, declared with <code>const x</code>, or
-  implicitly whenever it's introduced by <code>let</code>/<code>pick</code>/<code>def</code>/<code>brackets</code>, or
-  the first time a symbol that isn't a variable (no sigil, no <code>var</code>) is used in a formula (e.g.
-  after <code>use P c</code>, both <code>P</code> and <code>c</code> are constants; <code>prop</code> only records
-  the statement places of a symbol, see <a href="../statements-terms-and-sorts/">§5</a>, not whether it is a constant). Such a
-  first use is shown as an ordinary declaration in the output (<code>const P ;
-  added constant</code>), including when the symbol already had a syntax or
-  type declaration such as <code>infix P ...</code> or <code>prop P</code>. A wholly undeclared
-  symbol is often a typo; with <code>--strict</code> (<a href="../running-kurt/">§1</a>), it is an error instead. For the usual slips -- a notation of another language
-  (<code>!=</code>, <code>-&gt;</code>, <code>&lt;=&gt;</code>, <code>:=</code>, <code>by</code>) or a symbol that a theory of Kurt declares (<code>≤</code>: <code>load number</code>) -- a warning at the line says the
-  Kurt spelling or the theory (with <code>--strict</code> it is part of the error). Or</li>
-<li>a <strong>variable</strong> — may stand for arbitrary objects, declared with <code>var x</code>.</li>
+<li><em>A variable stands for anything.</em> A <code>use</code>, <code>def</code> or <code>todo</code> with a variable in it is a <em>schema</em>,
+  which the search instantiates by matching. So <code>use $a = $a</code> gives <code>c = c</code> for every term <code>c</code>. A
+  variable is written with a sigil, <code>$x</code> for a term and <code>%A</code> for a formula, or as a plain name
+  declared with <code>var x</code>, which means the same. The theories write <code>var n, m</code> and then
+  <code>use n + 0 = n</code>, as a textbook would. Kurt shows the schema it reads from such names. After
+  <code>var x</code>, the line <code>use ∃ z (R z x)</code> gives <code>; schema: ∃ z (R z $x)</code>. Kurt warns when a <code>use</code> only
+  relates declared variables, since <code>use a &lt;= b</code> with <code>var a, b</code> says that every number is below
+  every number.</li>
+<li><em>A constant stands for one object.</em> The declaration <code>const c</code> declares it. The keywords <code>let</code>,
+  <code>pick</code> and <code>def</code> introduce one, and so does the first use of an undeclared name.</li>
+<li><em>Inside a block, a variable can be held fixed.</em> The line <code>let x</code> makes <code>x</code> an arbitrary but fixed
+  object for the block. Here <code>x</code> is a new name or a declared <code>var x</code>. The line <code>let $x</code> is a type
+  error, since a <code>$</code> name is always a variable. Closing the block gives the <code>∀</code> (<a href="../blocks-and-natural-deduction/#sec-9-2">§9.2</a>). The
+  variables of an assumption are fixed inside it in the same way. In <code>assume P $x</code>, <code>$x</code> is one
+  object throughout the block.</li>
+<li><em><code>load</code> exports no variable.</em> The <code>var n</code> of a loaded file stays its own, and its schemas arrive
+  with internal variables (<code>$$07</code>). So the loader's <code>n</code> is free for anything. A declared <code>var</code> of the
+  loader can't be a constant of a loaded file, or the other way round (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §7).</li>
+<li><em>Variables are never a value of each other's binders.</em> A <code>$T</code> under a binder over <code>$i</code> stands for
+  a term that doesn't depend on <code>$i</code>. The exception is a rule that uses <code>$T</code> only under that binder
+  or with a substitution for <code>$i</code>, as in <code>sum $i ($a, $b) $T</code> (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §8.10).</li>
 </ul>
-<p>Once a symbol's role is fixed <em>on a given level</em> (see <a href="../blocks-and-natural-deduction/">§9</a> on blocks/levels),
-it cannot be changed in either direction on that level: declaring <code>const x</code>
-then <code>var x</code> fails, and so does the reverse. A symbol that is a constant
-inside a block can still be an ordinary (as-yet-undecided) symbol outside
-it, once the block closes and its constants go out of scope.</p>
-<p><strong>A <code>var</code> needs no <code>let</code> in a proof.</strong> A <code>show</code> about declared variables is a claim for all of
-them, and its proof works with them as they are: no <code>let x, y</code> first (that is for a <code>const</code>-like
-fresh object, <a href="../blocks-and-natural-deduction/#sec-9-2">§9.2</a>). After <code>var x, y</code>, <code>show x &gt; y implies not x = y</code> is proved by <code>assume x &gt; y</code>,
-<code>assume x = y</code>, ... directly (regression test: <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/var-needs-no-let.kurt"><code>proofs/debug/var-needs-no-let.kurt</code></a>).</p>
-<p><strong>A sort with the names.</strong> <code>var real x, y, z</code> declares the variables <code>x</code>, <code>y</code>, <code>z</code> and gives them the sort <code>real</code>: it is
-<code>var x, y, z</code> followed by <code>real x, y, z</code> (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>); <code>const real c, d</code> is <code>const c, d</code> and <code>real c, d</code> the same way. Only the plain
-form: a sort in front of the list, no places (<code>real x 0</code> is the sort line of <a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a> itself).</p>
-<p><strong>How Kurt handles variables:</strong></p>
-<ul>
-<li>A variable stands for anything: a <code>use</code>, <code>def</code> or <code>todo</code> with a variable
-  in it is a <em>schema</em>, which the search instantiates by matching -- <code>use $a
-  = $a</code> gives <code>c = c</code> for every term <code>c</code>. A variable is written with a sigil,
-  <code>$x</code> for a term and <code>%A</code> for a formula -- or as a plain name declared with
-  <code>var x</code>, which is the same thing in nicer clothes: the theories write <code>var
-  n, m</code> and then <code>use n + 0 = n</code>, as a textbook would. Kurt shows the schema
-  it reads from such names (<code>var x</code>, then <code>use ∃ z (R z x)</code> gives <code>; schema: ∃ z (R z $x)</code>), and warns when a <code>use</code> only relates
-  declared variables (<code>use a &lt;= b</code> with <code>var a, b</code> says every number is
-  below every number).</li>
-<li>A constant stands for one object. <code>const c</code> declares it; <code>let x</code>, <code>pick c</code>
-  and <code>def</code> introduce one; so does the first use of an undeclared name.</li>
-<li>Inside a block, a variable can be held fixed: <code>let x</code> (a new name, or a
-  declared <code>var x</code>; <code>let $x</code> is a type error, a <code>$</code> name is always a variable) makes it an arbitrary but fixed object for the block,
-  and closing the block gives the <code>∀</code> (<a href="../blocks-and-natural-deduction/#sec-9-2">§9.2</a>); an assumption's variables are
-  fixed inside it the same way (<code>assume P $x</code>: one <code>$x</code> throughout the block).</li>
-<li><code>load</code> exports no variable: a loaded file's <code>var n</code> stays its own, and its
-  schemas arrive with internal variables (<code>$$07</code>), so the loader's <code>n</code> is
-  free for anything. A declared <code>var</code> of the loader can't be a constant of a
-  loaded file, or the other way round (<a href="../goal-directed-proof/">§7</a> of <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>).</li>
-<li>Variables are never a value of each other's binders: a <code>$T</code> under a binder
-  over <code>$i</code> stands for a term that doesn't depend on <code>$i</code>, unless the rule
-  only ever uses it under that binder or with a substitution for <code>$i</code>
-  (<code>sum $i ($a, $b) $T</code>; <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §8.10).</li>
-</ul>
-<p>The alternative -- variables only with a sigil, no <code>var</code> -- was weighed and
-rejected: it would make the theories and the proofs uglier for a tidiness
-that the warning and the <code>; schema:</code> output already give.</p>
-<p><strong>The sigils, in one place.</strong> A variable written with a sigil is a variable by its name alone,
-everywhere, without a declaration:</p>
+<p>Kurt has variables with plain names as well as variables with a sigil, so that theories and proofs
+read like mathematics. The warning above and the output <code>; schema:</code> show how such a line is read.
+A variable written with a sigil is a variable by its name alone, everywhere, without a declaration:</p>
 <table>
 <thead>
 <tr>
@@ -922,40 +941,39 @@ everywhere, without a declaration:</p>
 </tr>
 </tbody>
 </table>
-<p>There are two kinds, <code>$</code> and <code>%</code>, because a statement is not an object (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>): a term and a statement are never a value of the same variable, so the sigil
-says which a variable stands for. <code>$$</code> is a <code>$</code> that isn't tied to one sort.</p>
-<p><em>A sigil and the sorts</em> (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>). A term variable has a sort like every symbol: <code>$x</code> ranges over the
-objects of its sort and of the smaller sorts, and the sigil doesn't say which. The sort comes from
-a declaration (<code>real $x</code> or <code>var real x</code>, <code>set $A</code>), from a place of an operator where it is used
-(<code>$x + 1</code> is a number, <code>$x ∈ $A</code> takes an element of any sort on the left, a set on the right) or
-from <code>default real</code> of the file; without any of them it is <code>any</code>, the sort of all objects, so
-<code>$x</code> is any object. A statement variable <code>%A</code> has no sort: it is not an object. <code>$$x</code> is the one
-exception, a variable that has no sort of its own: a rule with a binder <code>∀ $$x ...</code> is
-<em>polymorphic</em> (polysorted): each use of the rule takes the sort of the binder it is matched with
-(<code>∀ n (...)</code> over the numbers, <code>∀ A (...)</code> over the sets), once per use (the rule can't mix two
-sorts). Because of that, <code>$$x</code> may occur only in its binder, in <code>sub</code>s and as a side of <code>=</code>. There is no other
-sigil: <code>@x</code> is a scanning error. A plain name declared with <code>var</code> is a variable too (a term
-variable, or a statement variable with <code>prop</code>, <a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>).</p>
-<p>Symbols starting with <code>$</code> or <code>%</code> are <strong>always</strong> variables: <code>const $x</code> is an
-error ("symbol <code>$x</code> starts with <code>$</code>, so it is always a variable and can not
-be declared a constant"); <code>var $x</code> is accepted and changes nothing, and a
-<code>$x</code> never becomes a constant by its first use. They exist specifically to write <em>axiom schemas</em> in <code>use</code> lines,
-where <code>$x</code> stands for an arbitrary term (e.g. <code>use $a = $a</code>)
-and <code>%A</code> stands for an arbitrary statement (e.g. <code>use %A and %B
-implies %A</code>); mixing them up is a type error (<code>$A implies $A</code>), and no
-step gives a <code>$</code>-variable a formula or a <code>%</code>-variable a term as its value
-(the search refuses it, the kernel checks it again). <code>let</code> fixes a term
-only (<code>let %A</code> is a type error): a statement variable needs
-no <code>let</code>, in a proof it stays the same statement, and an <code>assume</code> holds it
-fixed in its block (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>). You'll see <code>$</code>-variables and <code>%</code>-variables throughout every
-<code>.kurt</code> theory file under <a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a>.</p>
+<p>There are two kinds, <code>$</code> and <code>%</code>, because a statement is not an object (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>). A term and a
+statement are never the value of the same variable, so the sigil says which one a variable stands
+for. The sigil <code>$$</code> is a <code>$</code> that isn't tied to one sort.</p>
+<p>A term variable has a sort like every symbol (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>). The variable <code>$x</code> ranges over the objects of
+its sort and of the smaller sorts, and the sigil doesn't say which sort this is. The sort comes from
+a declaration (<code>real $x</code>, <code>var real x</code>, <code>set $A</code>), from a place of an operator where the variable is
+used, or from <code>default real</code> of the file. In <code>$x + 1</code>, <code>$x</code> is a number. In <code>$x ∈ $A</code>, the left side
+takes an element of any sort and the right side a set. Without any of these, the sort is <code>any</code>, the
+sort of all objects, so <code>$x</code> is any object. A statement variable <code>%A</code> has no sort, since it is not
+an object.</p>
+<p>The variable <code>$$x</code> is the one exception, a variable without a sort of its own. A rule with a binder
+<code>∀ $$x ...</code> is <em>polymorphic</em> (polysorted). Each use of the rule takes the sort of the binder it is
+matched with, such as <code>∀ n (...)</code> over the numbers or <code>∀ A (...)</code> over the sets, once per use. So
+the rule can't mix two sorts. For this reason, <code>$$x</code> may occur only in its binder, in <code>sub</code>s and as
+a side of <code>=</code>. There is no other sigil, and <code>@x</code> is a scanning error. A plain name declared with
+<code>var</code> is a variable too, a term variable, or a statement variable with <code>prop</code> (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>).</p>
+<p>Symbols that start with <code>$</code> or <code>%</code> are always variables. The declaration <code>const $x</code> is an error
+("symbol <code>$x</code> starts with <code>$</code>, so it is always a variable and can not be declared a constant").
+The declaration <code>var $x</code> is accepted and changes nothing, and a <code>$x</code> never becomes a constant by
+its first use. These symbols are there to write <em>axiom schemas</em> in <code>use</code> lines. In them, <code>$x</code> stands
+for any term, as in <code>use $a = $a</code>, and <code>%A</code> for any statement, as in <code>use %A and %B implies %A</code>.
+Mixing them up is a type error (<code>$A implies $A</code>). No step gives a <code>$</code> variable a formula as its
+value, or a <code>%</code> variable a term. The search refuses this, and the kernel checks it again. The
+keyword <code>let</code> fixes a term only, so <code>let %A</code> is a type error. A statement variable needs no <code>let</code>.
+In a proof it stays the same statement, and an <code>assume</code> holds it fixed in its block (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>). Every
+<code>.kurt</code> theory file under <a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a> uses <code>$</code> variables and <code>%</code> variables.</p>
 <h2 id="sec-3-3">3.3 What "new" means<a class="headerlink" href="#sec-3-3" title="Permanent link">&para;</a></h2>
-<p>Because there's no separate declaration step for most symbols, <code>const</code>/
-<code>var</code>/<code>prop</code> mostly exist to be explicit, to catch typos (redeclaring the
-same symbol raises an error -- a repeated <code>var x</code> is accepted and changes nothing), and to control what "new" means for keywords
-that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code>pick</code>, <code>brackets</code>).</p>
+<p>Most symbols need no declaration. So <code>const</code>, <code>var</code> and <code>prop</code> are mainly there to be explicit and
+to catch typos. Declaring the same symbol again raises an error, except that a repeated <code>var x</code> is
+accepted and changes nothing. The declarations also control what "new" means for the keywords that
+require a fresh symbol: <code>def</code>, <code>let</code>, <code>pick</code> and <code>brackets</code>.</p>
 <h2 id="sec-3-4">3.4 Who declares what: the rules in one place<a class="headerlink" href="#sec-3-4" title="Permanent link">&para;</a></h2>
-<p>Most symbols are declared by using them. What each kind of line does to a symbol:</p>
+<p>Most symbols are declared by using them. The table says what each kind of line does to a symbol:</p>
 <table>
 <thead>
 <tr>
@@ -1022,60 +1040,65 @@ that require a genuinely fresh symbol (<code>def</code>, <code>let</code>, <code
 </tr>
 </tbody>
 </table>
-<p>Further rules:</p>
+<p>Six further rules complete the table:</p>
 <ul>
-<li><strong>The prop signature comes from the first use</strong> (<a href="../statements-terms-and-sorts/">§5</a>), unless declared with <code>prop</code>: a symbol
-  at a statement place is a statement (<code>use P a</code> makes <code>P</code> one, <code>a</code> not), an operator whose
-  arguments are statements gets these places. Each inferred signature is reported as a valid
-  declaration, for example <code>prop P 0 ; added statement places</code>, before the line that uses the
-  symbol first: written there in the file, these lines declare the same.</li>
-<li><strong>Declare before the first use.</strong> After it, <code>const</code>, <code>var</code>, <code>prop</code>, a user sort, <code>arity</code>, <code>infix</code>,
-  <code>prefix</code>, <code>postfix</code> for that symbol are errors ("already used in a formula"): the formula was
-  read with what was known then.</li>
-<li><strong>Syntax and meaning are separate.</strong> Fixity, arity, <code>prop</code>, and optional sorts say how a symbol is parsed and
-  typed; they deliberately do not decide whether it is a constant or a variable. <code>binder</code>,
-  <code>flat</code>, <code>sym</code>, <code>chain</code> and calculator bindings do decide: their behavior belongs to one fixed
-  operator, so Kurt makes it a constant and prints the implied declaration. A variable operator
-  may still have fixity, arity and a prop signature, as <code>group.kurt</code>'s schematic <code>⋆</code> does.</li>
-<li><strong>The variable of a binder.</strong> Without a condition, <code>∀ x (...)</code> binds <code>x</code> (a new name or a
-  variable; it doesn't become a constant). The bound variable is written as a plain name, <code>∀ x (x = x)</code>,
-  <code>∃ x &gt; 0 P(x)</code>: it needs no declaration and no sigil, and a <code>$</code> on it (<code>∀ $x ($x = $x)</code>) is accepted but
-  not needed. The sigils <code>$</code> and <code>%</code> are for the <em>free</em> variables of a rule (<code>use $a + 0 = $a</code>,
-  <code>use %A ⇒ %A</code>), where they say "for any term" or "for any statement"; a free plain name is a constant. With a condition, it binds the first symbol of the
-  condition, as written, that is new or a variable and not bound by an enclosing binder:
-  <code>x</code> in <code>∀ x &gt; 0 (...)</code>, <code>x</code> in <code>∀ c &lt; x (...)</code> with a constant <code>c</code>, <code>$x</code> in <code>∀ (P $x) (...)</code>
-  with a predicate <code>P</code>, <code>x</code> in <code>∀ (0 &lt; e) (∀ (e &lt; x) ...)</code>. Kurt decides it when it reads the
-  line and stores it with the condition (<a href="../building-the-grammar/#sec-4-4">§4.4</a>), so the binder binds the same variable for the
-  rest of the file -- also when a block closes and its constants are free again. A condition
-  without such a symbol is an error ("has no variable to bind").</li>
-<li><strong><code>load</code></strong> brings the symbols that the exported facts need and the ones the file declares at
-  its top level without <code>local</code> (<a href="../building-the-theory/#sec-8-2">§8.2</a>), with their declarations.</li>
-<li><strong><code>--strict</code></strong> (<a href="../running-kurt/">§1</a>) keeps all these rules but one: the first use of a symbol that wasn't
-  declared at all (neither by a line of the table nor by an earlier use) is an error, not a new
-  constant. A declaration like <code>prop Q</code> or <code>notation _⋆_ 50 50</code> counts. (It also refuses <code>use</code>,
-  <code>todo</code>, <code>flat</code>, <code>sym</code> and <code>builtin</code> outside the trusted theories, and a <code>chain</code> there needs its rules proved, <a href="../building-the-grammar/#sec-4-6">§4.6</a>.)</li>
+<li><em>The statement places come from the first use</em> (<a href="../statements-terms-and-sorts/">§5</a>), unless <code>prop</code> declares them. A symbol at a
+  statement place is a statement, so <code>use P a</code> makes <code>P</code> one and <code>a</code> not. An operator whose
+  arguments are statements gets these places. Kurt reports each inferred signature as a valid
+  declaration, such as <code>prop P 0 ; added statement places</code>, before the line that uses the symbol
+  first. Written there in the file, these lines declare the same.</li>
+<li><em>Declare before the first use.</em> After the first use, <code>const</code>, <code>var</code>, <code>prop</code>, a user sort,
+  <code>arity</code>, <code>infix</code>, <code>prefix</code> and <code>postfix</code> for that symbol are errors ("already used in a
+  formula"), because the formula was read with what was known then.</li>
+<li><em>Syntax and meaning are separate.</em> Fixity, arity, <code>prop</code> and the optional sorts say how a symbol
+  is parsed and typed. They don't decide whether it is a constant or a variable. The declarations
+  <code>binder</code>, <code>flat</code>, <code>sym</code>, <code>chain</code> and the bindings of the calculator do decide. Their behaviour
+  belongs to one fixed operator, so Kurt makes it a constant and prints the implied declaration. A
+  variable operator may still have fixity, arity and statement places, as the schematic <code>⋆</code> of
+  <code>group.kurt</code> has.</li>
+<li><em>The variable of a binder.</em> Without a condition, <code>∀ x (...)</code> binds <code>x</code>, a new name or a variable,
+  which doesn't become a constant. The bound variable is written as a plain name, as in
+  <code>∀ x (x = x)</code> and <code>∃ x &gt; 0 P(x)</code>. It needs no declaration and no sigil. A <code>$</code> on it, as in
+  <code>∀ $x ($x = $x)</code>, is accepted but not needed. The sigils <code>$</code> and <code>%</code> are for the <em>free</em> variables
+  of a rule (<code>use $a + 0 = $a</code>, <code>use %A ⇒ %A</code>), where they mean "for any term" or "for any
+  statement". A free plain name is a constant. With a condition, the binder binds the first symbol
+  of the condition, as written, that is new or a variable and not bound by an enclosing binder. This
+  is <code>x</code> in <code>∀ x &gt; 0 (...)</code>, <code>x</code> in <code>∀ c &lt; x (...)</code> with a constant <code>c</code>, <code>$x</code> in <code>∀ (P $x) (...)</code>
+  with a predicate <code>P</code>, and <code>x</code> in <code>∀ (0 &lt; e) (∀ (e &lt; x) ...)</code>. Kurt decides this when it reads the
+  line and stores it with the condition (<a href="../building-the-grammar/#sec-4-4">§4.4</a>). So the binder binds the same variable for the rest
+  of the file, also when a block closes and its constants are free again. A condition without such
+  a symbol is an error ("has no variable to bind").</li>
+<li><em><code>load</code></em> brings the symbols that the exported facts need, and the symbols that the file declares
+  at its top level without <code>local</code> (<a href="../building-the-theory/#sec-8-2">§8.2</a>), with their declarations.</li>
+<li><em><code>--strict</code></em> (<a href="../running-kurt/">§1</a>) keeps all these rules but one. The first use of a symbol that wasn't declared
+  at all, neither by a line of the table nor by an earlier use, is an error and not a new constant.
+  A declaration like <code>prop Q</code> or <code>notation _⋆_ 50 50</code> counts. Strict mode also refuses <code>use</code>,
+  <code>todo</code>, <code>flat</code>, <code>sym</code> and <code>builtin</code> outside the trusted theories, and a <code>chain</code> there needs its
+  rules proved (<a href="../building-the-grammar/#sec-4-6">§4.6</a>).</li>
 </ul>
-<p><strong>Variables, constants and binders in one place</strong> (the four rules):</p>
+<p>Four rules sum up variables, constants and binders:</p>
 <ol>
-<li><strong>A variable is ad hoc or declared.</strong> <code>$x</code> (a term), <code>%A</code> (a statement) and <code>$$x</code> are variables by
-   their name and need no declaration; a plain name is a variable after <code>var x</code>. A plain name that
-   is neither declared nor a variable is a constant from its first use on a formula.</li>
-<li><strong><code>let</code> and <code>pick</code> introduce a constant, and take only a new symbol.</strong> The name is new (never
-   used as a constant) or a declared <code>var x</code>, which becomes a constant of the block. They refuse an
+<li><em>A variable is ad hoc or declared.</em> The names <code>$x</code> (a term), <code>%A</code> (a statement) and <code>$$x</code> are
+   variables by their name and need no declaration. A plain name is a variable after <code>var x</code>. A
+   plain name that is neither declared nor a variable is a constant from its first use in a formula.</li>
+<li><em><code>let</code> and <code>pick</code> introduce a constant, and take only a new symbol.</em> The name is new, never used
+   as a constant, or a declared <code>var x</code>, which becomes a constant of the block. They refuse an
    existing constant ("already a constant and can not be declared freshly again"), a name that an
-   enclosing <code>assume</code> fixed, and an ad hoc variable: <code>let $x</code>, <code>let %A</code> and <code>pick $x with ...</code> are type
-   errors, because a <code>$</code> or <code>%</code> name is always a variable (as <code>const $x</code> is an error). A claim with free
-   <code>$</code>-variables needs no <code>let</code>: they are one arbitrary object in its proof, and so is a <code>var</code>.
-   <code>pick</code> works the same as <code>let</code>, and <code>pick x, y, z with F</code> picks several witnesses (<a href="../blocks-and-natural-deduction/#sec-9-3">§9.3</a>).</li>
-<li><strong>A binder binds a variable or a new symbol, never a constant.</strong> <code>∀ x</code>, <code>sum i</code>, <code>lim v</code> bind a
-   plain name that is new (it needs no declaration and stays undeclared), a declared <code>var</code>, or a
-   <code>$x</code>; a constant is refused ("first arg of binding operator must not be constant ... give the bound
-   variable another name"). Names fixed by an enclosing block (<code>let</code>, <code>pick</code>, <code>assume</code>) count as constants there.</li>
-<li><strong><code>sub $x $a A</code> is a binder over <code>$x</code> with two extra rules</strong>: its first argument must be a
-   variable (<code>$x</code> or a declared <code>var x</code>), not a new symbol; it is written only in <code>use</code> and <code>def</code>
-   (in a claim, write the result of the substitution); and it is never nested.</li>
+   enclosing <code>assume</code> fixed, and an ad hoc variable. So <code>let $x</code>, <code>let %A</code> and <code>pick $x with ...</code> are
+   type errors, because a <code>$</code> or <code>%</code> name is always a variable, as <code>const $x</code> is an error. A claim
+   with free <code>$</code> variables needs no <code>let</code>. They are one arbitrary object in its proof, and so is a
+   <code>var</code>. The keyword <code>pick</code> works like <code>let</code>, and <code>pick x, y, z with F</code> picks several witnesses
+   (<a href="../blocks-and-natural-deduction/#sec-9-3">§9.3</a>).</li>
+<li><em>A binder binds a variable or a new symbol, never a constant.</em> The binders <code>∀ x</code>, <code>sum i</code> and
+   <code>lim v</code> bind a plain name that is new, a declared <code>var</code>, or a <code>$x</code>. A new name needs no
+   declaration and stays undeclared. A constant is refused ("first arg of binding operator must not
+   be constant ... give the bound variable another name"). Names fixed by an enclosing block (<code>let</code>,
+   <code>pick</code>, <code>assume</code>) count as constants there.</li>
+<li><em><code>sub $x $a A</code> is a binder over <code>$x</code> with three more rules.</em> Its first argument must be a
+   variable (<code>$x</code> or a declared <code>var x</code>), not a new symbol. It is written only in <code>use</code> and <code>def</code>.
+   In a claim, one writes the result of the substitution. And it is never nested.</li>
 </ol>
-<p><a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/20-constants-variables-and-declarations.kurt"><code>tutorial/20-constants-variables-and-declarations.kurt</code></a> shows these rules, one at a time.</p>
+<p>The lesson <a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/20-constants-variables-and-declarations.kurt"><code>tutorial/20-constants-variables-and-declarations.kurt</code></a> shows these rules one at a time.</p>
 
 
 

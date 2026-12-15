@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/">
       
       
       
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#the-kurt-programming-language-reference" class="md-skip">
+        <a href="#the-kurt-proof-language-reference" class="md-skip">
           Skip to content
         </a>
       
@@ -615,7 +615,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -623,6 +623,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -670,22 +697,25 @@
 
 
 
-<h1 id="the-kurt-programming-language-reference">The Kurt Programming Language Reference<a class="headerlink" href="#the-kurt-programming-language-reference" title="Permanent link">&para;</a></h1>
-<p><strong>Author:</strong> Stefan Harmeling (implementation); this reference describes the current behaviour of <a href="https://github.com/harmeling/kurt-lang/blob/main/src/kurt/kurt.py"><code>src/kurt/kurt.py</code></a>.</p>
+<h1 id="the-kurt-proof-language-reference">The Kurt Proof Language Reference<a class="headerlink" href="#the-kurt-proof-language-reference" title="Permanent link">&para;</a></h1>
+<p>Kurt is a proof language in which a proof is readable, structured and automatically checked. The
+paper <a href="https://arxiv.org/abs/2612.20362">arXiv:2612.20362</a> introduces the language and its design.
+The code is on <a href="https://github.com/harmeling/kurt-lang">GitHub</a>. The
+<a href="https://www.kurt-lang.org">playground</a> runs Kurt in the browser, without installing anything.</p>
+<p>This reference was written by AI coding agents (Anthropic's Claude, in Claude Code) at the direction of
+Stefan Harmeling, the author of Kurt. He reviews the changes but has not checked every line. The reference
+describes the current behaviour of <a href="https://github.com/harmeling/kurt-lang/blob/main/src/kurt/kurt.py"><code>src/kurt/kurt.py</code></a>.</p>
 <hr />
-<p>This is a reference for the current behaviour of Kurt: what each keyword
-does, what the grammar allows, and what is and isn't checked. It describes
-things as they are, not as they're planned to become. The logic itself -- which symbols are variables,
-when a line follows, what a block proves, what crosses a file boundary, who may postulate -- is
-specified in <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md"><code>kurt-spec.md</code></a>, short and normative. To learn Kurt hands-on, start with the tutorial,
-<a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/00-check-a-proof-file.kurt"><code>tutorial/00-check-a-proof-file.kurt</code></a>, or the keyword lessons, <a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/00-true.kurt"><code>keywords/00-true.kurt</code></a>, instead; this
-document is for looking things up once you already know roughly what you're
-looking for.</p>
-<p>Every claim below was checked against the interpreter while writing this
-document (<code>kurt &lt;file&gt;.kurt</code>, or <code>kurt</code> interactively), not just read out of
-the source.</p>
+<p>This reference describes Kurt as it is: what each keyword does, what the grammar allows and what is
+checked. Plans are not part of it. The logic itself is specified in <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md"><code>kurt-spec.md</code></a>, which is short
+and normative. It says which symbols are variables, when a line follows, what a block proves, what
+crosses a file boundary and who may state axioms. To learn Kurt, start with the tutorial
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/tutorial/00-check-a-proof-file.kurt"><code>tutorial/00-check-a-proof-file.kurt</code></a>) or the keyword lessons (<a href="https://github.com/harmeling/kurt-lang/blob/main/keywords/00-true.kurt"><code>keywords/00-true.kurt</code></a>). This
+document is for looking things up once you know roughly what you are looking for.</p>
+<p>Every claim below was checked against the interpreter while this document was written, with
+<code>kurt FILE.kurt</code> or in the interactive shell. None was only read out of the source code.</p>
 <hr />
-<p>This site is generated from <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-ref.md"><code>doc/kurt-ref.md</code></a> of Kurt 0.14.1. Try Kurt in the browser: <a href="https://harmeling.github.io/kurt-web/">the playground</a>.</p>
+<p>This site is generated from <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-ref.md"><code>doc/kurt-ref.md</code></a> of Kurt 0.14.1. Try Kurt in the browser: <a href="https://www.kurt-lang.org/">the playground</a>.</p>
 
 
 

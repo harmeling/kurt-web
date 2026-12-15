@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/the-goal-of-kurt/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/the-goal-of-kurt/">
       
       
         <link rel="prev" href="..">
@@ -351,6 +351,199 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="0.1 Where Kurt goes beyond many-sorted first-order logic">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#schematic-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schematic variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sorts-their-order-and-overloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorts, their order and overloading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#names-that-nobody-declared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names that nobody declared
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#binders-with-conditions-lists-and-a-binding-power" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Binders with conditions, lists and a binding power
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#substitution-in-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substitution in rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#equality-modulo-flat-and-sym" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Equality modulo flat and sym
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exact-computation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exact computation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operator-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#statements-are-not-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Statements are not terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partial-functions-are-total" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partial functions are total
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Definitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#natural-deduction-blocks-and-chains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Natural-deduction blocks and chains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-certificate-for-each-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A certificate for each step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#theories-are-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Theories are files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#visible-gaps-and-errors-as-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visible gaps and errors as tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-budgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time budgets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-to-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export to Lean
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -665,7 +858,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -673,6 +866,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -720,6 +940,199 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="0.1 Where Kurt goes beyond many-sorted first-order logic">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#schematic-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Schematic variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sorts-their-order-and-overloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sorts, their order and overloading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#names-that-nobody-declared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names that nobody declared
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#binders-with-conditions-lists-and-a-binding-power" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Binders with conditions, lists and a binding power
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#substitution-in-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substitution in rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#equality-modulo-flat-and-sym" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Equality modulo flat and sym
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#exact-computation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exact computation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operator-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#statements-are-not-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Statements are not terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partial-functions-are-total" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partial functions are total
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Definitions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#natural-deduction-blocks-and-chains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Natural-deduction blocks and chains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-certificate-for-each-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A certificate for each step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#theories-are-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Theories are files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#visible-gaps-and-errors-as-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visible gaps and errors as tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-budgets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time budgets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-to-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export to Lean
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -741,153 +1154,181 @@
 
 <h1 id="sec-0">0. The goal of Kurt<a class="headerlink" href="#sec-0" title="Permanent link">&para;</a></h1>
 <p>People who write programs can run their code and find out within seconds whether it does what
-they meant. A proof on paper lacks this loop: a reader checks it, often days later. Proof
+they meant. A proof on paper lacks this loop. A reader checks it, often days later. Proof
 assistants give immediate feedback, but the proofs they check are often hard to read. Kurt is a
 proof language in which a proof is readable, structured and checked at the same time. Each line
 states one claim. Blocks for assumptions, cases, arbitrary objects and witnesses are indented, so
 the structure of the argument is visible on the page. Kurt checks every line and says why it
-holds, or which premise is missing. There are no tactics or rule names to learn: Kurt finds the
+holds, or which premise is missing. There are no tactics or rule names to learn. Kurt finds the
 rules in the theories the proof loads.</p>
 <p>Kurt is made for the reader of a proof, whether the proof comes from a person or a machine. As
 machines get better at finding proofs, it matters more that people can read and understand them,
 one step at a time. A checker that only answers <em>accepted</em> says that a claim holds, not why. Kurt's
-output explains the proof line by line, and <code>--foundation</code> (<a href="../running-kurt/">§1</a>) says on what a theorem rests: its
-axioms, definitions, admitted steps and computed steps. Whoever writes proofs, or learns to write
-them, gets the feedback that tests give to programmers. The message for a failed line names the
-rules that came closest and their missing premises. It tells the writer what to add next, a person
-or an AI agent alike (most of the larger proofs in <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/classics"><code>proofs/classics/</code></a> and <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/mafi1"><code>proofs/mafi1/</code></a> were
-written by agents this way).</p>
-<p>Lean, Isabelle, Coq, Mizar, Metamath and others exist to formalize substantial mathematics: large
-libraries, strong automation, decades of engineering behind each. Kurt does not compete with them
-on that, and measured against that goal it looks small. Its goal is the readable proof.</p>
-<p>That goal is why Kurt's search finds and reports <em>one</em> inference step per line (<a href="../the-theory/#sec-6-1">§6.1</a>), rather than
-letting a tactic or an automated solver jump from premises to a conclusion in one call. A tactic
-that closes a goal in one step can save real work, but the file does not contain the steps it took
-for a reader to check. One step need not be a small step: a lemma, proved earlier or stated with
-<code>use</code>, makes a long argument a single step. So the writer chooses how much detail a proof shows
-(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/infinitely-many-primes-short.kurt"><code>proofs/classics/infinitely-many-primes-short.kurt</code></a> is Euclid's proof at the length of the proof on
-paper). What Kurt rules out is a step that the file does not show. It is the discipline of refusing
-to write "clearly" or "obviously" in a proof on paper, made the checked default.</p>
-<p>The price is real and stays real: no large library of already-formalized mathematics, and limited
-automation. The kernel itself (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §7) is independent of the <em>search's reasoning</em>.
-Unification, substitution, alpha-equivalence and binder handling are separately implemented in the
-kernel and cross-tested against the search's versions. But both still call the same parser, and
-the same <code>flat</code>/<code>sym</code>/<code>calc</code> rules for when two terms count as equal. A bug in either of those would
-fool the search and the kernel identically, which the kernel's own independent checks can't catch.
-Metamath's and HOL Light's kernels keep that part inside (or checked by) their own minimal trusted
-core instead, so it isn't shared with whatever found the proof. Kurt traded this for a checker
-whose logic, grammar and notation are readable <code>.kurt</code> files, not as a stage on the way to becoming
-a system like those. The export to Lean (<code>--lean</code>, <a href="../running-kurt/">§1</a>) is an independent check of a whole proof
-from outside.</p>
+output explains the proof line by line. The option <code>--foundation</code> (<a href="../running-kurt/">§1</a>) says what a theorem rests
+on: its axioms, definitions, admitted steps and computed steps. Whoever writes proofs, or learns to
+write them, gets the feedback that tests give to programmers. The message for a failed line names
+the rules that came closest and their missing premises. It tells the writer what to add next,
+whether the writer is a person or an AI agent. Most of the larger proofs in <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/classics"><code>proofs/classics/</code></a> and
+<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/mafi1"><code>proofs/mafi1/</code></a> were written by agents in this way.</p>
+<p>Lean, Isabelle, Coq, Mizar, Metamath and other systems formalize large parts of mathematics. They
+have large libraries and strong automation. Kurt does not compete with them in this. Its goal is
+the readable proof.</p>
+<p>For this goal, Kurt finds and reports <em>one</em> inference step per line (<a href="../the-theory/#sec-6-1">§6.1</a>). A tactic or an
+automated solver could go from the premises to a conclusion in one call. Such a tactic can save
+work, but the file then does not contain the steps for a reader to check. One step need not be a
+small step. A lemma, proved earlier or stated with <code>use</code>, makes a long argument a single step. So
+the writer chooses how much detail a proof shows. The file
+<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/infinitely-many-primes-short.kurt"><code>proofs/classics/infinitely-many-primes-short.kurt</code></a>, for example, has Euclid's proof at the length
+of the proof on paper. Kurt only rules out a step that the file does not show. This is the rule of
+not writing "clearly" or "obviously" in a proof on paper, checked by the machine.</p>
+<p>Kurt has no large library of formalized mathematics, and its automation is limited. Its kernel
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §7) does not depend on how the search reasons. The kernel has its own
+unification, substitution, alpha-equivalence and handling of binders, which tests compare with the
+search's versions. Both still call the same parser and the same rules of <code>flat</code>, <code>sym</code> and <code>calc</code>
+for when two terms count as equal. A bug in one of these would fool the search and the kernel in
+the same way, and the kernel's own checks could not catch it. The kernels of Metamath and HOL Light
+keep this part inside their own small trusted core, so it is not shared with what found the proof.
+Kurt instead keeps its logic, grammar and notation in readable <code>.kurt</code> files. The export to Lean
+(<code>--lean</code>, <a href="../running-kurt/">§1</a>) checks a whole proof again from outside.</p>
 <h2 id="sec-0-1">0.1 Where Kurt goes beyond many-sorted first-order logic<a class="headerlink" href="#sec-0-1" title="Permanent link">&para;</a></h2>
-<p>The logic under Kurt is classical first-order logic with equality and sorts (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md"><code>doc/kurt-spec.md</code></a>; the
-soundness argument is in <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §8). Everything below is <em>added</em> to that core, or changes
-how it is used. For each: what it is for, what it buys, what it costs, and the alternative that Kurt did not choose (a plain many-sorted logic,
-another proof assistant, or leaving the addition out).</p>
-<p><strong>Schematic variables (<code>%A</code>, <code>$x</code>, <code>$$x</code>; <a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>, <a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>).</strong> A fact's free variables stand for all its
-instances; <code>%A</code> ranges over statements, <code>$x</code> over terms of a sort, <code>$$x</code> over terms of any sort.
-<em>Use:</em> modus ponens, induction, the rules of <code>∀</code> and <code>∃</code> are one line of Kurt each, not meta-theorems.
-<em>Pro:</em> the rules of logic are readable and are data, like the rest of a theory. <em>Con:</em> no model
-interprets <code>%A</code>: a fact with <code>%A</code> is read as the set of its instances, so the soundness argument is about
-instances, and a wrong rule that a user adds with <code>use</code> can make a theory inconsistent (the kernel checks
-steps, not axioms; <code>--foundation</code> lists what a fact rests on). <em>Alternative:</em> rules are meta-level objects of
-a Hilbert- or natural-deduction system written outside the language.</p>
-<p><strong>Sorts, their order and overloading (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>).</strong> <code>sort complex real</code>, <code>real _+_ 0 1 2</code>: a subsort is a subset;
-an operator may have several signatures along one chain of sorts; a symbol's sort is that of its first
-sorted use, and then final; a file may set one <code>default</code> (once, at its top level). <em>Use:</em> type errors without proofs, and <code>+</code> for
-<code>real</code> and <code>complex</code> alike. <em>Pro:</em> a rule written once holds at every sort (<code>$$x</code>). <em>Con:</em> the user must know
-that a sort is final once used; only chains, no retracts and no subsorts defined by a property (<code>Pos ⊂ real</code>
-is a set, not a sort); the checker needs the sorts of every symbol (inferred, but sometimes a <code>set A</code> is
-needed before the first use). <em>Alternative:</em> a single sort, with the sorts as unary predicates (<code>Real x</code>), or
-a type theory.</p>
-<p><strong>Variables that nobody declared (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>, <a href="../terms-symbols-and-their-roles/#sec-3-4">§3.4</a>).</strong> A name in a claim that no <code>var</code>/<code>const</code>/<code>prop</code>/<code>sort</code>
-declaration covers is added as a constant (or, in a statement place, a statement) at its first use, and
-<code>let</code>/<code>pick</code> introduce constants in blocks. <em>Use:</em> a proof reads like the proof on paper. <em>Pro:</em> no
-declaration boilerplate. <em>Con:</em> a typo is a new constant (<code>--strict</code> makes it an error; the replay output
-lists what was added). <em>Alternative:</em> every symbol declared with its sort before use.</p>
-<p><strong>Binders with conditions, lists and a binding power (<a href="../building-the-grammar/#sec-4-4">§4.4</a>).</strong> <code>∀ x &gt; 0 P</code>, <code>∃ x ∈ A, y ∈ B P</code>,
-<code>sum k (1, n) f(k)</code>; <code>binder SYMBOL POWER</code> says how far the body reaches, <code>nested</code> that a list of variables
-nests. <em>Use:</em> the notation of mathematics on paper, and the same for <code>sum</code>, <code>lim</code>, <code>integral</code>, <code>{x ∈ A | P}</code>. <em>Pro:</em>
-conditioned quantifiers have rules of their own (<code>∀ x &gt; 0</code>), so a step is not "unfold the condition, then
-instantiate". <em>Con:</em> each binder's rules are axioms of its theory (the audit lists them); the condition
-syntax is a convention the parser must agree on with the kernel (it does, one implementation). <em>Alternative:</em>
-only plain binders, with the condition written out in the body, as <code>∀ x (x &gt; 0 ⇒ P)</code>.</p>
-<p><strong>Substitution in rules (<code>sub</code>, <a href="../the-theory/#sec-6-2">§6.2</a>).</strong> Capture-avoiding substitution may be written in a rule schema,
-<code>sub x t P</code>. <em>Use:</em> induction, the quantifier rules and <code>∃</code>-introduction as single lines. <em>Pro:</em> these
-rules are stated exactly once, in the language. <em>Con:</em> <code>sub</code> is only allowed in <code>use</code> and <code>def</code> (in a claim
-it would only stand for its own result), and capture-avoidance is a part of the kernel to trust
-(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md"><code>doc/kurt-soundness.md</code></a> §3). <em>Alternative:</em> substitution as a meta-operation in the implementation.</p>
-<p><strong>Equality modulo <code>flat</code> and <code>sym</code> (<a href="../building-the-grammar/#sec-4-5">§4.5</a>).</strong> An operator may be declared associative and commutative;
-two terms are the same step if their normal forms are. <em>Use:</em> <code>a + (b + c)</code> and <code>(c + b) + a</code> need no proof.
-<em>Pro:</em> no step blocked by bracketing or order. <em>Con:</em> the parser and the kernel share these normal forms:
-a bug there would fool both (<a href="#">§0</a> above); the declarations must be true of the operator (a <code>sym</code> on <code>-</code>
-would make a theory inconsistent: the loaded theories declare only laws they prove or audit). <em>Alternative:</em>
-rewrite with the laws of associativity and commutativity, one line each, which a theory gets in Kurt too
-by not declaring <code>flat</code> and <code>sym</code>.</p>
-<p><strong>Exact computation (<code>calc on</code>, once at the top level of a file, <a href="../session-toggles-and-output/">§10</a>).</strong> Numerals are computed exactly (integers, fractions, powers), a fact that
-computes to the goal closes it, and <code>2 + 3 &lt; 6</code> needs no proof. <em>Use:</em> the arithmetic of a proof stays
-out of sight, as on paper. <em>Pro:</em> readable proofs. <em>Con:</em> the kernel recomputes every such step, so it
-contains a calculator (its own part of the trusted code); only the operations of the calculator count
-(<code>CALCULATOR_OPERATIONS</code>), so a computation is never a surprise but the list is a boundary the user meets.
-<em>Alternative:</em> a theory of numerals with axioms for every sum and product, or a decision procedure. The
-first is Kurt without <code>calc on</code>, the default.</p>
-<p><strong>Operator variables (<a href="../statements-terms-and-sorts/#sec-5-4">§5.4</a>).</strong> <code>var ⋆</code>, with <code>notation _⋆_ 70 70</code>, stands for an operator; a definition
-with an operator parameter, <code>group(G, _⋆_, e, ι_)</code>, unfolds into first-order formulas about the operator
-it is given. <em>Use:</em> algebraic structures without namespaces and without type classes. <em>Pro:</em> the definition
-of a group is one definition for all groups. <em>Con:</em> an operator is not an object, so the structure itself
-cannot be quantified over (no "for every group"; one writes a rule per theory); a schema, not a formula.
-<em>Alternative:</em> quantifying over operations (second-order logic), or a theory parametrized by its operations
-and instantiated per structure (Isabelle's locales, Lean's structures and type classes).</p>
-<p><strong>Statements are not terms (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>).</strong> Statement places are declared (<code>prop</code>); a statement is not an
-object; binders range over terms; there is no choice operator (ε), and the one description operator, logic.kurt's
-<code>the x P(x)</code>, says something only where exactly one x has P(x) (<a href="../building-the-grammar/#sec-4-4">§4.4</a>). <em>Use:</em> the logic stays
-first-order. <em>Pro:</em> every step is a fact about objects, and the soundness argument stays short. <em>Con:</em>
-no <code>Prop</code>-valued functions, no <code>if P then a else b</code>, no <code>ε</code>; some proofs on paper need a theory
-(the characteristic function by cases). <em>Alternative:</em> the higher-order encodings (<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/logic-encodings"><code>proofs/logic-encodings/</code></a>).</p>
-<p><strong>Partial functions are total (<code>a / 0</code>).</strong> <code>a / 0</code> is some object, and the rules carry the conditions:
-<code>b ≠ 0 ⇒ (a / b) * b = a</code>. <em>Pro:</em> no sort of the nonzero numbers, no hidden assumption (as in Lean).
-<em>Con:</em> <code>1 / 0</code> is some number that nothing is known about, and a writer who forgets the condition finds the rule does not
-apply -- the failure explanation says which condition is missing. <em>Alternative:</em> a sort of nonzero numbers, or
-a guard in every term.</p>
-<p><strong>Definitions (<a href="../the-theory/#sec-6-2">§6.2</a>).</strong> <code>def</code> is a conservative extension and is checked (a new symbol, no recursion
-through itself, the body's free variables are the parameters); <code>def</code> in a block is local to it. <em>Pro:</em>
-a definition can not make a theory inconsistent. <em>Con:</em> no recursive definitions (<a href="../known-gaps/#sec-11-1">§11.1</a>: a recursive function is
-introduced by its equations as <code>use</code> axioms in a theory, with a Lean proof or as an <code>axiom</code> in the audit).
-<em>Alternative:</em> an inductive-definition principle in the logic.</p>
-<p><strong>Natural-deduction blocks and chains (<a href="../blocks-and-natural-deduction/">§9</a>, <a href="../building-the-grammar/#sec-4-6">§4.6</a>).</strong> <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code>, <code>proof</code>/<code>qed</code>
-mirror the rules of natural deduction; a chain <code>a = b</code>, <code>&lt; c</code> is a calculation. <em>Use:</em> a proof is
-laid out the way a person writes it. <em>Pro:</em> the indentation is the structure; a block closed wrongly is a
-layout error. <em>Con:</em> the layout is part of the syntax (a writer must learn it), and a statement that
-runs over several lines needs an open bracket or an operator at the end of the line (<a href="../lexical-structure/#sec-2-1">§2.1</a>). <em>Alternative:</em>
-a linear list of formulas with line numbers and justifications.</p>
-<p><strong>Search with a certificate for each step (<code>derive_expr</code>, <code>kernel_verify</code>; <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a>).</strong> The
-search finds <em>one</em> step per line and the kernel checks it again without search; a step it rejects stops
-the file. <em>Use:</em> immediate feedback for each line without trusting the search. <em>Pro:</em> the trusted part
-is small (kernel plus parser), and the failure explanation can use the search freely. <em>Con:</em> a second
-implementation of unification, substitution and alpha-equivalence has to be kept in step with the
-search (the differential run and the fuzzer exist for that), and a single step is all the search
-offers (no tactics; deliberate, <a href="#">§0</a>). <em>Alternative:</em> tactics and a proof term, as in Lean or Coq.</p>
-<p><strong>Theories are files (<code>load</code>, <code>local</code>, <a href="../building-the-theory/">§8</a>).</strong> Rules, grammar, sorts and notation live in <code>.kurt</code> files
-that a proof loads; only labelled facts and the symbols they need cross a file boundary. <em>Pro:</em> the logic
-is data, a reader can open, read and change it, and no theory is built into the program. <em>Con:</em> no
-namespaces (<a href="../known-gaps/#sec-11-2">§11.2</a>), so the syntax of a symbol is declared by one file only (another file may add
-signatures, as complex.kurt does for <code>+</code>); the load time of a theory is a cost for
-every file that uses it (<code>load number</code> takes a few seconds). <em>Alternative:</em> a built-in library with fixed names.</p>
-<p><strong>Visible gaps and errors as tests (<code>todo</code>, <code>expect</code>, <code>--foundation</code>, <a href="../the-theory/#sec-6-3">§6.3</a>, <a href="../blocks-and-natural-deduction/#sec-9-6">§9.6</a>).</strong> An unfinished step is
-admitted visibly and every report lists it; an <code>expect "ProofError"</code> checks that an error happens; each
-fact reports what it rests on. <em>Pro:</em> an unfinished proof can not pass for a finished one; a rule of
-the checker has a regression test written in Kurt. <em>Con:</em> a <code>todo</code> is a hole the whole file depends on
-until it is filled; nothing prevents a writer from leaving one (every report and <code>--foundation</code> list them, and <code>--strict</code> counts them). <em>Alternative:</em>
-<code>sorry</code> that only a warning shows.</p>
-<p><strong>Budgets (<a href="../running-kurt/">§1</a>).</strong> The search for a line has a time budget (60 s on the command line, 30 s in the editors);
-a line that runs out of it fails with a <code>ResourceError</code>, neither proved nor refuted. <em>Pro:</em> a check always
-ends; a garbled statement can not hang an editor. <em>Con:</em> a proof that needs more time fails on a slow
-machine until the budget is raised (<code>--budget</code>); a <code>ResourceError</code> is no verdict. <em>Alternative:</em> no limit.</p>
-<p><strong>Export to Lean (<code>--lean</code>).</strong> A checked proof is exported as Lean, step by step from its certificates;
-the rules of a theory with a <code>lean</code> line are theorems, the others axioms. <em>Use:</em> a second, independent
-check, and the audit of the theories. <em>Con:</em> not every file exports (finite sets, some linear algebra,
-<code>sorry</code>); the export is checked by Lean 4 with Mathlib, a toolchain the user may not have. <em>Alternative:</em> the
-checker alone.</p>
+<p>The logic under Kurt is classical first-order logic with equality and sorts. The file
+<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md"><code>doc/kurt-spec.md</code></a> specifies it, and <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a> §8 gives the soundness argument. Each
+part below is added to that core or changes how it is used. For each part, this section says what
+it is for, what it gives, what it costs and which alternative Kurt did not choose. The alternatives
+are a plain many-sorted logic, another proof assistant, or leaving the addition out.</p>
+<h3 id="schematic-variables">Schematic variables<a class="headerlink" href="#schematic-variables" title="Permanent link">&para;</a></h3>
+<p>Schematic variables (<code>%A</code>, <code>$x</code>, <code>$$x</code>, <a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>, <a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>) stand for all instances of a fact. The variable
+<code>%A</code> ranges over statements, <code>$x</code> over the terms of a sort and <code>$$x</code> over terms of any sort. With
+them, modus ponens, induction and the rules of <code>∀</code> and <code>∃</code> are one line of Kurt each, not
+meta-theorems. The rules of logic are readable and are data, like the rest of a theory. No model
+interprets <code>%A</code>. A fact with <code>%A</code> is read as the set of its instances, so the soundness argument is
+about instances. A wrong rule that a user adds with <code>use</code> can make a theory inconsistent, because
+the kernel checks steps, not axioms. The option <code>--foundation</code> lists what a fact rests on. The
+alternative is rules as meta-level objects of a Hilbert or natural-deduction system, written
+outside the language.</p>
+<h3 id="sorts-their-order-and-overloading">Sorts, their order and overloading<a class="headerlink" href="#sorts-their-order-and-overloading" title="Permanent link">&para;</a></h3>
+<p>Sorts (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>) are declared as in <code>sort complex real</code> and <code>real _+_ 0 1 2</code>. A subsort is a subset. An
+operator may have several signatures along nested sorts. A symbol gets the sort of its first sorted
+use, and this sort is final. A file may set one <code>default</code> sort, once, at its top level. Sorts give
+type errors without proofs, and they let <code>+</code> work for <code>real</code> and <code>complex</code> alike. A rule written
+once with <code>$$x</code> holds at every sort. The user must know that a sort is final once used. Sorts form
+only chains. There are no retracts and no subsorts defined by a property, so <code>Pos ⊂ real</code> is a set,
+not a sort. The checker needs the sort of every symbol. It infers them, but sometimes a declaration
+such as <code>set A</code> is needed before the first use. The alternatives are a single sort with the sorts
+as unary predicates (<code>Real x</code>), or a type theory.</p>
+<h3 id="names-that-nobody-declared">Names that nobody declared<a class="headerlink" href="#names-that-nobody-declared" title="Permanent link">&para;</a></h3>
+<p>A name in a claim that no <code>var</code>, <code>const</code>, <code>prop</code> or <code>sort</code> declaration covers becomes a constant at
+its first use (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>, <a href="../terms-symbols-and-their-roles/#sec-3-4">§3.4</a>). In a statement place it becomes a statement. The keywords <code>let</code> and
+<code>pick</code> introduce constants in blocks. So a proof reads like the proof on paper, without lines of
+declarations. A typo, however, becomes a new constant. With <code>--strict</code> it is an error, and the
+output lists what was added. The alternative is to declare every symbol with its sort before its
+first use.</p>
+<h3 id="binders-with-conditions-lists-and-a-binding-power">Binders with conditions, lists and a binding power<a class="headerlink" href="#binders-with-conditions-lists-and-a-binding-power" title="Permanent link">&para;</a></h3>
+<p>Binders (<a href="../building-the-grammar/#sec-4-4">§4.4</a>) take conditions and lists, as in <code>∀ x &gt; 0 P</code>, <code>∃ x ∈ A, y ∈ B P</code> and
+<code>sum k (1, n) f(k)</code>. The declaration <code>binder SYMBOL POWER</code> says how far the body reaches, and
+<code>nested</code> says that a list of variables nests. This gives the usual mathematical notation, also for
+<code>sum</code>, <code>lim</code>, <code>integral</code> and <code>{x ∈ A | P}</code>. A quantifier with a condition has rules of its own
+(<code>∀ x &gt; 0</code>), so a step does not first unfold the condition and then instantiate. Each binder's
+rules are axioms of its theory, and the audit lists them. The syntax of the conditions is a
+convention on which the parser and the kernel must agree. They do, because there is one
+implementation of it. The alternative is plain binders only, with the condition written out in
+the body, as in <code>∀ x (x &gt; 0 ⇒ P)</code>.</p>
+<h3 id="substitution-in-rules">Substitution in rules<a class="headerlink" href="#substitution-in-rules" title="Permanent link">&para;</a></h3>
+<p>A rule schema may contain the capture-avoiding substitution <code>sub x t P</code> (<a href="../the-theory/#sec-6-2">§6.2</a>). With it, induction,
+the quantifier rules and <code>∃</code>-introduction are single lines, stated once in the language. The
+operator <code>sub</code> is allowed only in <code>use</code> and <code>def</code>, since in a claim it would only stand for its own
+result. Capture avoidance is a part of the kernel that must be trusted (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md"><code>doc/kurt-soundness.md</code></a> §3).
+The alternative is substitution as an operation of the implementation, outside the language.</p>
+<h3 id="equality-modulo-flat-and-sym">Equality modulo <code>flat</code> and <code>sym</code><a class="headerlink" href="#equality-modulo-flat-and-sym" title="Permanent link">&para;</a></h3>
+<p>An operator may be declared associative (<code>flat</code>) and commutative (<code>sym</code>, <a href="../building-the-grammar/#sec-4-5">§4.5</a>). Two terms then
+count as the same if their normal forms are the same. So <code>a + (b + c)</code> and <code>(c + b) + a</code> need no
+proof, and no step is blocked by brackets or by the order of the arguments. The parser and the
+kernel share these normal forms, so a bug there would fool both (<a href="#">§0</a>). The declarations must be true
+of the operator. A <code>sym</code> on <code>-</code> would make a theory inconsistent. The standard theories declare
+only laws that they prove or that the audit lists. The alternative is to rewrite with the laws of
+associativity and commutativity, one line each. A theory gets this in Kurt too, by not declaring
+<code>flat</code> and <code>sym</code>.</p>
+<h3 id="exact-computation">Exact computation<a class="headerlink" href="#exact-computation" title="Permanent link">&para;</a></h3>
+<p>With <code>calc on</code>, once at the top level of a file (<a href="../session-toggles-and-output/">§10</a>), Kurt computes numerals exactly: integers,
+fractions and powers. A fact that computes to the goal closes it, and <code>2 + 3 &lt; 6</code> needs no proof.
+The arithmetic of a proof stays out of sight, as on paper. The kernel computes every such step
+again, so it contains a calculator, which is its own part of the trusted code. Only the operations
+of the calculator count (<code>CALCULATOR_OPERATIONS</code>). So a computation never surprises, but the list is
+a limit the user meets. The alternatives are a theory of numerals with an axiom for every sum and
+product, or a decision procedure. The first is Kurt without <code>calc on</code>, which is the default.</p>
+<h3 id="operator-variables">Operator variables<a class="headerlink" href="#operator-variables" title="Permanent link">&para;</a></h3>
+<p>An operator variable such as <code>var ⋆</code> with <code>notation _⋆_ 70 70</code> stands for an operator (<a href="../statements-terms-and-sorts/#sec-5-4">§5.4</a>). A
+definition with an operator parameter, such as <code>group(G, _⋆_, e, ι_)</code>, unfolds into first-order
+formulas about the operator it is given. This gives algebraic structures without namespaces and
+without type classes. The definition of a group is one definition for all groups. An operator is
+not an object, so the structure itself cannot be quantified over. There is no "for every group",
+and one writes a rule per theory instead. Such a definition is a schema, not a formula. The
+alternatives are quantifying over operations, as in second-order logic, or a theory with its
+operations as parameters that is instantiated for each structure. Isabelle's locales and Lean's
+structures and type classes work in this way.</p>
+<h3 id="statements-are-not-terms">Statements are not terms<a class="headerlink" href="#statements-are-not-terms" title="Permanent link">&para;</a></h3>
+<p>Statement places are declared with <code>prop</code> (<a href="../statements-terms-and-sorts/#sec-5-1">§5.1</a>). A statement is not an object, and binders range
+over terms. There is no choice operator (ε). The one description operator, <code>the x P(x)</code> of
+logic.kurt, says something only where exactly one x has P(x) (<a href="../building-the-grammar/#sec-4-4">§4.4</a>). So the logic stays
+first-order. Every step is a fact about objects, and the soundness argument stays short. There are
+no functions with values in statements, no <code>if P then a else b</code> and no <code>ε</code>. Some proofs on paper
+need a theory for this, such as the characteristic function defined by cases. The alternative is
+the higher-order encodings of <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/logic-encodings"><code>proofs/logic-encodings/</code></a>.</p>
+<h3 id="partial-functions-are-total">Partial functions are total<a class="headerlink" href="#partial-functions-are-total" title="Permanent link">&para;</a></h3>
+<p>The term <code>a / 0</code> is some object, and the rules carry the conditions, as in
+<code>b ≠ 0 ⇒ (a / b) * b = a</code>. So there is no sort of the nonzero numbers and no hidden assumption,
+as in Lean. The number <code>1 / 0</code> is some number about which nothing is known. A writer who forgets
+the condition finds that the rule does not apply. The message for the failed line says which
+condition is missing. The alternatives are a sort of nonzero numbers, or a guard in every term.</p>
+<h3 id="definitions">Definitions<a class="headerlink" href="#definitions" title="Permanent link">&para;</a></h3>
+<p>A <code>def</code> is a conservative extension, and Kurt checks it (<a href="../the-theory/#sec-6-2">§6.2</a>). It introduces a new symbol, it
+does not recur through itself, and the free variables of its body are its parameters. A <code>def</code> in a
+block is local to the block. So a definition cannot make a theory inconsistent. There are no
+recursive definitions (<a href="../known-gaps/#sec-11-1">§11.1</a>). A recursive function is introduced in a theory by its equations as
+<code>use</code> axioms, with a Lean proof or as an <code>axiom</code> in the audit. The alternative is a principle of
+inductive definition in the logic.</p>
+<h3 id="natural-deduction-blocks-and-chains">Natural-deduction blocks and chains<a class="headerlink" href="#natural-deduction-blocks-and-chains" title="Permanent link">&para;</a></h3>
+<p>The keywords <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code> and <code>proof</code>/<code>qed</code> follow the rules of natural deduction
+(<a href="../blocks-and-natural-deduction/">§9</a>). A chain such as <code>a = b</code> followed by <code>&lt; c</code> is a calculation (<a href="../building-the-grammar/#sec-4-6">§4.6</a>). So a proof is laid out
+the way a person writes it. The indentation is the structure, and a block closed in the wrong place
+is an error of the layout. The layout is part of the syntax, so a writer must learn it. A statement
+that runs over several lines needs an open bracket or an operator at the end of the line (<a href="../lexical-structure/#sec-2-1">§2.1</a>).
+The alternative is a linear list of formulas with line numbers and justifications.</p>
+<h3 id="a-certificate-for-each-step">A certificate for each step<a class="headerlink" href="#a-certificate-for-each-step" title="Permanent link">&para;</a></h3>
+<p>The search finds <em>one</em> step per line, and the kernel checks it again without search
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md"><code>doc/kurt-kernel.md</code></a>). A step that the kernel rejects stops the file. So each line gets immediate
+feedback without trusting the search. The trusted part is small, the kernel and the parser, and the
+explanation of a failed line can use the search freely. The kernel has a second implementation of
+unification, substitution and alpha-equivalence, which must agree with the search. The
+differential run and the fuzzer test this. A single step is all that the search offers, and there
+are no tactics (<a href="#">§0</a>). The alternative is tactics and a proof term, as in Lean or Coq.</p>
+<h3 id="theories-are-files">Theories are files<a class="headerlink" href="#theories-are-files" title="Permanent link">&para;</a></h3>
+<p>Rules, grammar, sorts and notation are written in <code>.kurt</code> files that a proof loads (<a href="../building-the-theory/">§8</a>). Only
+labelled facts and the symbols they need cross a file boundary (<code>load</code>, <code>local</code>). So the logic is
+data that a reader can open, read and change, and no theory is built into the program. There are
+no namespaces (<a href="../known-gaps/#sec-11-2">§11.2</a>), so one file alone declares the syntax of a symbol. Another file may add
+signatures, as complex.kurt does for <code>+</code>. Each file that uses a theory pays its load time.
+<code>load number</code> takes a few seconds. The alternative is a library built into the program, with fixed
+names.</p>
+<h3 id="visible-gaps-and-errors-as-tests">Visible gaps and errors as tests<a class="headerlink" href="#visible-gaps-and-errors-as-tests" title="Permanent link">&para;</a></h3>
+<p>An unfinished step is admitted visibly with <code>todo</code> (<a href="../the-theory/#sec-6-3">§6.3</a>), and every report lists it. An
+<code>expect "ProofError"</code> checks that an error happens (<a href="../blocks-and-natural-deduction/#sec-9-6">§9.6</a>). Each fact reports what it rests on
+(<code>--foundation</code>). So an unfinished proof cannot pass for a finished one. A rule of the checker has
+a regression test written in Kurt. A <code>todo</code> is a gap on which the whole file depends until it is
+filled. Nothing prevents a writer from leaving one, but every report and <code>--foundation</code> list it,
+and <code>--strict</code> counts it. The alternative is a <code>sorry</code> that only a warning shows.</p>
+<h3 id="time-budgets">Time budgets<a class="headerlink" href="#time-budgets" title="Permanent link">&para;</a></h3>
+<p>The search for a line has a time budget (<a href="../running-kurt/">§1</a>), 60 seconds on the command line and 30 seconds in the
+editors. A line that runs out of it fails with a <code>ResourceError</code>. It is neither proved nor refuted.
+So a check always ends, and a garbled statement cannot make an editor hang. A proof that needs more
+time fails on a slow machine until the budget is raised with <code>--budget</code>. A <code>ResourceError</code> is no
+verdict. The alternative is no limit.</p>
+<h3 id="export-to-lean">Export to Lean<a class="headerlink" href="#export-to-lean" title="Permanent link">&para;</a></h3>
+<p>The option <code>--lean</code> exports a checked proof to Lean 4, step by step from its certificates. The
+rules of a theory with a <code>lean</code> line become theorems, the others axioms. This gives a second,
+independent check and the audit of the theories. Not every file can be exported yet. Finite sets,
+some linear algebra and the files with <code>sorry</code> are exceptions. Lean 4 with Mathlib checks the
+export, a set of tools the user may not have installed. The alternative is the checker alone.</p>
 
 
 

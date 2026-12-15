@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/goal-directed-proof/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/goal-directed-proof/">
       
       
         <link rel="prev" href="../the-theory/">
@@ -617,7 +617,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -625,6 +625,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -678,31 +705,24 @@
     <span class="o">...</span>
 <span class="k">qed</span>
 </code></pre></div>
-<p><code>show</code> states a goal without proving it yet; it must always be followed
-(immediately, or after other statements) by a matching <code>proof</code> — <code>proof</code>
-refuses to open if there's no pending <code>show</code> on the current level. Inside
-<code>proof</code>, you may write any number of intermediate steps, checked exactly
-like top-level statements. Closing the block <strong>re-derives the shown goal
-from scratch</strong>, using everything true at that point (not by comparing to
-the block's literal last line) — so a block whose last explicit line looks
-unrelated to the goal can still close successfully, as long as the goal
-happens to already be derivable by then. If the goal can't be (re-)derived,
-the block does not close: a <code>ProofError</code> at the <code>show</code> (where an editor
-marks it), saying where the proof ends and what is missing -- <code>the proof of
-`A and C` (line 4) ends at line 7 without reaching its goal -- can not
-derive `C`</code>, whether <code>qed</code> or a dedent closed it.</p>
-<p><code>qed</code> is optional: dedenting alone already closes a <code>proof</code> block the same
-way (<a href="../blocks-and-natural-deduction/">§9</a> covers dedent-based closing in general). Writing <code>qed</code> additionally
-checks that you really are closing a <code>proof</code> and not some other kind of
-block, and documents where the proof ends; either way, <code>qed</code> must line up
-with the indentation of the <code>proof</code>/<code>show</code> it's closing — dedenting is how
-Kurt knows how many nested blocks to close, and a single <code>qed</code> can close
-several at once this way. This is identical in a file and in the
-interactive shell — see <a href="../blocks-and-natural-deduction/">§9</a>'s introduction. The end of a file closes the
-blocks still open like a dedent; a proof whose goal isn't reached there is a
-<code>ProofError</code> at its <code>show</code>. A <code>qed</code> that isn't written is shown as a derived
-line right after the last line of the proof (<code>qed ; 7a by or-intro(7)</code>;
-in an editor, at that line).</p>
+<p>The keyword <code>show</code> states a goal without proving it yet. A matching <code>proof</code> must follow it, at once
+or after other statements, and <code>proof</code> refuses to open if there is no open <code>show</code> on the current
+level. Inside the <code>proof</code>, a proof may have any number of steps, each checked like a statement at
+the top level. Closing the block <em>derives the goal of the <code>show</code> again</em>, from everything true at
+that point. It doesn't compare the goal with the last line of the block. So a block whose last line
+looks unrelated to the goal still closes, as long as the goal can be derived by then. If the goal
+can't be derived, the block does not close. The error is a <code>ProofError</code> at the <code>show</code>, where an
+editor marks it, and it says where the proof ends and what is missing, as in
+<code>the proof of `A and C` (line 4) ends at line 7 without reaching its goal -- can not derive `C`</code>.
+This is so whether <code>qed</code> or a dedent closed the block.</p>
+<p>The <code>qed</code> is optional, since a dedent alone closes a <code>proof</code> block in the same way (<a href="../blocks-and-natural-deduction/">§9</a>). A written
+<code>qed</code> also checks that it closes a <code>proof</code> and not another kind of block, and it shows where the
+proof ends. Either way, <code>qed</code> must line up with the indentation of the <code>proof</code> or <code>show</code> that it
+closes. The dedent tells Kurt how many nested blocks to close, so one <code>qed</code> can close several at
+once. This is the same in a file and in the interactive shell (<a href="../blocks-and-natural-deduction/">§9</a>). The end of a file closes the
+blocks still open, like a dedent, and a proof whose goal isn't reached there is a <code>ProofError</code> at
+its <code>show</code>. A <code>qed</code> that isn't written is shown as a derived line right after the last line of the
+proof (<code>qed ; 7a by or-intro(7)</code>), and an editor shows it at that line.</p>
 
 
 

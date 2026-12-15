@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/statements-terms-and-sorts/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/statements-terms-and-sorts/">
       
       
         <link rel="prev" href="../building-the-grammar/">
@@ -544,6 +544,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#overloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overloading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#widening-a-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widening a place
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-table-of-sorts-per-operator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A table of sorts per operator
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -748,7 +781,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -756,6 +789,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -861,6 +921,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#overloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overloading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#widening-a-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Widening a place
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-table-of-sorts-per-operator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A table of sorts per operator
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -906,263 +999,294 @@
 
 
 <h1 id="sec-5">5. Statements, terms and sorts<a class="headerlink" href="#sec-5" title="Permanent link">&para;</a></h1>
+<p>Kurt separates statements from terms, and it may separate the terms further by sorts. This section
+describes the declaration <code>prop</code> of the statement places, the optional sorts with their order and
+overloading, why an operator is not an object, and the operator variables that take its place.</p>
 <h2 id="sec-5-1">5.1 Statements and terms: <code>prop</code><a class="headerlink" href="#sec-5-1" title="Permanent link">&para;</a></h2>
-<p>Kurt has two categories of expressions: <strong>statements</strong>, what is proved, assumed and combined with
-<code>∧ ∨ ¬ ⇒ ⇔ ∀ ∃</code>, and <strong>terms</strong>, the objects -- <code>any</code> and the sorts below it (<a href="#sec-5-2">§5.2</a>), which form a DAG
-(<code>field ⊂ ring</code> and <code>field ⊂ ordered</code> is fine; where two sorts meet, the meet must be one sort).
-<code>prop</code> declares which places take statements:</p>
+<p>Kurt has two categories of expressions. <em>Statements</em> are what is proved, assumed and combined with
+<code>∧ ∨ ¬ ⇒ ⇔ ∀ ∃</code>. <em>Terms</em> are the objects. Their sorts are <code>any</code> and the sorts below it (<a href="#sec-5-2">§5.2</a>), which
+form a directed graph without cycles. So <code>field ⊂ ring</code> together with <code>field ⊂ ordered</code> is fine.
+Where two sorts meet, their meet must be one sort. The declaration <code>prop</code> says which places take
+statements:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">prop</span> P<span class="p">,</span> Q              <span class="c1">; P and Q are statements (propositional constants)</span>
 <span class="kd">prop</span> even <span class="m">0</span>            <span class="c1">; `even n` is a statement: the result place 0</span>
 <span class="kd">prop</span> _<span class="o">∧</span>_ <span class="m">0</span> <span class="m">1</span> <span class="m">2</span>         <span class="c1">; `∧` takes two statements and is one (an operator by its shape)</span>
 <span class="kd">prop</span> _<span class="o">=</span>_ <span class="m">0</span>             <span class="c1">; `a = b` is a statement; its places 1 and 2 are terms</span>
 </code></pre></div>
-<p>Position <code>0</code> is the result, <code>1</code>, <code>2</code>, ... the arguments; <code>prop P</code> is short for <code>prop P 0</code>. The line says
-what it declared, one line per symbol (<code>prop P ; statement places declared</code>). Every
-place is a statement place or a term place: <strong>a place <code>prop</code> doesn't name is a term place.</strong></p>
-<p><strong>A statement is not an object:</strong> a statement at a term place is a type error --
-<code>c = (A ∧ B)</code>, <code>A ∈ M</code>, <code>f(A ∨ B)</code> for an <code>f</code> whose argument is a term -- and so is a term at a statement place. Statements are compared
-with <code>⇔</code>, not <code>=</code>. The search and the kernel agree (no step puts a statement in
-for a term variable), and what the Lean export says (statements are <code>Prop</code>, terms <code>Obj</code>).
-Truth values as objects (a function into {true, false}, a Boolean algebra) are terms of a sort of
-their own (<code>sort truth</code>), never statements.</p>
-<p><strong><code>prop</code> is no sort</strong>: <code>sort prop</code> and <code>sort any prop</code> are refused, <code>sort</code> doesn't list it, no term
-fits a statement place.</p>
-<p><strong>Statement variables.</strong> <code>%A</code> is a statement variable, by its sigil -- as <code>$x</code> is a term variable:
-in propositional logic, the propositional variable; in a rule of first-order logic it may contain
-the rule's term variables (<code>∀ $x %A</code> with <code>sub $x $t %A</code>). <code>var p</code> with <code>prop p</code> is the same with a
-plain name (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>). A statement variable is <strong>schematic</strong>: free in a <code>use</code> or a <code>show</code>, it says "for
-every statement" -- <code>use false implies %A</code>, <code>show %A ∨ ¬%A</code> -- and the search puts any statement in
-for it. <strong>Binders range over terms:</strong> <code>∀ p (p ∨ ¬p)</code> with a statement <code>p</code>, and
-<code>∀ %A ...</code>, are type errors -- nothing is lost, the schema says the same, and no file needed a
-statement bound inside a formula (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/binders-range-over-terms.kurt">proofs/soundness/binders-range-over-terms.kurt</a>). So <code>let</code>, the
-introduction of <code>∀</code>, fixes a term only: a proof about <code>%A</code> needs no <code>let</code> -- the claim's <code>%A</code> is one
-statement throughout the proof, an <code>assume</code> holds it fixed (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/let-fixes-a-term.kurt">proofs/soundness/let-fixes-a-term.kurt</a>).</p>
-<p><strong>First use.</strong> A new operator applied to statements gets those places at its first use, and that is
-final, like the first sorted use of <a href="#sec-5-2">§5.2</a> (<code>notation _xor_ 20 20</code>, then <code>A xor B</code> with statements <code>A</code>, <code>B</code>: <code>xor</code> takes two
-statements, <code>c xor d</code> with terms is then a type error); a new constant used as a statement becomes
-one. Kurt prints the declaration it inferred, for example <code>prop P 0 ; added statement places</code>,
-next to <code>const P ; added constant</code>. Use explicit <code>prop</code> declarations where stable vocabulary and
-early typo detection matter; <code>--strict</code> additionally rejects undeclared symbols.</p>
-<p>Only <code>use</code>/<code>show</code>/bare top-level claims are required to be statements overall (the error is "must
-be a statement"); a binder's body is what the binder says -- a statement for <code>∀</code>, <code>∃</code> and
-<code>{x ∈ A | F}</code>, a term for <code>sum</code>.</p>
+<p>Position <code>0</code> is the result, and <code>1</code>, <code>2</code>, ... are the arguments. The declaration <code>prop P</code> is short
+for <code>prop P 0</code>. The line says what it declared, one line per symbol
+(<code>prop P ; statement places declared</code>). Every place is a statement place or a term place. A place
+that <code>prop</code> doesn't name is a term place.</p>
+<p>A statement is not an object. A statement at a term place is a type error, as in <code>c = (A ∧ B)</code>,
+<code>A ∈ M</code> or <code>f(A ∨ B)</code> for an <code>f</code> whose argument is a term. So is a term at a statement place.
+Statements are compared with <code>⇔</code>, not with <code>=</code>. The search and the kernel agree on this, since no
+step puts a statement in for a term variable. The Lean export says the same, with statements as
+<code>Prop</code> and terms as <code>Obj</code>. Truth values as objects, such as a function into {true, false} or a
+Boolean algebra, are terms of a sort of their own (<code>sort truth</code>), never statements. The word <code>prop</code>
+is no sort. The declarations <code>sort prop</code> and <code>sort any prop</code> are refused, <code>sort</code> doesn't list it,
+and no term fits a statement place.</p>
+<p>The variable <code>%A</code> is a statement variable by its sigil, as <code>$x</code> is a term variable. In
+propositional logic it is the propositional variable. In a rule of first-order logic it may contain
+the rule's term variables, as in <code>∀ $x %A</code> with <code>sub $x $t %A</code>. A <code>var p</code> with <code>prop p</code> is the same
+with a plain name (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>). A statement variable is <em>schematic</em>. Free in a <code>use</code> or a <code>show</code>, it says
+"for every statement", as in <code>use false implies %A</code> and <code>show %A ∨ ¬%A</code>. The search puts any
+statement in for it.</p>
+<p>Binders range over terms. So <code>∀ p (p ∨ ¬p)</code> with a statement <code>p</code> and <code>∀ %A ...</code> are type errors.
+Nothing is lost by this, since the schema says the same, and no file has needed a statement bound
+inside a formula (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/binders-range-over-terms.kurt">proofs/soundness/binders-range-over-terms.kurt</a>). So <code>let</code>, the introduction of
+<code>∀</code>, fixes a term only. A proof about <code>%A</code> needs no <code>let</code>. The claim's <code>%A</code> is one statement
+throughout the proof, and an <code>assume</code> holds it fixed (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/let-fixes-a-term.kurt">proofs/soundness/let-fixes-a-term.kurt</a>).</p>
+<p>A new operator applied to statements gets these places at its first use, and this is final, as the
+first sorted use is in <a href="#sec-5-2">§5.2</a>. After <code>notation _xor_ 20 20</code>, the term <code>A xor B</code> with statements <code>A</code>
+and <code>B</code> makes <code>xor</code> take two statements, and <code>c xor d</code> with terms is then a type error. A new
+constant used as a statement becomes one. Kurt prints the declaration it inferred, such as
+<code>prop P 0 ; added statement places</code>, next to <code>const P ; added constant</code>. Explicit <code>prop</code>
+declarations help where a stable vocabulary and the early detection of typos matter. With
+<code>--strict</code>, undeclared symbols are errors too.</p>
+<p>Only the lines of <code>use</code> and <code>show</code> and the bare claims at the top level must be statements as a
+whole. The error is "must be a statement". The body of a binder is what the binder says: a
+statement for <code>∀</code>, <code>∃</code> and <code>{x ∈ A | F}</code>, and a term for <code>sum</code>.</p>
 <h2 id="sec-5-2">5.2 Optional user sorts<a class="headerlink" href="#sec-5-2" title="Permanent link">&para;</a></h2>
-<p>General sorts are optional. A theory that declares none has only the two categories of <a href="#sec-5-1">§5.1</a>,
-statements and terms (all of sort <code>any</code>).</p>
-<p>Declare any additional categories a theory needs:</p>
+<p>Sorts are optional. A theory that declares none has only the two categories of <a href="#sec-5-1">§5.1</a>, statements
+and terms, with all terms of the sort <code>any</code>. A theory declares the further categories it needs:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">sort</span> nat<span class="p">,</span> vec
 nat a<span class="p">,</span> b
 vec v<span class="p">,</span> w
 </code></pre></div>
-<p>Each new sort name becomes a declaration keyword with the same positional notation as <code>prop</code>:</p>
+<p>Each new sort name becomes a declaring keyword with the same notation of positions as <code>prop</code>:</p>
 <div class="highlight"><pre><span></span><code>nat _<span class="o">+</span>_ <span class="m">0</span> <span class="m">1</span> <span class="m">2</span>          <span class="c1">; result and both arguments are natural numbers</span>
 <span class="kd">prop</span> _<span class="o">&lt;</span>_ <span class="m">0</span>             <span class="c1">; the result is a statement</span>
 nat _<span class="o">&lt;</span>_ <span class="m">1</span> <span class="m">2</span>            <span class="c1">; both arguments are natural numbers</span>
 vec <span class="o">·</span> <span class="m">0</span> <span class="m">2</span>              <span class="c1">; vector result and second argument</span>
 nat <span class="o">·</span> <span class="m">1</span>                <span class="c1">; natural-number first argument</span>
 </code></pre></div>
-<p>A convention of the theories, not a rule of the language: <strong>sorts are lowercase, sets are
-capitalized.</strong> <code>real x</code> says what kind of thing <code>x</code> is (a sort, syntax); <code>x ∈ Real</code> is a fact about
-<code>x</code> (a set, an object a fact can be about). The number sort is <code>real</code> (set.kurt, <code>real ⊂ set</code>;
-Kurt computes exactly with the rationals among them), the sets of numbers are <code>Nat</code>, <code>Int</code>, <code>Rat</code>,
-<code>Real</code> (<code>ℕ</code>, <code>ℤ</code>, <code>ℚ</code>, <code>ℝ</code>).</p>
-<p>All sorts are inhabited (a model has at least one object of each, <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md">doc/kurt-spec.md</a> §2.2): a file that
-declares a sort and names no object of it -- no constant of the sort or of a smaller one, no numeral --
-gets a warning at its end ("the sort <code>vec</code> ... has no constant in this file"), since it assumes one.
-A sort that a theory of Kurt declares (<code>real</code> of set.kurt, <code>typing</code> of lambda.kurt) is not warned about: the file does not declare it.</p>
-<p>Position <code>0</code> is the result; positions <code>1</code>, <code>2</code>, ... are arguments. A symbol without positions is
-short for result position 0, so <code>nat a</code> means <code>nat a 0</code> -- for a symbol that is not an operator:
-<code>nat a</code> declares an <em>object</em> of sort <code>nat</code>. So an object stays one: after <code>set f</code>,
-<code>arity f 1</code> (or <code>prefix</code>, <code>infix</code>, <code>postfix</code>) is an error, and after <code>arity f 1</code> the sort of <code>f</code>'s
-values is written with its place, <code>set f 0</code> (<code>set f</code> alone is an error). A function symbol whose
-values are sets is <code>arity f 1</code> followed by <code>set f 0</code>; <code>f</code> itself is not an object then (<code>f = g</code> is a
-type error), unlike a mapping of set.kurt, <code>set f</code> with <code>f : A → B</code>. The value <code>f(a)</code> of such an object has
-no sort, whatever the sort of <code>f</code> and wherever it stands (todo 103): it is fixed by <code>f</code> and <code>a</code>, so neither
-<code>set f</code> nor a sorted place may claim one for it, and no sort is inferred for <code>f</code> from the place of its
-values. <code>f(1) + 1</code> is a type error that says so; a number equal to <code>f(1)</code> comes from number.kurt's
-"real-number" (<code>$x ∈ Real ⇒ ∃ $k ($k = $x)</code>, <code>$k</code> a number): <code>f(1) ∈ Real</code> by "apply-in", then
+<p>The theories follow a convention, which is not a rule of the language: sorts are written in lower
+case, sets with a capital letter. The declaration <code>real x</code> says what kind of thing <code>x</code> is, which
+is syntax. The fact <code>x ∈ Real</code> says something about <code>x</code>, since <code>Real</code> is a set, an object that a
+fact can be about. The sort of numbers is <code>real</code> (set.kurt, <code>real ⊂ set</code>). Kurt computes exactly
+with the rationals among them. The sets of numbers are <code>Nat</code>, <code>Int</code>, <code>Rat</code> and <code>Real</code> (<code>ℕ</code>, <code>ℤ</code>,
+<code>ℚ</code>, <code>ℝ</code>).</p>
+<p>All sorts are inhabited, since a model has at least one object of each (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md">doc/kurt-spec.md</a> §2.2). A
+file that declares a sort and names no object of it gets a warning at its end ("the sort <code>vec</code> ...
+has no constant in this file"), since it assumes such an object. An object of the sort is a
+constant of the sort or of a smaller one, or a numeral. A sort that a theory of Kurt declares, such
+as <code>real</code> of set.kurt or <code>typing</code> of lambda.kurt, gets no warning, since the file doesn't declare
+it.</p>
+<p>Position <code>0</code> is the result, and positions <code>1</code>, <code>2</code>, ... are the arguments. A symbol without
+positions is short for the position 0, so <code>nat a</code> means <code>nat a 0</code>. For a symbol that is not an
+operator, <code>nat a</code> declares an <em>object</em> of sort <code>nat</code>. An object stays one. After <code>set f</code>, the
+declaration <code>arity f 1</code> (or <code>prefix</code>, <code>infix</code>, <code>postfix</code>) is an error. After <code>arity f 1</code>, the sort
+of <code>f</code>'s values is written with its place, <code>set f 0</code>, and <code>set f</code> alone is an error. A function
+symbol whose values are sets is <code>arity f 1</code> followed by <code>set f 0</code>. Then <code>f</code> itself is not an
+object, and <code>f = g</code> is a type error. A mapping of set.kurt is different: <code>set f</code> with
+<code>f : A → B</code>.</p>
+<p>The value <code>f(a)</code> of such an object has no sort, whatever the sort of <code>f</code> and wherever the value
+stands. The value is fixed by <code>f</code> and <code>a</code>, so neither <code>set f</code> nor a sorted place may claim a sort
+for it, and Kurt infers no sort for <code>f</code> from the place of its values. The term <code>f(1) + 1</code> is a
+type error that says so. A number equal to <code>f(1)</code> comes from the rule "real-number" of number.kurt
+(<code>$x ∈ Real ⇒ ∃ $k ($k = $x)</code>, with <code>$k</code> a number). So <code>f(1) ∈ Real</code> by "apply-in", and then
 <code>pick y with y = f(1)</code> for a <code>real y</code> (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/value-of-a-mapping-has-no-sort.kurt">proofs/debug/value-of-a-mapping-has-no-sort.kurt</a>). Where the
-values of <code>f</code> all have one sort, say so before anything is said about <code>f</code>: <code>set f(_)</code> (after <code>const f</code> or
-<code>var f</code>), and <code>f(S) ⊂ f(T)</code> is a statement (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/knaster-tarski.kurt">proofs/classics/knaster-tarski.kurt</a>). It is a claim about <code>f</code>, like
-its sort (that such an object exists is assumed, so <code>--strict</code> refuses the declaration, as <code>flat</code>; in the
-ZF model of the Lean export every object is a set): a fact about a variable <code>h</code> with <code>set h(_)</code> is used only
-for an <code>h</code> whose values are sets too, and a bound variable has no such sort (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/sort-of-the-values-of-a-mapping.kurt">proofs/soundness/sort-of-the-values-of-a-mapping.kurt</a>). A symbol defined
-by a <code>def</code> (<code>def coset($a) = {...}</code>) has the sort of its definition without it. Unmentioned positions remain
-unconstrained. Different sorts may describe different positions of one operator, but one position
-cannot have two sorts. A sorted variable remains constrained when Kurt instantiates it as part of
-a rule, including after the rule crosses a <code>load</code>; proof search and the certificate kernel both
-check the constraint.</p>
+values of <code>f</code> all have one sort, the file says so before it says anything about <code>f</code>, with
+<code>set f(_)</code> after <code>const f</code> or <code>var f</code>. Then <code>f(S) ⊂ f(T)</code> is a statement
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/classics/knaster-tarski.kurt">proofs/classics/knaster-tarski.kurt</a>). This declaration is a claim about <code>f</code>, like its sort, since
+it assumes that such an object exists. So <code>--strict</code> refuses it, as it refuses <code>flat</code>. In the ZF
+model of the Lean export, every object is a set. A fact about a variable <code>h</code> with <code>set h(_)</code> is used
+only for an <code>h</code> whose values are sets too, and a bound variable has no such sort
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/sort-of-the-values-of-a-mapping.kurt">proofs/soundness/sort-of-the-values-of-a-mapping.kurt</a>).</p>
+<p>A symbol defined by a <code>def</code> (<code>def coset($a) = {...}</code>) has the sort of its definition without a
+declaration. Positions that no declaration mentions stay unconstrained. Different sorts may describe
+different positions of one operator, but one position cannot have two sorts. A sorted variable stays
+constrained when Kurt instantiates it as part of a rule, also after the rule crosses a <code>load</code>. The
+search and the kernel both check the constraint.</p>
 <h3 id="subsorts">Subsorts<a class="headerlink" href="#subsorts" title="Permanent link">&para;</a></h3>
-<p>An item of a <code>sort</code> line is one name, or a chain of names read like <code>chain</code> (<a href="../building-the-grammar/#sec-4-6">§4.6</a>): <code>sort set real
-int</code> declares the names that are new and makes <code>int ⊂ real ⊂ set</code>; commas separate items, <code>sort set
-real, set vec</code> gives <code>set</code> two subsorts. The relation is a DAG with its transitive closure (<code>int ⊂
-set</code> too); a cycle is an error, also one that a <code>load</code> would make. The line says what it
-declared:</p>
+<p>An item of a <code>sort</code> line is one name, or a chain of names read like <code>chain</code> (<a href="../building-the-grammar/#sec-4-6">§4.6</a>). The line
+<code>sort set real int</code> declares the names that are new and makes <code>int ⊂ real ⊂ set</code>. Commas separate
+items, so <code>sort set real, set vec</code> gives <code>set</code> two subsorts. The relation is a directed graph
+without cycles, closed under transitivity, so <code>int ⊂ set</code> holds too. A cycle is an error, also one
+that a <code>load</code> would make. The line says what it declared:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">sort</span> set real int                          <span class="c1">; real ⊂ set, int ⊂ real</span>
 </code></pre></div>
-<p>A value of a sort fits a position or a variable of the same sort or of a bigger one: a number
-fits where a set is required (<code>3 ∈ {3}</code>), a set doesn't fit where a number is (<code>{1, 2} + 0</code> is a
-type error). A sorted rule stays strict: a rule about the numbers never applies to a set, and one
-about the sets applies to a number. A sort name where a symbol is declared is refused with a hint
-(<code>set real</code> -- "a subsort is declared with <code>sort set real</code>"). <code>sort</code> alone lists the sorts and the
-subsorts with where they were declared.</p>
-<p><code>any</code> is the sort of all objects, every sort is below it, and every symbol without a sort is over
-all objects: a variable, a bound variable and a block's constant, inside a formula as at its top
-(<code>∀ x (x ∈ A ⇔ x ∈ B)</code> is about all objects wherever it is written, so it meets "extensionality"),
-and a constant until a use gives it a sort. <code>set</code> and <code>real</code> (set.kurt) are restrictions below <code>any</code>, <code>real ⊂ set</code>: a binder over the
-sets is one over fewer objects, like one over the numbers. set.kurt declares the places that are
-sets (<code>set _∈_ 2</code>, <code>set _⊂_ 1 2</code>, <code>set _∪_ 0 1 2</code>, ...) and has no <code>default</code>: an element (the left of
-<code>∈</code>, an element of <code>{a, b}</code>, the variable of a set-builder, a component of a pair) is any object.</p>
-<p>A fact gives no sort: <code>x ∈ Nat</code> says nothing about the sort of <code>x</code> (sorts are syntax, facts are
-semantics). <code>∀ x ∈ Nat</code> ranges over the numbers where <code>x</code> is a number by its places (<code>x + 1</code>) or by
-<code>default real</code>; natural.kurt's induction applies to it only then, so a proof about numbers
-writes <code>default real</code>. There, <code>∀ n (n ∈ A ⇔ n ∈ B)</code> is about the numbers only and doesn't meet
-"extensionality"; for sets of numbers number.kurt has "ext-real": <code>(∀ n (n ∈ A ⇔ n ∈ B)) ∧ A ⊂ Real ∧
-B ⊂ Real ⇒ A = B</code>, with the set <code>Real</code> of all numbers ("real-all": every number is in it) and <code>Int ⊂
-Real</code>, <code>Rat ⊂ Real</code> (natural.kurt adds <code>Nat ⊂ Real</code>) -- rules with proofs in Lean, not a link between sorts and sets
-(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/natural-numbers/sets-of-numbers-are-equal.kurt">proofs/natural-numbers/sets-of-numbers-are-equal.kurt</a>). <code>ℕ</code>, <code>ℤ</code>, <code>ℚ</code>, <code>ℝ</code> (typed <code>\N</code>, <code>\Z</code>, <code>\Q</code>,
-<code>\R</code>) are aliases of <code>Nat</code>, <code>Int</code>, <code>Rat</code>, <code>Real</code>. The elements of a set written by its elements (<code>{1, 2}</code>, <code>{0, 2, ...}</code>) have
-the sort of the elements. A polymorphic rule writes its bound variable <code>$$x</code> (logic.kurt: <code>∀ $$x %A
-⇒ sub $$x $a %A</code>): it is used for a binder over any sort, and the checker verifies that <code>$$x</code>
-occurs only in its binder, in <code>sub</code>s and as a side of <code>=</code>.</p>
+<p>A value of a sort fits a position or a variable of the same sort or of a bigger one. So a number
+fits where a set is required (<code>3 ∈ {3}</code>), and a set doesn't fit where a number is required
+(<code>{1, 2} + 0</code> is a type error). A sorted rule stays strict. A rule about the numbers never applies
+to a set, and a rule about the sets applies to a number. A sort name in the place where a symbol is
+declared is refused with a hint, so <code>set real</code> says "a subsort is declared with <code>sort set real</code>".
+The command <code>sort</code> alone lists the sorts and the subsorts, with where they were declared.</p>
+<p>The sort <code>any</code> is the sort of all objects, and every sort is below it. Every symbol without a sort
+is over all objects. This holds for a variable, a bound variable and a constant of a block, inside
+a formula as at its top. So <code>∀ x (x ∈ A ⇔ x ∈ B)</code> is about all objects wherever it is written, and
+it matches "extensionality". A constant is over all objects until a use gives it a sort. The sorts
+<code>set</code> and <code>real</code> (set.kurt) are restrictions below <code>any</code>, with <code>real ⊂ set</code>. So a binder over the
+sets ranges over fewer objects, like a binder over the numbers. The theory set.kurt declares the
+places that are sets (<code>set _∈_ 2</code>, <code>set _⊂_ 1 2</code>, <code>set _∪_ 0 1 2</code>, ...) and has no <code>default</code>. So an
+element is any object. Elements are the left side of <code>∈</code>, an element of <code>{a, b}</code>, the variable of a
+set builder and a component of a pair.</p>
+<p>A fact gives no sort. The fact <code>x ∈ Nat</code> says nothing about the sort of <code>x</code>, since sorts are syntax
+and facts are semantics. The binder <code>∀ x ∈ Nat</code> ranges over the numbers only where <code>x</code> is a number
+by its places (<code>x + 1</code>) or by <code>default real</code>. The induction of natural.kurt applies to it only then,
+so a proof about numbers writes <code>default real</code>. There, <code>∀ n (n ∈ A ⇔ n ∈ B)</code> is about the numbers
+only and doesn't match "extensionality". For sets of numbers, number.kurt has "ext-real":
+<code>(∀ n (n ∈ A ⇔ n ∈ B)) ∧ A ⊂ Real ∧ B ⊂ Real ⇒ A = B</code>. It uses the set <code>Real</code> of all numbers
+("real-all": every number is in it), with <code>Int ⊂ Real</code> and <code>Rat ⊂ Real</code>, and natural.kurt adds
+<code>Nat ⊂ Real</code>. These are rules with proofs in Lean, not a link between sorts and sets
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/natural-numbers/sets-of-numbers-are-equal.kurt">proofs/natural-numbers/sets-of-numbers-are-equal.kurt</a>). The symbols <code>ℕ</code>, <code>ℤ</code>, <code>ℚ</code> and <code>ℝ</code> (typed
+<code>\N</code>, <code>\Z</code>, <code>\Q</code>, <code>\R</code>) are aliases of <code>Nat</code>, <code>Int</code>, <code>Rat</code> and <code>Real</code>. The elements of a set written
+by its elements (<code>{1, 2}</code>, <code>{0, 2, ...}</code>) have the sort of the elements. A polymorphic rule writes
+its bound variable as <code>$$x</code>, as logic.kurt does in <code>∀ $$x %A ⇒ sub $$x $a %A</code>. Such a rule is used
+for a binder over any sort, and the checker verifies that <code>$$x</code> occurs only in its binder, in <code>sub</code>s
+and as a side of <code>=</code>.</p>
 <h3 id="inference-and-default">Inference and <code>default</code><a class="headerlink" href="#inference-and-default" title="Permanent link">&para;</a></h3>
-<p>A symbol without a declared sort takes the sort of its first sorted use, in every file: with
-<code>real _+_ 0 1 2</code>, <code>const x</code> and then <code>x + 0 = x</code> make <code>x</code> a number; <code>x ∈ A</code> makes <code>A</code> a set. The line that
-gives a symbol its sort says so, like an inferred <code>prop</code> signature, before the line (where the
-declaration would be written in the file):</p>
+<p>A symbol without a declared sort takes the sort of its first sorted use, in every file. With
+<code>real _+_ 0 1 2</code>, the lines <code>const x</code> and <code>x + 0 = x</code> make <code>x</code> a number, and <code>x ∈ A</code> makes <code>A</code> a set.
+The line that gives a symbol its sort says so, like an inferred <code>prop</code> signature. The message stands
+before the line, where the declaration would be written in the file:</p>
 <div class="highlight"><pre><span></span><code>   real x                         <span class="c1">; sort inferred</span>
 <span class="m">7</span>  x <span class="o">+</span> <span class="m">0</span> <span class="o">=</span> x                     <span class="c1">; by add-identity</span>
 </code></pre></div>
-<p><code>info x</code> shows the sort and how it came (<code>real x 0 ; level 1, f.kurt:7 (inferred)</code>), and so does the
-hover of the line in an editor. <code>=</code> is polymorphic: it gives no sort.</p>
-<p>Where a use also takes smaller sorts -- the left of <code>∈</code> takes any object, and a number fits -- the
-<code>default</code> of the file decides, if it fits; without one, the position's own sort (<code>x ⊂ A</code>: a set).
-The default decides only at an element (the left of <code>∈</code>, an element of <code>{a, b}</code>), not at a set:
-in <code>$a ∈ $A</code>, <code>$A</code> stays a set. Before its first sorted use (<code>x = y</code>: <code>=</code> gives no sort) a symbol
-has none: it is any object.</p>
-<p><strong>The first sorted use is final.</strong> No later line changes the sort of a symbol: <code>x ⊂ A</code> makes <code>x</code> a
-set, and a later <code>x + 1</code> is a type error, also though a number is a set. To use it as a number,
-declare it before its first use (<code>real x</code>); a number fits wherever a set is required. The message
-says both places and what to declare:</p>
+<p>The command <code>info x</code> shows the sort and how it came (<code>real x 0 ; level 1, f.kurt:7 (inferred)</code>), and
+so does the hover of the line in an editor. The relation <code>=</code> is polymorphic and gives no sort.</p>
+<p>Where a use also takes smaller sorts, the <code>default</code> of the file decides, if it fits. The left side
+of <code>∈</code>, for example, takes any object, and a number fits there. Without a default, the position's
+own sort decides, so <code>x ⊂ A</code> makes <code>x</code> a set. The default decides only at an element (the left side
+of <code>∈</code>, an element of <code>{a, b}</code>), not at a set. In <code>$a ∈ $A</code>, <code>$A</code> stays a set. Before its first
+sorted use, a symbol has no sort and is any object. The equation <code>x = y</code> is no sorted use, since <code>=</code>
+gives no sort.</p>
+<p>The first sorted use is final. No later line changes the sort of a symbol. After <code>x ⊂ A</code> makes <code>x</code> a
+set, a later <code>x + 1</code> is a type error, although a number is a set. To use <code>x</code> as a number, declare it
+before its first use (<code>real x</code>), since a number fits wherever a set is required. The message names
+both places and says what to declare:</p>
 <div class="highlight"><pre><span></span><code>TypeError: `x` has the sort `set` (inferred at line 3), but here it is used as `real` -- the first
 sorted use decides; to make it a `real`, declare `real x` before that use
 </code></pre></div>
-<p>A fact gives no sort -- <code>b ∈ Nat</code> doesn't make <code>b</code> a number -- and the message says that too, when
-such a fact is known. A declared sort, the sort of a defined symbol (<code>def c = R</code>: the sort of <code>R</code>),
-the sort of a witness (<code>pick w with ...</code>: the sort of the existential's variable) and that of a
-symbol of a loaded file are final as well.</p>
-<p><code>default SORT</code> (only after <code>sort SORT</code>; not <code>prop</code>; at the top level of a file, not inside a block):
-from this line on, every <code>$</code> variable, operator position, bound variable and new constant of this
-file without a declared or inferred sort gets SORT -- an operator's positions at its first use
-after the line, except a statement place, and a binder's variable with the binder (<code>sum i (0, n) i</code>:
-<code>i</code> a number). A file says <code>default</code> once, at the top level; a second one is an error (inside a
-<code>sandbox</code> or <code>expect</code>, whose content is discarded, once more). Otherwise a reader would have to find the
-last <code>default</code> above a line to know the sort of a new name in it -- the reason why <code>calc on</code>, too, is said
-once (<a href="../session-toggles-and-output/">§10</a>). It doesn't cross <code>load</code>, but the sorts
-it gave to the file's symbols do, as sorts do. <code>default</code> alone names the one in force (<code>; no default sort</code> when there is none). <code>default any</code>
-is the same as none: a symbol without a sort is any object anyway, and a constant gets its sort at
-its first sorted use. number.kurt,
-natural.kurt, divisibility.kurt, interval.kurt and the analysis theories have <code>default real</code>; set.kurt,
-group.kurt, field.kurt and vectorspace.kurt have none (their symbols are over all objects). A proof file has none, unless it wants one: after <code>default real</code>, every
-symbol that has no other sort is a number. "No other sort" includes what the line itself says: in
-<code>use A = {n ∈ Nat | n &gt; 2}</code> the other side of <code>=</code> is a set, so a new <code>A</code> is a set there, not a
+<p>A fact gives no sort, so <code>b ∈ Nat</code> doesn't make <code>b</code> a number. The message says this too, when such a
+fact is known. Other sorts are final as well: a declared sort, the sort of a defined symbol
+(<code>def c = R</code> gives the sort of <code>R</code>), the sort of a witness (<code>pick w with ...</code> gives the sort of the
+variable of the existential) and the sort of a symbol of a loaded file.</p>
+<p>The declaration <code>default SORT</code> needs a preceding <code>sort SORT</code> and cannot name <code>prop</code>. It stands at
+the top level of a file, not inside a block. From this line on, every <code>$</code> variable, operator
+position, bound variable and new constant of this file without a declared or inferred sort gets
+SORT. The positions of an operator get it at the operator's first use after the line, except for a
+statement place. The variable of a binder gets it with the binder, so in <code>sum i (0, n) i</code> the <code>i</code> is
+a number. A file says <code>default</code> once, at the top level, and a second one is an error. Inside a
+<code>sandbox</code> or <code>expect</code>, whose content is discarded, it may appear once more. Otherwise a reader would
+have to find the last <code>default</code> above a line to know the sort of a new name in it. For the same
+reason, <code>calc on</code> is said once too (<a href="../session-toggles-and-output/">§10</a>). The <code>default</code> doesn't cross <code>load</code>, but the sorts that it
+gave to the file's symbols do, as sorts do.</p>
+<p>The command <code>default</code> alone names the default in force, or says <code>; no default sort</code>. The line
+<code>default any</code> is the same as none, since a symbol without a sort is any object anyway, and a
+constant gets its sort at its first sorted use. The theories number.kurt, natural.kurt,
+divisibility.kurt, interval.kurt and the analysis theories have <code>default real</code>. The theories
+set.kurt, group.kurt, field.kurt and vectorspace.kurt have none, since their symbols are over all
+objects. A proof file has none unless it wants one. After <code>default real</code>, every symbol that has no
+other sort is a number. What the line itself says counts as another sort. In
+<code>use A = {n ∈ Nat | n &gt; 2}</code>, the other side of <code>=</code> is a set, so a new <code>A</code> is a set there, not a
 number (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/default-yields-to-equality.kurt"><code>proofs/soundness/default-yields-to-equality.kurt</code></a>).</p>
 <p>Without a <code>default</code>, the variable place of a binder of the file gets the sort of its variable at the
-binder's first use, from the variable's places in the binder -- or, where the body is a schema, from
-what the <code>sub</code>s of the line put in for it: after <code>binder lam</code>, <code>use ap (lam $x M) N = sub $x N M</code>
-with <code>N</code> a <code>tm</code> says <code>tm lam 0 1 ; sort inferred</code>, so the rule is about <code>lam</code> over the <code>tm</code>s, like
-the <code>lam x (ap x x)</code> it is used for (its <code>x</code> is a <code>tm</code> by its places). Without that place the
-rule's <code>$x</code> has no sort, its binder is over all objects, and a binder over all objects is not one over
-<code>tm</code> (<a href="#sec-5-2">§5.2</a>; only a <code>$$x</code> stands for a binder of a smaller sort).
-<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/logic-encodings/hol-lambda-schema.kurt"><code>proofs/logic-encodings/hol-lambda-schema.kurt</code></a>.</p>
-<p>Variables (<code>$x</code>, a <code>var</code>, a bound variable) get their sorts per formula, from all their places in
-it -- the same formula always reads the same; a constant of a block keeps the sort it got there
-when the block closes: <code>let x</code>, then <code>x + 1 &gt; x</code>, gives <code>∀ x (...)</code> over the numbers, also if the
-last line doesn't mention arithmetic (the kernel checks it, <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a>).</p>
+binder's first use. It comes from the variable's places in the binder. Where the body is a schema,
+it comes from what the <code>sub</code>s of the line put in for the variable. After <code>binder lam</code>, the rule
+<code>use ap (lam $x M) N = sub $x N M</code> with a <code>tm</code> <code>N</code> says <code>tm lam 0 1 ; sort inferred</code>. So the rule is
+about <code>lam</code> over the <code>tm</code>s, like the <code>lam x (ap x x)</code> that it is used for, whose <code>x</code> is a <code>tm</code> by its
+places. Without that place, the rule's <code>$x</code> has no sort, and its binder is over all objects. A binder
+over all objects is not a binder over <code>tm</code> (<a href="#sec-5-2">§5.2</a>), and only a <code>$$x</code> stands for a binder of a smaller
+sort (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/logic-encodings/hol-lambda-schema.kurt"><code>proofs/logic-encodings/hol-lambda-schema.kurt</code></a>).</p>
+<p>Variables, that is <code>$x</code>, a <code>var</code> and a bound variable, get their sorts per formula, from all their
+places in it. So the same formula always reads the same. A constant of a block keeps the sort it got
+there when the block closes. After <code>let x</code> and <code>x + 1 &gt; x</code>, the block gives a <code>∀ x (...)</code> over the
+numbers, also if the last line doesn't mention arithmetic. The kernel checks this
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a>).</p>
 <h3 id="a-checker-sort-versus-an-object-level-carrier">A checker sort versus an object-level carrier<a class="headerlink" href="#a-checker-sort-versus-an-object-level-carrier" title="Permanent link">&para;</a></h3>
-<p><code>sort nat</code> and <code>const Nat</code> express different design choices. A sort belongs to Kurt's checker:</p>
+<p>The declarations <code>sort nat</code> and <code>const Nat</code> express different things. A sort belongs to Kurt's
+checker:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">sort</span> nat
 nat n
 </code></pre></div>
-<p>This constrains where <code>n</code> may occur, but <code>nat</code> is not a term, set, or proposition. In contrast,
-<code>natural.kurt</code> declares <code>Nat</code> as an object-level constant (of sort <code>set</code>). Together with membership
-from <code>set.kurt</code>, <code>$n ∈ Nat</code> is an ordinary mathematical proposition that can occur in assumptions
-and theorems. The two don't meet: <code>n ∈ Nat</code> gives <code>n</code> no sort, and a checker declaration <code>real n</code>
+<p>This constrains where <code>n</code> may occur, but <code>nat</code> is not a term, a set or a statement. The theory
+<code>natural.kurt</code> declares <code>Nat</code> as a constant of the logic, of sort <code>set</code>. With the membership of
+<code>set.kurt</code>, <code>$n ∈ Nat</code> is an ordinary mathematical statement that can occur in assumptions and
+theorems. The two don't meet. The fact <code>n ∈ Nat</code> gives <code>n</code> no sort, and the declaration <code>real n</code>
 does not prove <code>n ∈ Nat</code>.</p>
-<p>A sort property does not decide whether a symbol is a constant or variable, just as <code>prop</code>,
-<code>infix</code>, and <code>arity</code> do not. Write <code>var a</code> or <code>const a</code> when the role matters; otherwise the usual
-first-use rule still applies. A declared sort name is reserved and cannot also be a term symbol or
-Kurt keyword. Sort declarations and signatures must precede the symbol's first use.</p>
-<p>For a binding operator, the declared sort of its first position also types a fresh bound name in
-the body. <code>sub x a A</code> preserves the result sort of <code>A</code>; if <code>x</code> has a sort, its replacement <code>a</code> must
-have it. A rule of logic.kurt, written with <code>$$x</code>, is used for a binder of any sort (<code>∀ x</code> over
-the numbers): its bound variable stands for the binder's, and each <code>sub</code> checks the sort of what it
-puts in -- all <code>$$</code> binders of one use over the same sort, and only a rule whose <code>$$</code> variable
-occurs nowhere else but in <code>sub</code>s, <code>=</code> and where it is bound; "extensionality" (<code>$c</code> in its body)
-is about all elements, and for the numbers alone it would make <code>∅ = {∅}</code> (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>
-§8.41-§8.42).</p>
+<p>A sort does not decide whether a symbol is a constant or a variable, just as <code>prop</code>, <code>infix</code> and
+<code>arity</code> do not. Write <code>var a</code> or <code>const a</code> when the role matters. Otherwise the usual rule of the
+first use applies. A declared sort name is reserved and cannot also be a term symbol or a Kurt
+keyword. Declarations of sorts and signatures must precede the symbol's first use.</p>
+<p>For a binding operator, the declared sort of its first position also gives the sort of a fresh bound
+name in the body. The term <code>sub x a A</code> keeps the result sort of <code>A</code>. If <code>x</code> has a sort, its
+replacement <code>a</code> must have it. A rule of logic.kurt, written with <code>$$x</code>, is used for a binder of any
+sort, such as <code>∀ x</code> over the numbers. Its bound variable stands for the binder's, and each <code>sub</code>
+checks the sort of what it puts in. All <code>$$</code> binders of one use are over the same sort. Only a rule
+whose <code>$$</code> variable occurs nowhere but in <code>sub</code>s, in <code>=</code> and where it is bound is used in this way.
+The rule "extensionality" has <code>$c</code> in its body, so it is about all elements. For the numbers alone
+it would prove <code>∅ = {∅}</code> (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §8.41-§8.42).</p>
 <h3 id="order-sorted-logic-and-why-it-is-sound">Order-sorted logic, and why it is sound<a class="headerlink" href="#order-sorted-logic-and-why-it-is-sound" title="Permanent link">&para;</a></h3>
-<p>These sorts make Kurt an order-sorted logic: a partial order of sorts with <code>any</code> on top, values
-that fit wherever a bigger sort is required, and rules for every sort at once (<code>$$x</code>). What makes
-that sound -- every variable has a sort, substitution respects it, binders are the same only over
-the same sort, one sort per use of a polymorphic rule, <code>$$x</code> only where the sort doesn't matter,
-non-empty sorts, a meet for every two uses of a symbol -- and where each is enforced (by the search
-and again by the kernel) and tested (<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/soundness"><code>proofs/soundness/</code></a>, Lean) is in <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §10.
-Restriction (from a <code>∀ x P</code> over <code>set</code> to one over <code>real</code>) and widening (from an <code>∃ x P</code> over <code>real</code> to one over <code>set</code>) are no rules:
-<code>let</code> with "forall-elim" and <code>pick</code> with "exists-intro" do them (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/restriction-and-widening.kurt">proofs/restriction-and-widening.kurt</a>).</p>
-<p>Every top-level <code>sort</code> declaration crosses <code>load</code> as part of the theory's public vocabulary, even
-if no exported fact uses it yet; so do the subsorts. Sort
-signatures cross with the symbols that exported facts need (not those of <code>$</code> variables: their
-sorts are in the facts), and all declarations retain their source locations. A sort is declared by
-one file only (set.kurt declares <code>set</code> and <code>real</code>, and number.kurt loads set.kurt). Inspect them with:</p>
+<p>With these sorts, Kurt is an order-sorted logic. The sorts are partially ordered with <code>any</code> on top,
+a value fits wherever a bigger sort is required, and a rule can be stated for every sort at once
+(<code>$$x</code>). Several conditions make this sound. Every variable has a sort, and substitution respects
+it. Binders are the same only over the same sort. A polymorphic rule has one sort per use, and
+<code>$$x</code> stands only where the sort doesn't matter. Sorts are not empty, and every two uses of a
+symbol have a meet. The search enforces each condition, and the kernel enforces it again. The tests
+in <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/soundness"><code>proofs/soundness/</code></a> and the Lean export check them. Section 10 of <a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> says
+where each is enforced and tested. Restriction, from a <code>∀ x P</code> over <code>set</code> to one over <code>real</code>, and
+widening, from an <code>∃ x P</code> over <code>real</code> to one over <code>set</code>, are not rules. They are done by <code>let</code> with
+"forall-elim" and by <code>pick</code> with "exists-intro" (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/restriction-and-widening.kurt">proofs/restriction-and-widening.kurt</a>).</p>
+<p>Every <code>sort</code> declaration at the top level crosses <code>load</code> as part of the theory's vocabulary, even if
+no exported fact uses it yet. The subsorts cross too. Sort signatures cross with the symbols that
+exported facts need, but not those of <code>$</code> variables, whose sorts are in the facts. All declarations
+keep their source locations. One file alone declares a sort. The theory set.kurt declares <code>set</code> and
+<code>real</code>, and number.kurt loads set.kurt. These commands show them:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">sort</span>                     <span class="c1">; `any` plus every user sort, and the subsorts</span>
 nat                      <span class="c1">; every nat signature</span>
 term                     <span class="c1">; the signatures of the sort `term` (lambda.kurt)</span>
 </code></pre></div>
-<p>Generic equality deliberately remains polymorphic: <code>prop _=_ 0</code> constrains its result but leaves its
-two operands unsorted. A theory may add more specific operators when it wants stronger checking.</p>
-<p><strong>Overloading.</strong> An operator may have a second signature on the same places for a sort that fits the
-first one (<code>real ⊂ complex</code>): <code>+ - * / ^</code> of number.kurt have one on <code>real</code> and, after <code>load complex</code>, one
-on <code>complex</code> (complex.kurt). A signature is of one sort at all its places (<code>complex _^_ 0 1 2</code>: the
-exponent of <code>z ^ 2</code> is a complex number too), so <code>abs : complex -&gt; real</code> can't be one -- complex.kurt
-has <code>cabs</code>. A term gets its <em>least sort</em> from its syntax: <code>1 + 2</code> and <code>x + y</code> for
-reals are <code>real</code>, <code>z + 1</code> with a complex <code>z</code> is <code>complex</code>, so <code>(1 + 2) &lt; 3</code> is well-sorted and <code>z &lt; 3</code> a type
-error (<code>&lt;</code> is on <code>real</code>). A law of the reals is not used for a complex value (<code>z + 1</code> doesn't fit
-its <code>real</code> variable); complex.kurt has the same laws for <code>complex</code>. A new constant at a place of an
-overloaded operator is inferred to be the smallest sort (<code>x + 1</code>: a <code>real</code>); a complex one is declared
-(<code>complex z</code>). Only a theory of Kurt can add a signature to an operator of another file; a signature
-for unrelated sorts (<code>real</code>, <code>vec</code>) is not possible;
-<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a> §8.5 has the soundness argument.</p>
-<p><strong>Widening a place.</strong> A second signature at some argument places, not the result, of a sort above the
-one they have, widens them: sequences.kurt has <code>real converges 1 2 3</code> and then <code>ereal converges 2</code>, so the
-limit of <code>converges n L T</code> may be ∞ or -∞ (sort <code>ereal</code>, <code>real ⊂ ereal</code>). It is one signature, the larger
-sort at those places: a value of <code>ereal</code> fits there, and a rule with a <code>$L</code> that also stands at a <code>real</code>
-place (<code>abs(... - $L)</code>) is about numbers only. The smaller sort is what a new constant there is inferred
-to be (<code>let L</code>, then <code>converges n L n</code>: <code>L</code> is a number, as before the widening), and also a <code>$</code> variable
-that has no other place (<code>(converges $n $L $T) ⇒ (lim $n ∈ Nat ∞ $T) = $L</code> is about a real <code>$L</code>); a variable for
-every value is declared (<code>ereal $u</code>). The result is unchanged, so every term keeps its sort
-(<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/widening-a-place.kurt">proofs/debug/widening-a-place.kurt</a>, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/infinity-is-no-number.kurt">proofs/soundness/infinity-is-no-number.kurt</a>).</p>
-<p><strong>A table of sorts per operator.</strong> The places in a sort line are the argument positions of the
-symbol: <code>0</code> for the result, <code>1, 2, ...</code> for the arguments. An operator is named by its shape, and the
-token <code>-</code> is two operators with a table each: <code>complex _-_ 0 1 2, -_ 0 1</code> (complex.kurt) gives the
-infix <code>a - b</code> (places 0, 1 and 2) and the prefix <code>- x</code> (places 0 and 1) their overload along a chain
-of sorts (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md">doc/kurt-spec.md</a> §2.3a). A sort line for a symbol of a theory of
-Kurt is refused ("it would change the meaning of <code>-</code>"), as are <code>brackets</code> and <code>chain</code> for it.</p>
+<p>Equality stays polymorphic. The declaration <code>prop _=_ 0</code> constrains its result but leaves its two
+operands without sorts. A theory may add more specific operators when it wants stronger checks.</p>
+<h3 id="overloading">Overloading<a class="headerlink" href="#overloading" title="Permanent link">&para;</a></h3>
+<p>An operator may have a second signature on the same places, for a sort that fits the first one
+(<code>real ⊂ complex</code>). The operators <code>+ - * / ^</code> of number.kurt have one on <code>real</code> and, after
+<code>load complex</code>, one on <code>complex</code> (complex.kurt). A signature has one sort at all its places. In
+<code>complex _^_ 0 1 2</code>, the exponent of <code>z ^ 2</code> is a complex number too. So <code>abs : complex -&gt; real</code>
+can't be such a signature, and complex.kurt has <code>cabs</code> instead. A term gets its <em>least sort</em> from
+its syntax. So <code>1 + 2</code> and <code>x + y</code> for reals are <code>real</code>, and <code>z + 1</code> with a complex <code>z</code> is
+<code>complex</code>. Then <code>(1 + 2) &lt; 3</code> is well-sorted, and <code>z &lt; 3</code> is a type error, since <code>&lt;</code> is on <code>real</code>.
+A law of the reals is not used for a complex value, since <code>z + 1</code> doesn't fit its <code>real</code> variable.
+The theory complex.kurt has the same laws for <code>complex</code>. A new constant at a place of an
+overloaded operator gets the smallest sort, so <code>x + 1</code> makes <code>x</code> a <code>real</code>. A complex constant is
+declared (<code>complex z</code>). Only a theory of Kurt can add a signature to an operator of another file. A
+signature for unrelated sorts, such as <code>real</code> and <code>vec</code>, is not possible. Section 8.5 of
+<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a> has the soundness argument.</p>
+<h3 id="widening-a-place">Widening a place<a class="headerlink" href="#widening-a-place" title="Permanent link">&para;</a></h3>
+<p>A second signature at some argument places, not at the result, with a sort above the one they have,
+widens these places. The theory sequences.kurt has <code>real converges 1 2 3</code> and then
+<code>ereal converges 2</code>. So the limit of <code>converges n L T</code> may be ∞ or -∞, of the sort <code>ereal</code>, with
+<code>real ⊂ ereal</code>. The result is one signature, with the larger sort at those places. A value of
+<code>ereal</code> fits there. A rule with a <code>$L</code> that also stands at a <code>real</code> place, as in <code>abs(... - $L)</code>, is
+about numbers only. A new constant there gets the smaller sort. After <code>let L</code> and
+<code>converges n L n</code>, <code>L</code> is a number, as before the widening. The same holds for a <code>$</code> variable that
+has no other place. So <code>(converges $n $L $T) ⇒ (lim $n ∈ Nat ∞ $T) = $L</code> is about a real <code>$L</code>. A
+variable for every value is declared, as <code>ereal $u</code>. The result is unchanged, so every term keeps
+its sort (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/widening-a-place.kurt">proofs/debug/widening-a-place.kurt</a>, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/soundness/infinity-is-no-number.kurt">proofs/soundness/infinity-is-no-number.kurt</a>).</p>
+<h3 id="a-table-of-sorts-per-operator">A table of sorts per operator<a class="headerlink" href="#a-table-of-sorts-per-operator" title="Permanent link">&para;</a></h3>
+<p>The places in a sort line are the argument positions of the symbol, <code>0</code> for the result and
+<code>1, 2, ...</code> for the arguments. An operator is named by its shape, and the token <code>-</code> is two operators,
+each with its own table. The line <code>complex _-_ 0 1 2, -_ 0 1</code> of complex.kurt gives the infix
+<code>a - b</code> (places 0, 1 and 2) and the prefix <code>- x</code> (places 0 and 1) their overloading along a chain
+of sorts (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-spec.md">doc/kurt-spec.md</a> §2.3a). A sort line for a symbol of a theory of Kurt is refused ("it would
+change the meaning of <code>-</code>"), and so are <code>brackets</code> and <code>chain</code> for it.</p>
 <h2 id="sec-5-3">5.3 Operators are not objects; functions as values are mappings<a class="headerlink" href="#sec-5-3" title="Permanent link">&para;</a></h2>
-<p>An operator -- a function symbol (<code>arity f 1</code>), <code>+</code>, <code>∪</code>, a predicate -- is not an object: it is
-applied, never compared, quantified over, or passed where a term is required. <code>f = g</code> for two
-function symbols, <code>P(f)</code>, a <code>∀ x</code> instantiated with <code>f</code>: each is a type error ("<code>f</code> is an operator
-without its arguments -- an operator is not an object; a function as a value is a mapping"). The one
-exception is an <em>operator parameter</em>, a place where a defined predicate takes an operator: group.kurt
-defines <code>group($G, _⋆_, $e, ι_)</code> with the operator variables <code>⋆</code> and <code>ι</code>, so <code>group(R, _+_, 0, -_)</code>
-passes <code>+</code> and <code>-</code> there -- a schema, which the definition unfolds into first-order formulas about <code>+</code>
-and <code>-</code>.</p>
-<p>A function that is a value is a <em>mapping</em> of set.kurt: a set of pairs, <code>f : A → B</code>, applied by
-<code>f(a)</code> (<code>f a</code> is the same term). Mappings are objects: they are compared (two mappings from <code>A</code> that agree on
-<code>A</code> are equal, "function-extensionality"), they are elements of sets, a quantifier ranges over them.
-<code>f : A → B</code> is the mixfix <code>_:_→_</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), read as <code>f ∈ map A B</code>: <code>map A B</code> is the set of all mappings
-from <code>A</code> to <code>B</code> (in LaTeX <code>B^A</code>), and <code>:</code> and <code>→</code> are no symbols of their own (<code>x : A</code> and <code>A → B</code> alone
-are errors). Like every fact, <code>f : A → B</code> gives <code>f</code> no sort; declare <code>set f</code>
+<p>An operator is not an object. This holds for a function symbol (<code>arity f 1</code>), for <code>+</code> and <code>∪</code>, and
+for a predicate. An operator is applied. It is never compared, quantified over or passed where a
+term is required. So <code>f = g</code> for two function symbols, <code>P(f)</code> and a <code>∀ x</code> instantiated with <code>f</code> are
+type errors ("<code>f</code> is an operator without its arguments -- an operator is not an object; a function as
+a value is a mapping"). The one exception is an <em>operator parameter</em>, a place where a defined
+predicate takes an operator. The theory group.kurt defines <code>group($G, _⋆_, $e, ι_)</code> with the
+operator variables <code>⋆</code> and <code>ι</code>. So <code>group(R, _+_, 0, -_)</code> passes <code>+</code> and <code>-</code> there. This is a
+schema, which the definition unfolds into first-order formulas about <code>+</code> and <code>-</code>.</p>
+<p>A function that is a value is a <em>mapping</em> of set.kurt. It is a set of pairs, written <code>f : A → B</code>
+and applied by <code>f(a)</code>, and <code>f a</code> is the same term. Mappings are objects. They are compared, since
+two mappings from <code>A</code> that agree on <code>A</code> are equal ("function-extensionality"). They are elements of
+sets, and a quantifier ranges over them. The fact <code>f : A → B</code> is the mixfix <code>_:_→_</code> (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), read as
+<code>f ∈ map A B</code>. Here <code>map A B</code> is the set of all mappings from <code>A</code> to <code>B</code>, written <code>B^A</code> in LaTeX. The
+signs <code>:</code> and <code>→</code> are no symbols of their own, so <code>x : A</code> and <code>A → B</code> alone are errors. Like every
+fact, <code>f : A → B</code> gives <code>f</code> no sort, so the file declares <code>set f</code>
 (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/set-theory/function-extensionality.kurt">proofs/set-theory/function-extensionality.kurt</a>):</p>
 <div class="highlight"><pre><span></span><code>set f<span class="p">,</span> g
 <span class="k">use</span> f <span class="o">:</span> A <span class="o">→</span> B
@@ -1171,23 +1295,22 @@ are errors). Like every fact, <code>f : A → B</code> gives <code>f</code> no s
 f <span class="o">:</span> A <span class="o">→</span> B <span class="o">∧</span> g <span class="o">:</span> A <span class="o">→</span> B <span class="o">∧</span> <span class="o">∀</span> a <span class="o">∈</span> A <span class="p">(</span>f<span class="p">(</span>a<span class="p">)</span> <span class="o">=</span> g<span class="p">(</span>a<span class="p">))</span>
 f <span class="o">=</span> g                                 <span class="c1">; by "function-extensionality"</span>
 </code></pre></div>
-<p><em>Why.</em> If an operator were also a value, <code>f = g</code> would rewrite <code>f c</code> to <code>g c</code>, <code>P(f)</code> would be a
-formula, and <code>∀ k</code> would include the operators. That has no
-first-order meaning: the soundness argument (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a> §8) models an operator as a total
-function, not as an object, and in the model of the Lean export -- ZF sets -- <code>∪</code> or a field's <code>+</code>
-as an object would be the graph of an operation on all sets, a proper class. A bare operator would also
-have the sort of its result, so with <code>real f 0 1</code> the function <code>f</code> would count as a number (<code>f + 0 = f</code>
-well-sorted, and a fact about all numbers applied to <code>f</code>). Making operators first-class objects
-would mean an applicative semantics, a sort of its own for operator values and a Lean model
-with objects that are no sets -- higher-order logic through the back door. Kurt stays first-order:
-operators are applied, mappings are the functions one can talk about, and the operator parameters of
-structures are schemas. The search (<code>bare_operator_for</code>), the kernel (<code>k_has_kind</code>) and the type
-check (<code>bare_operator_as_value</code>, <code>operator_parameters</code>) agree on it.</p>
+<p>If an operator were also a value, <code>f = g</code> would rewrite <code>f c</code> to <code>g c</code>, <code>P(f)</code> would be a formula,
+and <code>∀ k</code> would include the operators. This has no first-order meaning. The soundness argument
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-kernel.md">doc/kurt-kernel.md</a> §8) models an operator as a total function, not as an object. In the model of
+the Lean export, the sets of ZF, the operator <code>∪</code> or the <code>+</code> of a field as an object would be the
+graph of an operation on all sets, which is a proper class. A bare operator would also have the
+sort of its result. With <code>real f 0 1</code>, the function <code>f</code> would count as a number, so <code>f + 0 = f</code>
+would be well-sorted and a fact about all numbers would apply to <code>f</code>. Operators as objects would
+need an applicative semantics, a sort of their own for operator values and a Lean model with
+objects that are not sets, which is higher-order logic. Kurt stays first-order. Operators are
+applied, mappings are the functions one can talk about, and the operator parameters of structures
+are schemas. The search, the kernel and the type check agree on this.</p>
 <h2 id="sec-5-4">5.4 Operator variables: <code>var ⋆</code> with <code>notation _⋆_ 70 70</code><a class="headerlink" href="#sec-5-4" title="Permanent link">&para;</a></h2>
-<p>An operator is not an object (<a href="#sec-5-3">§5.3</a>), so a definition or theorem that holds for <em>every</em> operation --
-a group, a field, "associative", "reflexive" -- can't take the operation as an argument. Kurt
-uses an <strong>operator variable</strong> instead: a symbol that stands for an operator. It is declared in two
-lines, its shape and <code>var</code>, both before its first use:</p>
+<p>An operator is not an object (<a href="#sec-5-3">§5.3</a>). So a definition or theorem that holds for <em>every</em> operation,
+such as a group, a field, "associative" or "reflexive", can't take the operation as an argument.
+Kurt uses an <em>operator variable</em> instead, a symbol that stands for an operator. It is declared in
+two lines, its shape and <code>var</code>, both before its first use:</p>
 <div class="highlight"><pre><span></span><code><span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>      <span class="c1">; its shape: an infix operator of two arguments, as `+` is</span>
 <span class="kd">var</span> <span class="o">⋆</span>                   <span class="c1">; ... and a variable: it stands for any operator of that shape</span>
 
@@ -1199,33 +1322,37 @@ lines, its shape and <code>var</code>, both before its first use:</p>
 <span class="kd">var</span> R
 </code></pre></div>
 <p>Any shape can be a variable: an infix, prefix, postfix or mixfix operator (<code>notation</code>) or a function
-symbol (<code>notation f_</code>, or <code>arity</code>). Without a <code>prop</code>, its arguments and its value are terms. A relation written as a
-function, <code>prop R 0</code>, <code>var R</code>, is applied as <code>R(x, y)</code>. A <code>var</code> of a symbol that is already a constant
-or already used in a formula is an error (<code>symbol `c` is already used as a constant</code>, <code>symbol `_⋆_`
-has been already used in a formula</code>). <code>group.kurt</code> writes <code>notation _star_ 70 70</code>, <code>alias ⋆ star</code>,
-<code>var star</code> for its operation, and <code>notation iota_</code>, <code>alias ι iota</code>, <code>var iota</code> for the inverse: the word
-is the standard name, the symbol its alias, declared before the <code>var</code>: an alias of a symbol that is
-already a variable is an error that says to write the alias first (<code>write the `alias ⋆ star` before the
-`var`</code>). Its rules:</p>
+symbol (<code>notation f_</code>, or <code>arity</code>). Without a <code>prop</code>, its arguments and its value are terms. A
+relation written as a function, with <code>prop R 0</code> and <code>var R</code>, is applied as <code>R(x, y)</code>. A <code>var</code> of a
+symbol that is already a constant or already used in a formula is an error
+(<code>symbol `c` is already used as a constant</code>, <code>symbol `_⋆_` has been already used in a formula</code>).
+The theory group.kurt writes <code>notation _star_ 70 70</code>, <code>alias ⋆ star</code> and <code>var star</code> for its
+operation, and <code>notation iota_</code>, <code>alias ι iota</code> and <code>var iota</code> for the inverse. The word is the
+standard name and the symbol its alias, declared before the <code>var</code>. An alias of a symbol that is
+already a variable is an error that says to write the alias first
+(<code>write the `alias ⋆ star` before the `var`</code>). These are the rules:</p>
 <ol>
-<li><strong>In a rule, an operator variable matches an operator by itself.</strong> <code>$a ⋆ $b</code> matches <code>x + y</code>
-   and <code>x mix y</code> and <code>a ⋆ b</code>, through the unifier (<code>⋆ := +</code>), not as a hole at a term (<a href="../building-the-theory/#sec-8-1">§8.1</a>);
-   <code>ι $a</code> matches <code>- x</code> and <code>inv x</code>. The properties of the operator it stands for (<code>flat</code>, <code>sym</code>)
-   apply as usual.</li>
-<li><strong>An operator parameter is a place where a defined predicate takes an operator.</strong> In the
-   definition it is written with its holes (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), <code>def selfinverse($A, _⋆_, $e) ⇔ ...</code>, and so at
-   a use, <code>selfinverse(R, _mix_, e)</code>, <code>group(R, _+_, 0, -_)</code> (<code>(mix)</code>, <code>(+)</code> is an error). This is the only place where a bare operator is allowed.</li>
-<li><strong>A definition with an operator parameter is a schema.</strong> <code>use selfinverse(R, _mix_, e)</code> unfolds
-   into the first-order formula <code>e ∈ R ∧ ∀ a ∈ R (a mix a = e)</code> about the actual <code>mix</code>: no
+<li><em>In a rule, an operator variable matches an operator by itself.</em> The pattern <code>$a ⋆ $b</code> matches
+   <code>x + y</code>, <code>x mix y</code> and <code>a ⋆ b</code> through the unifier (<code>⋆ := +</code>), not as a hole at a term (<a href="../building-the-theory/#sec-8-1">§8.1</a>).
+   The pattern <code>ι $a</code> matches <code>- x</code> and <code>inv x</code>. The properties of the operator it stands for
+   (<code>flat</code>, <code>sym</code>) apply as usual.</li>
+<li><em>An operator parameter is a place where a defined predicate takes an operator.</em> In the definition
+   it is written with its holes (<a href="../building-the-grammar/#sec-4-3">§4.3</a>), as in <code>def selfinverse($A, _⋆_, $e) ⇔ ...</code>. So it is at a
+   use too, as in <code>selfinverse(R, _mix_, e)</code> and <code>group(R, _+_, 0, -_)</code>. The spellings <code>(mix)</code> and
+   <code>(+)</code> are errors. This is the only place where a bare operator is allowed.</li>
+<li><em>A definition with an operator parameter is a schema.</em> The line <code>use selfinverse(R, _mix_, e)</code>
+   unfolds into the first-order formula <code>e ∈ R ∧ ∀ a ∈ R (a mix a = e)</code> about the actual <code>mix</code>. No
    operator is ever a value, so the soundness argument stays first-order.</li>
-<li><strong>The operator passed must fit the parameter.</strong> The declarations of the operator variable fix the
-   signature of the parameter: its number of arguments and its statement places
-   (<code>prop</code>). The operator passed must have the same number of arguments and the same statement places,
-   whatever its shape: prefix, postfix, infix, mixfix or a function symbol. So <code>ι</code> takes <code>-_</code>, <code>_!</code> and <code>inv_</code>
-   (<code>group(R, _+_, 0, inv_)</code>; an instance is a tree, nothing in it is parsed again, and each node prints
-   in the shape of its own symbol; the bare name <code>inv</code> is an error that says to write <code>inv_</code>). Where a side has no declared shape, that is not compared, nor the statement places
-   of an operator passed that is new (unused, no <code>prop</code>: its first use decides them, <a href="#sec-5-1">§5.1</a>). A mismatch is a type error at the argument
-   (with group.kurt and number.kurt, <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/errors/operator-argument-fits-parameter.kurt"><code>proofs/errors/operator-argument-fits-parameter.kurt</code></a>):</li>
+<li><em>The operator passed must fit the parameter.</em> The declarations of the operator variable fix the
+   signature of the parameter, which is its number of arguments and its statement places (<code>prop</code>).
+   The operator passed must have the same number of arguments and the same statement places,
+   whatever its shape: prefix, postfix, infix, mixfix or a function symbol. So <code>ι</code> takes <code>-_</code>, <code>_!</code>
+   and <code>inv_</code>, as in <code>group(R, _+_, 0, inv_)</code>. An instance is a tree, nothing in it is parsed again,
+   and each node prints in the shape of its own symbol. The bare name <code>inv</code> is an error that says to
+   write <code>inv_</code>. A side without a declared shape is not compared. Neither are the statement places of
+   a new operator passed, one that is unused and has no <code>prop</code>, since its first use decides them
+   (<a href="#sec-5-1">§5.1</a>). A mismatch is a type error at the argument (with group.kurt and number.kurt,
+   <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/errors/operator-argument-fits-parameter.kurt"><code>proofs/errors/operator-argument-fits-parameter.kurt</code></a>):</li>
 </ol>
 <div class="highlight"><pre><span></span><code>   <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> _and_<span class="p">)</span>     <span class="c1">; TypeError: `_and_` takes statements, but the parameter `_⋆_` of `closed` takes terms</span>
    <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> _<span class="o">&lt;</span>_<span class="p">)</span>       <span class="c1">; TypeError: `_&lt;_` is a relation (its value is a statement), but the parameter</span>
@@ -1233,17 +1360,19 @@ already a variable is an error that says to write the alias first (<code>write t
    <span class="k">use</span> closed<span class="p">(</span>G<span class="p">,</span> <span class="o">-</span>_<span class="p">)</span>        <span class="c1">; TypeError: `-_` is a prefix operator of one argument, but the parameter</span>
                             <span class="c1">; `_⋆_` of `closed` is an infix operator of two arguments</span>
 </code></pre></div>
-<p>The binding powers are not compared, nor the sorts: the definition is parsed once, with the
-   powers of the parameter, and its instance is a tree in which nothing is parsed again (<code>a ⋆ (b ⋆ c)</code>
-   with <code>⋆ := +</code> is <code>a + (b + c)</code>, whatever the powers of <code>+</code>). A line written by hand, such as the
-   unfolding in the example below, is read with the powers of the actual operator.
-5. <strong>Everything else with an operator is refused.</strong> An infix operator without brackets at an
-   argument is a parse error (<code>token `+` cannot start an expression</code>). <code>_mix_ = _mix_</code> is a type
-   error (an operator is no object), and so is quantifying over it (<code>∀ ⋆ (x ⋆ x = x)</code>).
-6. <strong>The <code>var</code> stays in its file.</strong> Only the <code>notation _⋆_</code> is exported by <code>load</code>, not the <code>var</code>: a
+<p>The binding powers are not compared, and neither are the sorts. The definition is parsed once,
+   with the powers of the parameter, and its instance is a tree in which nothing is parsed again. So
+   <code>a ⋆ (b ⋆ c)</code> with <code>⋆ := +</code> is <code>a + (b + c)</code>, whatever the powers of <code>+</code>. A line written by hand,
+   such as the unfolding in the example below, is read with the powers of the actual operator.
+5. <em>Everything else with an operator is refused.</em> An infix operator without brackets at an argument
+   is a parse error (<code>token `+` cannot start an expression</code>). The equation <code>_mix_ = _mix_</code> is a
+   type error, since an operator is no object, and so is quantifying over it (<code>∀ ⋆ (x ⋆ x = x)</code>).
+6. <em>The <code>var</code> stays in its file.</em> Only the <code>notation _⋆_</code> is exported by <code>load</code>, not the <code>var</code>. So a
    file that loads <code>group.kurt</code> can use <code>⋆</code> as an operation of its own (tutorial 24).
-7. <strong>It replaces namespaces</strong> (<a href="../known-gaps/#sec-11-2">§11.2</a>): "which <code>+</code>" is something you pass in, not something you look up.</p>
-<p>Example (<a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/operator-variable.kurt"><code>proofs/debug/operator-variable.kurt</code></a>):</p>
+7. <em>It replaces namespaces</em> (<a href="../known-gaps/#sec-11-2">§11.2</a>). Which <code>+</code> is meant is something you pass in, not something you
+   look up.</p>
+<p>The example <a href="https://github.com/harmeling/kurt-lang/blob/main/proofs/debug/operator-variable.kurt"><code>proofs/debug/operator-variable.kurt</code></a> defines a predicate with an operator parameter
+and uses it for an operation of its own:</p>
 <div class="highlight"><pre><span></span><code><span class="k">load</span> propositional<span class="p">,</span> equality<span class="p">,</span> logic<span class="p">,</span> set
 <span class="k">notation</span> _<span class="o">⋆</span>_ <span class="m">70</span> <span class="m">70</span>
 <span class="kd">var</span> <span class="o">⋆</span>
@@ -1258,9 +1387,9 @@ e <span class="o">∈</span> R <span class="o">∧</span> <span class="o">∀</s
 <span class="o">∀</span> a <span class="o">∈</span> R <span class="p">(</span>a mix a <span class="o">=</span> e<span class="p">)</span>
 x mix x <span class="o">=</span> e
 </code></pre></div>
-<p>A <strong>relation</strong> is a parameter in the same way: with <code>notation _R_ 20 20</code>, <code>prop _R_ 0</code>, <code>var R</code>,
-e.g. <code>def reflexive(_R_, $A) ⇔ ∀ $x ∈ $A ($x R $x)</code> and <code>reflexive(_&lt;=_, A)</code>; <code>reflexive(_+_, A)</code> is a
-type error (<code>_+_</code> is an operation).</p>
+<p>A relation is a parameter in the same way. With <code>notation _R_ 20 20</code>, <code>prop _R_ 0</code> and <code>var R</code>, a
+file can write <code>def reflexive(_R_, $A) ⇔ ∀ $x ∈ $A ($x R $x)</code> and then <code>reflexive(_&lt;=_, A)</code>. The
+line <code>reflexive(_+_, A)</code> is a type error, since <code>_+_</code> is an operation.</p>
 
 
 

@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/known-gaps/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/known-gaps/">
       
       
         <link rel="prev" href="../session-toggles-and-output/">
@@ -674,7 +674,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -682,6 +682,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -760,125 +787,119 @@
 
 
 <h1 id="sec-11">11. Known gaps (so you don't mistake them for bugs in your proof)<a class="headerlink" href="#sec-11" title="Permanent link">&para;</a></h1>
+<p>Some things that look like bugs in a proof are how Kurt works. Three come up most often:</p>
 <ul>
-<li>Derivation is single-hop (<a href="../the-theory/#sec-6-1">§6.1</a>) — chain several <code>A implies B</code> facts
-  manually, one derived line at a time. The one partial exception: two
-  facts using operators from the same declared <code>chain</code> (<a href="../building-the-grammar/#sec-4-6">§4.6</a>) combine
-  automatically in one step (<code>$a &lt; $b</code> + <code>$b &lt; $c</code> → <code>$a &lt; $c</code>, etc.,
-  including <code>implies</code>/<code>iff</code> chains) — but that's still exactly one
-  combination, not arbitrary-length automatic chaining.</li>
-<li><code>and-elim</code> needs <code>load propositional</code> (or a manual axiom instance) — it is not
-  hard-coded the way <code>and-intro</code> is (<a href="../building-the-theory/#sec-8-1">§8.1</a>).</li>
-<li>A custom <code>brackets</code> pair does not disappear the way <code>(</code> <code>)</code> does — it
-  stays a real operator, printed as e.g. <code>[]</code>/<code>{}</code> in s-expression form
-  (<a href="../building-the-grammar/#sec-4-2">§4.2</a>).</li>
+<li><em>A derivation is one step</em> (<a href="../the-theory/#sec-6-1">§6.1</a>). Several facts <code>A implies B</code> are chained by hand, one derived
+  line at a time. Two facts with operators of the same declared <code>chain</code> (<a href="../building-the-grammar/#sec-4-6">§4.6</a>) combine in one step
+  (<code>$a &lt; $b</code> and <code>$b &lt; $c</code> give <code>$a &lt; $c</code>, also for chains of <code>implies</code> and <code>iff</code>). This is still one
+  combination, not chaining of any length.</li>
+<li><em>"and-elim" needs <code>load propositional</code></em>, or an instance stated as an axiom. It is not built in, as
+  "and-intro" is (<a href="../building-the-theory/#sec-8-1">§8.1</a>).</li>
+<li><em>A pair of <code>brackets</code> of your own does not disappear</em> as <code>(</code> <code>)</code> does. It stays an operator,
+  printed as <code>[]</code> or <code>{}</code> in the form of s-expressions (<a href="../building-the-grammar/#sec-4-2">§4.2</a>).</li>
 </ul>
+<p>The subsections below list what is not implemented, and why Kurt has no namespaces. Each entry says
+what a proof does instead.</p>
 <h2 id="sec-11-1">11.1 Not implemented, maybe never<a class="headerlink" href="#sec-11-1" title="Permanent link">&para;</a></h2>
-<p>Features that were considered and left out, at least until after 1.0 -- some on purpose:</p>
+<p>These features were considered and left out, at least until after 1.0, some of them on purpose:</p>
 <ul>
-<li><strong><code>calc</code> that solves</strong> (<a href="../session-toggles-and-output/">§10</a>): matching <code>$b / 3</code> against <code>0</code> while <code>$b</code> is
-  still unknown, or a rewrite and a calculation in one step (<code>x = 6</code> from
-  <code>x = 2 * y</code> and <code>y = 3</code>). On purpose: each line is one step a reader can
-  check; write the step in between (<code>x = 2 * 3</code>, then <code>x = 6</code>).</li>
-<li><strong><code>def</code> by pattern matching on constructors</strong>: <code>constructors Nat 0, s</code>
-  (<code>Nat</code> is built freely from <code>0</code> and <code>s</code>: every element is <code>0</code> or <code>s n</code>,
-  <code>s n ≠ 0</code>, <code>s</code> injective), then <code>def fact 0 = 1</code> and
-  <code>def fact (s $n) = (s $n) * fact $n</code> -- a recursive definition that is a
-  definition, not an axiom. It would need the patterns to be constructors
-  only, not to overlap, and the recursion to be structural (otherwise
-  <code>def f (s $n) = f (s $n) + 1</code> gives <code>0 = 1</code>), and <code>constructors</code> is itself
-  a claim about <code>Nat</code> (to be proven, or allowed only in trusted theories).
-  Until then, recursive definitions are <code>use</code> axioms with a label (like
-  "factorial-step" in number.kurt).</li>
-<li><strong>A normalizer for ring expressions</strong> (like Lean's <code>ring</code>): a line "by
-  ring" holding if both sides are equal as polynomials, e.g. the <code>ad - bc</code>
-  computations of 2×2 determinants in one line. It would need a declaration
-  of which operators form a commutative ring and a large piece of trusted
-  code, and a reader couldn't check such a line by one rule -- the same
-  reason as for <code>calc</code> that solves. Instead: each rearrangement is a line,
-  with the laws of the theory (<a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/mafi1">proofs/mafi1/</a> does so); missing laws, like
-  <code>$a - ($b - $c) = $a - $b + $c</code>, belong into the theory.</li>
-<li>
-<p><strong><code>calc</code>/<code>eval</code> that unfolds a user's own recursive function</strong>: print the
-  value of e.g. <code>fact(3)</code> by repeatedly applying a function's own axioms
-  ("factorial-base", "factorial-step" in number.kurt) until none apply, instead of
-  only folding the small set of built-in arithmetic operations <code>calc on</code>
-  already folds. On purpose: those built-ins are hand-coded,
-  trusted, and provably terminating; a user's recursive axioms carry no
-  termination or confluence check, so an automatic "reduce until done" loop
-  over them is a different, riskier kind of automation -- it could loop
-  forever on a badly-stated recursion, and printing a trusted answer instead
-  of a checked proof would break the rule that every claim gets a reason the
-  kernel can check (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>). Write the
-  unfolding as an explicit one-step-at-a-time chain instead.</p>
-</li>
-<li>
-<p><strong>Sort parameters</strong> (not there): a structure over a carrier of a sort of its own, e.g.
-  the integers as a group, <code>group(Int, _+_, 0, -_)</code>. group.kurt's rules are over all objects
+<li><em><code>calc</code> that solves</em> (<a href="../session-toggles-and-output/">§10</a>): matching <code>$b / 3</code> against <code>0</code> while <code>$b</code> is still unknown, or a
+  rewrite and a calculation in one step (<code>x = 6</code> from <code>x = 2 * y</code> and <code>y = 3</code>). This is left out on
+  purpose, since each line is one step that a reader can check. The step in between is written
+  (<code>x = 2 * 3</code>, then <code>x = 6</code>).</li>
+<li><em><code>def</code> by pattern matching on constructors</em>: <code>constructors Nat 0, s</code>, saying that <code>Nat</code> is built
+  freely from <code>0</code> and <code>s</code> (every element is <code>0</code> or <code>s n</code>, <code>s n ≠ 0</code>, <code>s</code> injective), then
+  <code>def fact 0 = 1</code> and <code>def fact (s $n) = (s $n) * fact $n</code>. This would be a recursive definition
+  that is a definition, not an axiom. The patterns would have to be constructors only and not
+  overlap, and the recursion would have to be structural, since otherwise
+  <code>def f (s $n) = f (s $n) + 1</code> gives <code>0 = 1</code>. And <code>constructors</code> is itself a claim about <code>Nat</code>, to
+  be proved or allowed only in trusted theories. Until then, recursive definitions are axioms of
+  <code>use</code> with a label, like "factorial-step" in number.kurt.</li>
+<li><em>A normalizer for ring expressions</em>, like <code>ring</code> of Lean: a line "by ring" that holds if both sides
+  are equal as polynomials, such as the computations <code>ad - bc</code> of 2×2 determinants in one line. It
+  would need a declaration of which operators form a commutative ring and a large piece of trusted
+  code, and a reader couldn't check such a line by one rule, for the same reason as for <code>calc</code> that
+  solves. Instead, each rearrangement is a line, with the laws of the theory, as in <a href="https://github.com/harmeling/kurt-lang/tree/main/proofs/mafi1">proofs/mafi1/</a>.
+  Missing laws, like <code>$a - ($b - $c) = $a - $b + $c</code>, belong in the theory.</li>
+<li><em><code>calc</code> that unfolds a recursive function of a file</em>: printing the value of <code>fact(3)</code>, say, by
+  applying the axioms of the function ("factorial-base", "factorial-step" in number.kurt) until none
+  applies, beyond the few operations of arithmetic that <code>calc on</code> computes. This is left out on
+  purpose. The operations of the calculator are implemented in Kurt, trusted and known to
+  terminate. The recursive axioms of a file have no check of termination or confluence, so a loop
+  that reduces until done could run forever on a recursion that is badly stated. A printed answer
+  instead of a checked proof would also break the rule that every claim gets a reason that the
+  kernel can check (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a>). The unfolding is written as a chain, one step at a time.</li>
+<li><em>Sort parameters</em>, which Kurt doesn't have: a structure over a carrier of a sort of its own, such as
+  the integers as a group, <code>group(Int, _+_, 0, -_)</code>. The rules of group.kurt are over all objects
   (<code>$a ∈ $G</code>), and <code>+</code> takes numbers, so the instance doesn't fit the sorts. The operator could bring
-  the sort along (polymorphic elements <code>$$a</code>, the sort of the use fixed by <code>+</code>), but group.kurt is full
-  of <code>$a ∈ $G</code>, which a polymorphic variable may not be in (extensionality over the numbers alone
-  would give <code>∅ = {∅}</code>), and its definitions would have to be families, one per sort: real sort
-  parameters for <code>def</code>s and rules, with a soundness argument of their own. A
-  file about the integers as a group states the group facts it needs for <code>+</code> itself.</p>
-</li>
-<li><strong>Two substitutions in one formula</strong> (not wanted): <code>sub $x $T (sub $y $N M)</code> is refused,
-  and so is a <code>sub</code> in a goal. The search finds the value and the hole of a <code>sub</code> from the goal
-  (<code>sub_solutions</code>), for one hole; two would make the matching higher-order unification. Only "the
-  substitutions commute" needs it, for an older proof strategy -- preservation and Church-Rosser by
+  the sort along, with polymorphic elements <code>$$a</code> and the sort of the use fixed by <code>+</code>. But
+  group.kurt is full of <code>$a ∈ $G</code>, and a polymorphic variable may not stand there, since
+  extensionality over the numbers alone would give <code>∅ = {∅}</code>. Its definitions would have to be
+  families, one per sort, which needs sort parameters for <code>def</code>s and rules, with a soundness
+  argument of their own. A file about the integers as a group states the facts of groups it needs
+  for <code>+</code> itself.</li>
+<li><em>Two substitutions in one formula</em>, which are not wanted: <code>sub $x $T (sub $y $N M)</code> is refused,
+  and so is a <code>sub</code> in a goal. The search finds the value and the hole of a <code>sub</code> from the goal, for
+  one hole, and two holes would make the matching higher-order unification. Only the lemma that the
+  substitutions commute needs it, for an older strategy of proof. Preservation and Church-Rosser by
   parallel reduction need one <code>sub</code> per step (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-current-limits.md">doc/kurt-current-limits.md</a> §2.3).</li>
-<li><strong>A rule with a hypothetical premise for Kurt's own binder</strong> (not wanted): the typing
-  rule of a <em>named</em> <code>λ</code>, <code>has (extendx Γ x A) M B ⇒ has Γ (λ x M) (fun A B)</code>, is accepted but can't be
-  used -- <code>x</code> is the binder of <code>λ x M</code> and an ordinary argument in the premise, and when the binder
-  matches the goal's name, the other occurrence keeps the rule's own. Making it work would let the
-  goal's bound name leave its binder, free in the premise -- the area of capture and eigen variables
-  where the worst soundness bugs were -- and it would need a freshness condition Kurt can't state.
-  The de Bruijn presentation of lambda.kurt has the general rule without the problem.</li>
-<li><strong>A second quantifier symbol for <code>let</code></strong> (not wanted): <code>let</code> closes a block with the one
-  universal quantifier, <code>pick</code> opens one from the one existential. The sort of a binder distinguishes
-  the ranges already (<code>∀ X</code> over sets, <code>∀ n</code> over numbers; second order as <code>let X ∈ ℘(Obj)</code>); a second
-  symbol would be a second spelling, and its dispatch by sort would enter the kernel's block rules. A
-  different display is notation (<code>tex</code>, <code>inline</code>).</li>
+<li><em>A rule with a hypothetical premise for a binder of Kurt</em>, which is not wanted. The rule of typing
+  of a <em>named</em> <code>λ</code>, <code>has (extendx Γ x A) M B ⇒ has Γ (λ x M) (fun A B)</code>, is accepted but can't be
+  used. The <code>x</code> is the binder of <code>λ x M</code> and an ordinary argument in the premise. When the binder
+  matches the name in the goal, the other occurrence keeps the name of the rule. Making it work would
+  let the bound name of the goal leave its binder and stand free in the premise. This is the area
+  of capture and eigenvariables, where soundness is most delicate, and it would need a condition of
+  freshness that Kurt can't state. The de Bruijn form of lambda.kurt has the general rule without
+  this problem.</li>
+<li><em>A second symbol of quantification for <code>let</code></em>, which is not wanted. The keyword <code>let</code> closes a
+  block with the one universal quantifier, and <code>pick</code> opens one from the one existential. The sort
+  of a binder already tells the ranges apart (<code>∀ X</code> over sets, <code>∀ n</code> over numbers, second order as
+  <code>let X ∈ ℘(Obj)</code>). A second symbol would be a second spelling, and choosing between them by sort
+  would enter the rules of blocks in the kernel. A different display is a matter of notation
+  (<code>tex</code>, <code>inline</code>).</li>
 </ul>
+<p>Each of these would make a line harder to check by one rule, or need a part of the soundness
+argument that Kurt doesn't have. The alternative named in each entry gives the same proof with
+lines that the kernel checks.</p>
 <h2 id="sec-11-2">11.2 Why no namespaces<a class="headerlink" href="#sec-11-2" title="Permanent link">&para;</a></h2>
-<p>Two theories loading symbols with the same name can't collide the way <code>import</code> does in most
-languages: "a symbol is declared by one file only" (<a href="../building-the-theory/#sec-8-2">§8.2</a>) -- <code>load number, field</code> simply can't
-both declare <code>+</code>. Where you would expect to need a namespace -- a group's operation, <code>+</code> in one
-group and <code>·</code> in another -- <code>group.kurt</code> uses an <strong>operator variable</strong> instead: its theorems are
-stated over an operator variable <code>⋆</code> (<code>var star</code>, <code>notation _star_</code>, alias <code>⋆</code>), instantiated at a concrete operator as an
-argument (<code>group(R, _+_, 0, -_)</code>, <code>tutorial/24</code>), not as a qualified name. (<code>field.kurt</code> and
-<code>vectorspace.kurt</code> still declare their own <code>+</code>, so they are not loaded together with number.kurt.) "Which
-<code>+</code>" is something you pass in, not something you look up.</p>
+<p>Two theories that declare symbols with the same name can't clash in the way <code>import</code> does in most
+languages, since a symbol is declared by one file only (<a href="../building-the-theory/#sec-8-2">§8.2</a>). The line <code>load number, field</code> can't
+make both declare <code>+</code>. Where a namespace would seem to be needed, as for the operation of a group,
+<code>+</code> in one group and <code>·</code> in another, <code>group.kurt</code> uses an <em>operator variable</em> instead. Its theorems
+are stated over an operator variable <code>⋆</code> (<code>var star</code>, <code>notation _star_</code>, alias <code>⋆</code>), which is
+instantiated with an operator given as an argument (<code>group(R, _+_, 0, -_)</code>, <code>tutorial/24</code>), not by a
+qualified name. The theories <code>field.kurt</code> and <code>vectorspace.kurt</code> still declare their own <code>+</code>, so they
+are not loaded together with number.kurt. Which <code>+</code> is meant is something you pass in, not something
+you look up.</p>
 <p>Besides the theories that declare their own <code>+</code> (number.kurt, field.kurt, matrix.kurt, <a href="../building-the-theory/#sec-8-2">§8.2</a>) and
-<code>modal.kurt</code>, whose formula constructors <code>∧</code>, <code>∨</code>, <code>¬</code> collide with propositional.kurt's (<a href="../building-the-theory/#sec-8-2">§8.2</a>), the
-collision in the bundled theories is <code>⊢</code>: <code>modal.kurt</code>'s "A is a theorem" and
-<code>lambda.kurt</code>'s typing judgment <code>Γ ⊢ M : A</code> are unrelated notations that happen to share
-the glyph <code>⊢</code> (both the shape <code>_⊢_</code>). It only matters if one file loads both. (A token shared by
-different shapes is no collision: lambda.kurt's <code>_:_</code> and set.kurt's <code>_:_→_</code>, <a href="../building-the-theory/#sec-8-2">§8.2</a>.) A general lexically-scoped namespace ("open a
-block, use a theory's notation inside it, close it, the notation is gone") sounds like the fix,
-and the <em>infrastructure</em> for it already exists: <code>KnowledgeBase</code> is a stack of levels, and a
-declaration (<code>infix</code>, <code>binder</code>, <code>arity</code>, ...) is visible only from the level that made it and its
-descendants -- a lookup (<code>is_infix</code>, <code>is_binder</code>, ...) walks up <code>parent</code>, never sideways or down.</p>
-<p>But there's a catch that makes this harder than it looks. When a block closes and one of its
-formulas escapes to the surviving level (<code>assume</code>'s "impl-intro", <code>let</code>'s "forall-intro", ...),
-any notation that formula needs travels with it -- the declaration is promoted to the surviving
-level, the same way a <code>load</code>'s exported facts carry the notation they need (<a href="../building-the-theory/#sec-8-2">§8.2</a>); otherwise the
-surviving formula couldn't be printed or re-parsed. But that also means the declaration is no
-longer scoped to the block once <em>anything</em> escapes using it: Kurt tracks every symbol "used in a
-formula" (parent-chain aware, like the lookups above) and permanently refuses to redeclare it
-differently anywhere reachable from that point on (<code>EvalError: symbol \</code>...` has been already
-used in a formula, declaring it now would change what that formula means`) -- on purpose, since
-silently changing what an existing fact means would be unsound. So "open a namespace, use
-conflicting notation, close it, reuse the symbol differently later" does not work
-if anything inside the block survives it: the two meanings would need to be two different symbols
-internally, not two lexical scopes of the same one.</p>
-<p>A grammar declaration inside <code>assume</code>/<code>case</code>/<code>let</code>/<code>pick</code>/<code>proof</code> would not be scoped
-to the block, for the reason above, so it is rejected there (<a href="../building-the-grammar/#sec-4-1">§4.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>), as
-<code>use</code>/<code>load</code>/<code>chain</code>/<code>inline</code> are (a <code>def</code> is allowed in a block: its
-symbol is a constant of the block, gone when it closes, and no result may mention it -- so nothing
-of it escapes, <a href="../the-theory/#sec-6-2">§6.2</a>): <code>infix</code>, <code>prefix</code>, <code>postfix</code>, <code>brackets</code>,
-<code>arity</code>, <code>binder</code>, <code>nested</code>, <code>flat</code>, <code>sym</code>, <code>alias</code>, <code>sort</code> and <code>default</code> must be declared at the top level, or inside a
-<code>sandbox</code>/<code>expect</code> whose content is discarded anyway.</p>
+<code>modal.kurt</code>, whose constructors of formulas <code>∧</code>, <code>∨</code> and <code>¬</code> clash with those of propositional.kurt
+(<a href="../building-the-theory/#sec-8-2">§8.2</a>), the clash among the theories of Kurt is <code>⊢</code>. The "A is a theorem" of <code>modal.kurt</code> and the
+judgment of typing <code>Γ ⊢ M : A</code> of <code>lambda.kurt</code> are unrelated notations that share the glyph <code>⊢</code>,
+both in the shape <code>_⊢_</code>. This matters only if one file loads both. A token shared by different
+shapes is no clash, as with the <code>_:_</code> of lambda.kurt and the <code>_:_→_</code> of set.kurt (<a href="../building-the-theory/#sec-8-2">§8.2</a>). A general
+namespace scoped by blocks would seem to fix this: open a block, use the notation of a theory inside
+it, close it, and the notation is gone. Kurt has the levels for it. A declaration (<code>infix</code>, <code>binder</code>,
+<code>arity</code>, ...) is visible only from the level that made it and the levels inside it, since a lookup
+goes up through the levels, never sideways or down.</p>
+<p>But this is harder than it looks. When a block closes and one of its formulas reaches the level
+above (the "impl-intro" of <code>assume</code>, the "forall-intro" of <code>let</code>, ...), any notation that the
+formula needs travels with it. The declaration moves to the level above, as the exported facts of a
+<code>load</code> carry the notation they need (<a href="../building-the-theory/#sec-8-2">§8.2</a>), since otherwise the formula couldn't be printed or
+parsed again. So the declaration is no longer scoped to the block once <em>anything</em> that uses it
+leaves the block. Kurt tracks every symbol used in a formula, along the levels as the lookups do,
+and refuses for good to declare it differently anywhere reachable from that point
+(<code>EvalError: symbol \</code>...` has been already used in a formula, declaring it now would change what that formula means`).
+This is on purpose, since changing what an existing fact means without a word would be unsound.
+So opening a namespace, using a clashing notation, closing it and using the symbol differently later
+does not work if anything inside the block remains. The two meanings would have to be two different
+symbols inside Kurt, not two scopes of the same one.</p>
+<p>A declaration of grammar inside an <code>assume</code>, <code>case</code>, <code>let</code>, <code>pick</code> or <code>proof</code> would not be scoped to
+the block, for the reason above, so it is refused there (<a href="../building-the-grammar/#sec-4-1">§4.1</a>, <a href="../the-theory/#sec-6-2">§6.2</a>), as <code>use</code>, <code>load</code>, <code>chain</code> and
+<code>inline</code> are. A <code>def</code> is allowed in a block, since its symbol is a constant of the block, gone when
+the block closes, and no result may mention it, so nothing of it leaves the block (<a href="../the-theory/#sec-6-2">§6.2</a>). The
+declarations <code>infix</code>, <code>prefix</code>, <code>postfix</code>, <code>brackets</code>, <code>arity</code>, <code>binder</code>, <code>nested</code>, <code>flat</code>, <code>sym</code>,
+<code>alias</code>, <code>sort</code> and <code>default</code> stand at the top level, or inside a <code>sandbox</code> or <code>expect</code>, whose
+content is discarded anyway.</p>
 
 
 

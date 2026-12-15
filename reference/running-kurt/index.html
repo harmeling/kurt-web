@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="The reference of Kurt, a proof language for students">
+        <meta name="description" content="The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked">
       
       
       
-        <link rel="canonical" href="https://harmeling.github.io/kurt-web/reference/running-kurt/">
+        <link rel="canonical" href="https://www.kurt-lang.org/reference/running-kurt/">
       
       
         <link rel="prev" href="../the-goal-of-kurt/">
@@ -319,6 +319,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Running Kurt
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -335,6 +353,245 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#all-errors-a-all-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All errors (-a, --all-errors)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-a-proof-is-slow-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a proof is slow (--profile)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-budgets-budget-seconds-and-cancelling-a-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time budgets (--budget SECONDS) and cancelling a check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Progress
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strict-mode-s-strict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Strict mode (-s, --strict)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#certificates-of-a-file-kurtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Certificates of a file (.kurtc)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-result-as-json-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result as JSON (--json)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sessions-and-the-shell-from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sessions and the shell from Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#does-the-file-prove-a-given-theorem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does the file prove a given theorem?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-proof-as-a-link-share-unshare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A proof as a link (--share, --unshare)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-fact-rests-on-foundation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a fact rests on (--foundation)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-language-server-lsp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The language server (--lsp)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-files-a-proof-loads-deps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The files a proof loads (--deps)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-kurt-file-is-the-only-source-of-truth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The .kurt file is the only source of truth
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documents-latex-markdown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documents (--latex, --markdown)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lean-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lean (--lean)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lean-with-mathlib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lean with Mathlib
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sets-and-numbers-in-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sets and numbers in Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-theories-rules-as-theorems-of-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The theories' rules as theorems of Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-annotated-file-annotate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An annotated file (--annotate)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -617,7 +874,7 @@
   
   
     <li class="md-nav__item">
-      <a href="https://harmeling.github.io/kurt-web/" class="md-nav__link">
+      <a href="https://www.kurt-lang.org/" class="md-nav__link">
         
   
   
@@ -625,6 +882,33 @@
     
   
     Playground
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://arxiv.org/abs/2612.20362" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paper
   
 
     
@@ -656,6 +940,234 @@
   
     
   
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#all-errors-a-all-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All errors (-a, --all-errors)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-a-proof-is-slow-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a proof is slow (--profile)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-budgets-budget-seconds-and-cancelling-a-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time budgets (--budget SECONDS) and cancelling a check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Progress
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#strict-mode-s-strict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Strict mode (-s, --strict)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#certificates-of-a-file-kurtc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Certificates of a file (.kurtc)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-result-as-json-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result as JSON (--json)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sessions-and-the-shell-from-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sessions and the shell from Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#does-the-file-prove-a-given-theorem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does the file prove a given theorem?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-proof-as-a-link-share-unshare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A proof as a link (--share, --unshare)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-a-fact-rests-on-foundation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a fact rests on (--foundation)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-language-server-lsp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The language server (--lsp)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-files-a-proof-loads-deps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The files a proof loads (--deps)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-kurt-file-is-the-only-source-of-truth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The .kurt file is the only source of truth
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documents-latex-markdown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documents (--latex, --markdown)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lean-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lean (--lean)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lean-with-mathlib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lean with Mathlib
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sets-and-numbers-in-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sets and numbers in Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-theories-rules-as-theorems-of-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The theories' rules as theorems of Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-annotated-file-annotate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An annotated file (--annotate)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
   
 </nav>
                   </div>
@@ -701,195 +1213,236 @@ kurt --share path/to/proof.kurt      # the playground link of the proof (its tex
 kurt --unshare LINK &gt; proof.kurt     # the proof of such a link, back (see below)
 kurt --lsp                           # a language server for editors (see below)
 </code></pre></div>
-<p><strong>In the browser:</strong> the playground, <a href="https://www.kurt-lang.org">www.kurt-lang.org</a>, runs the same
-Kurt, checked as you type, with the tutorial, the keyword lessons, the exercises, the theories and
-the proofs of a lecture (mafi1) and of the paper (classics, natural numbers, analysis) in its menus. A link can open one of these files:
-<code>https://www.kurt-lang.org/#file=</code> followed by its path in the playground, e.g.
+<p>The playground at <a href="https://www.kurt-lang.org">www.kurt-lang.org</a> runs the same Kurt in the browser
+and checks the proof as you type. Its menus have the tutorial, the keyword lessons, the exercises,
+the theories, the proofs of a lecture (mafi1) and the proofs of the paper (classics, natural
+numbers, analysis). A link can open one of these files. It is <code>https://www.kurt-lang.org/#file=</code>
+followed by the file's path in the playground, for example
 <code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code>,
-<code>#file=tutorial/02-prove-an-implication.kurt</code> or <code>#file=theories/set.kurt</code> (<code>&amp;line=12</code> after it: at that line); it shows the
-file's current version, and an exercise loads its scene. "Copy link to this proof" (in the menu
-File) gives such a link for a file opened from a menu, as long as it is unchanged; for an edited
-one, the link contains the text itself.</p>
-<p>If no filename is given, Kurt starts the shell directly. If a filename is
-given without <code>-i</code>, Kurt checks the whole file, prints <code>Proof checked</code> (or,
-if any <code>todo</code>s are left, <code>Proof almost checked: N todos.</code> plus a list of
-where they are) and exits with code <code>1</code> if checking the file raised an
-error (<code>0</code> otherwise) — so a script (CI, an autograder) can tell a failed
-check from a successful one without scraping stderr text. Leftover <code>todo</code>s
-still exit <code>0</code> (a <code>todo</code> is a deliberate, self-reported placeholder, not a
-failure), and errors raised only while typing at an interactive shell
-session don't affect the exit code either.</p>
-<p><strong>All errors (<code>-a</code>/<code>--all-errors</code>):</strong> by default, a check stops at the first error. With <code>-a</code>,
-it goes on after an error in the checked file, so it finds all errors that don't depend on each
-other; each is printed when it is found, the lines after it get their reasons as usual, and the
-file ends with <code>Proof not checked: N errors.</code> (exit code <code>1</code>). To go on, Kurt does internally
-what a writer would do to get past the error -- the file isn't changed:</p>
+<code>#file=tutorial/02-prove-an-implication.kurt</code> or <code>#file=theories/set.kurt</code>. With <code>&amp;line=12</code> after
+it, the link opens the file at that line. The link shows the file's current version, and an
+exercise loads its scene. The command "Copy link to this proof" in the menu File gives such a link
+for a file opened from a menu, as long as the file is unchanged. For an edited file, the link
+contains the text itself.</p>
+<p>Without a file name, Kurt starts the shell. With a file name and without <code>-i</code>, Kurt checks the
+whole file and prints <code>Proof checked</code>. If <code>todo</code>s are left, it prints
+<code>Proof almost checked: N todos.</code> and a list of where they are. The exit code is <code>1</code> if checking
+the file raised an error, and <code>0</code> otherwise. So a script, such as a CI job or a grader, can tell a
+failed check from a successful one without reading the error text. Leftover <code>todo</code>s still exit
+with <code>0</code>, because a <code>todo</code> is a placeholder that the writer set on purpose, not a failure. Errors
+raised only while typing in the interactive shell don't change the exit code either.</p>
+<h3 id="all-errors-a-all-errors">All errors (<code>-a</code>, <code>--all-errors</code>)<a class="headerlink" href="#all-errors-a-all-errors" title="Permanent link">&para;</a></h3>
+<p>By default, a check stops at the first error. With <code>-a</code>, it goes on after an error in the checked
+file, so it finds all errors that don't depend on each other. Each error is printed when it is
+found, and the lines after it get their reasons as usual. The file ends with
+<code>Proof not checked: N errors.</code> and the exit code <code>1</code>. To go on, Kurt does internally what a writer
+would do to get past the error. The file isn't changed. Kurt handles four cases:</p>
 <ul>
-<li>a formula that can't be derived is admitted, as <code>todo</code> would (so the lines that use it don't
-  fail because of it);</li>
-<li>a block that doesn't close -- a proof whose goal isn't reached, also at the end of the file --
-  is closed anyway, and its claim counts as admitted (any other block is discarded, as <code>break</code>
-  does); the line that closed it is then checked on its own;</li>
-<li>a claim without a proof counts as admitted;</li>
-<li>any other line (one that can't be read, a wrong use of a keyword, a type error) is dropped, as
-  in the shell; if it opens a block, the block is skipped too, and so is the <code>proof</code> of a <code>show</code>
-  that can't be read. A dropped line may cause later errors (e.g. a <code>def</code> that failed).</li>
+<li>A formula that can't be derived is admitted, as with <code>todo</code>. So the lines that use it don't fail
+  because of it.</li>
+<li>A block that doesn't close is closed anyway, and its claim counts as admitted. This is a proof
+  whose goal isn't reached, also at the end of the file. Any other block is discarded, as <code>break</code>
+  does. The line that closed the block is then checked on its own.</li>
+<li>A claim without a proof counts as admitted.</li>
+<li>Any other line is dropped, as in the shell. This is a line that can't be read, a wrong use of a
+  keyword or a type error. If the line opens a block, the block is skipped too. The same holds for
+  the <code>proof</code> of a <code>show</code> that can't be read. A dropped line may cause later errors, for example
+  when a <code>def</code> failed.</li>
 </ul>
-<p>The admitted lines are errors, not <code>todo</code>s: they aren't listed as <code>todo</code>s, the file gets no
-<code>.kurtc</code>, and the result is failed. Some errors still stop the check: an error in a file it
-loads (and on a <code>load</code> line), anything inside an <code>expect</code> block (there the error is the expected
-result; <a href="../blocks-and-natural-deduction/#sec-9-6">§9.6</a>), and a <code>KernelError</code>. The editors (<code>kurt --lsp</code>) and the playground show all errors
-by default; from Python, <code>kurt.RunConfig(all_errors=True)</code>, and <code>CheckResult.errors</code> lists them
-(<code>error</code> is the first one).</p>
-<p><strong>Where a proof is slow (<code>--profile</code>):</strong> <code>kurt --profile proof.kurt</code> checks the file as usual and then prints, on
-stderr, its ten slowest lines with the time, the search steps and the kernel's part of the time of each (the <code>load</code> line has
-the time of the files it loads, cached files cost nothing; the search of a failed line, which explains the failure, counts
-on that line):</p>
+<p>The admitted lines are errors, not <code>todo</code>s. They aren't listed as <code>todo</code>s, the file gets no
+<code>.kurtc</code>, and the result is a failure. Some errors still stop the check. These are an error in a
+file that the proof loads (and on a <code>load</code> line), any error inside an <code>expect</code> block, where the
+error is the expected result (<a href="../blocks-and-natural-deduction/#sec-9-6">§9.6</a>), and a <code>KernelError</code>. The editors (<code>kurt --lsp</code>) and the
+playground show all errors by default. From Python, <code>kurt.RunConfig(all_errors=True)</code> turns this
+on. Then <code>CheckResult.errors</code> lists the errors, and <code>error</code> is the first one.</p>
+<h3 id="where-a-proof-is-slow-profile">Where a proof is slow (<code>--profile</code>)<a class="headerlink" href="#where-a-proof-is-slow-profile" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --profile proof.kurt</code> checks the file as usual. Then it prints the ten slowest
+lines on the standard error, each with its time, its search steps and the part of the time that the
+kernel took. The <code>load</code> line has the time of the files it loads, and cached files cost nothing. The
+search of a failed line, which explains the failure, counts on that line.</p>
 <div class="highlight"><pre><span></span><code>the slowest lines of <span class="k">proof</span><span class="o">.</span>kurt <span class="p">(</span><span class="m">1.37</span> s in all<span class="c1">; seconds, search steps, and the seconds of the kernel in them):</span>
     <span class="m">0.85</span> s        <span class="m">0</span> steps   <span class="m">0.00</span> s kernel      <span class="m">1</span>  <span class="k">load</span> logic<span class="p">,</span> number
     <span class="m">0.40</span> s     <span class="m">1200</span> steps   <span class="m">0.02</span> s kernel     <span class="m">14</span>  x <span class="o">+</span> y <span class="o">=</span> y <span class="o">+</span> x
 </code></pre></div>
-<p>From Python, <code>kurt.RunConfig(profile=True)</code> fills <code>CheckResult.profile</code> (also in <code>--json</code>): a record <code>file</code>, <code>line</code>,
-<code>seconds</code>, <code>steps</code>, <code>kernel</code> (seconds) for each line. The editors (<code>kurt --lsp</code>) mark a line that took 2 s or more with an Information
-diagnostic (<code>slow line: 2.4 s, 5300 search steps</code>) and write the time into the hint at its end. An editor that asks for it
-(the initialization option <code>heat</code>: VS Code's <code>kurt.heat.enabled</code>, on by default) also gets two notifications: <code>kurt/progress</code> (the line being checked,
-at most ten times a second, for tinting the lines done and the line at work) and <code>kurt/profile</code> (time, steps and kernel seconds of each line, after the
-check, for a heat map of the lines). <code>kurt/cancel</code> (with <code>uri</code>) from the editor stops the check that runs, at its next step (the editor is told
-by <code>kurt/progress</code> with <code>done</code> and <code>cancelled</code>); VS Code's status item shows <code>Kurt: checking 12/84</code> and a menu with the cancel.</p>
-<p><strong>Budgets (<code>--budget SECONDS</code>), and cancelling a check:</strong> the search for one line normally takes
-a fraction of a second, but a false claim among many facts can take minutes (the search tries
-every combination before it gives up). A budget stops it: <code>kurt --budget 10 proof.kurt</code> allows
-each line 10 s of search; a line that takes longer fails with a <code>ResourceError</code>:</p>
+<p>From Python, <code>kurt.RunConfig(profile=True)</code> fills <code>CheckResult.profile</code>, which is also part of
+<code>--json</code>. It has a record for each line with the fields <code>file</code>, <code>line</code>, <code>seconds</code>, <code>steps</code> and
+<code>kernel</code> (in seconds). The editors (<code>kurt --lsp</code>) mark a line that took 2 s or more with a
+diagnostic of the kind Information (<code>slow line: 2.4 s, 5300 search steps</code>). They also write the time
+into the hint at the end of the line. An editor that asks for it gets two more notifications. It
+asks with the initialization option <code>heat</code>, which is VS Code's <code>kurt.heat.enabled</code>, on by default.
+The notification <code>kurt/progress</code> names the line being checked, at most ten times a second, so that
+the editor can tint the lines done and the line at work. The notification <code>kurt/profile</code> gives the
+time, steps and kernel seconds of each line after the check, for a heat map of the lines. The
+message <code>kurt/cancel</code> (with <code>uri</code>) from the editor stops the running check at its next step. The
+editor learns this from <code>kurt/progress</code> with <code>done</code> and <code>cancelled</code>. VS Code's status item shows
+<code>Kurt: checking 12/84</code> and a menu with the command to cancel.</p>
+<h3 id="time-budgets-budget-seconds-and-cancelling-a-check">Time budgets (<code>--budget SECONDS</code>) and cancelling a check<a class="headerlink" href="#time-budgets-budget-seconds-and-cancelling-a-check" title="Permanent link">&para;</a></h3>
+<p>The search for one line normally takes a fraction of a second. A false claim among many facts can
+take minutes, because the search tries every combination before it gives up. A budget stops it.
+The command <code>kurt --budget 10 proof.kurt</code> allows each line 10 s of search. A line that takes longer
+fails with a <code>ResourceError</code>:</p>
 <div class="highlight"><pre><span></span><code>ResourceError: the search for this line stopped after 10 s, its budget -- the line is
 neither proved nor refuted; a larger budget may decide it (...)
 </code></pre></div>
-<p>It is a kind of its own, apart from a <code>ProofError</code> (a rejection): the budget says nothing about
-the line, only that the search didn't finish. A budget never changes which steps are accepted --
-it only stops the search early -- and the kernel isn't involved. With <code>--all-errors</code>, the check
-goes on after it as after a <code>ProofError</code> (the line is admitted, see above); <code>expect</code> can't name
-<code>ResourceError</code> (as it can't name <code>KernelError</code>), so a proof file can't depend on a budget, and an
-<code>expect "ProofError"</code> whose line runs out of budget is an error, not confirmed. The command line
-allows 60 s per line unless <code>--budget</code> says otherwise (<code>--budget 0</code>: no limit); the editors (<code>kurt --lsp</code>) allow 30 s per line (the
-initialization option <code>budget</code>, 0 for none), the playground the same, and
-<a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/grade_exercise.py"><code>scripts/grade_exercise.py</code></a> too (<code>--budget SECONDS</code>). The budget applies to every line checked,
-also in the files a proof loads.</p>
-<p>From Python: <code>kurt.RunConfig(time_limit=10)</code> (seconds; the default is the command line's 60 s, <code>time_limit=None</code> for no budget), <code>kurt.RunConfig(step_limit=5000)</code> (steps
-of the search: a goal against one fact, or a premise against the facts -- about 1000 to 4000 a
-second, the same on every machine), or both; <code>CheckResult.exhausted</code> says that a line's budget was
-used up (its <code>errors</code> entry has the kind <code>ResourceError</code>), and so does the JSON of <code>--json</code>. A line
-without a verdict is a result of its own: in the events of <code>--json</code> it is an <code>undecided</code> event, not
-an <code>error</code>; the editors show it as a warning, not an error; and the grader's outcome is <code>NOT DECIDED</code>
-(exit code 2) when nothing else is wrong.
-<code>kurt.RunConfig(cancel=f)</code> asks <code>f()</code> at every step and every line, and stops the check with a
-<code>ResourceError</code> at the current line when it returns true (<code>CheckResult.cancelled</code>; the lines after
-it are not checked, also with <code>all_errors</code>) -- e.g. <code>cancel=event.is_set</code> for a <code>threading.Event</code>
-another thread sets. The language server uses it to stop the check of a text that was edited
-meanwhile (before, the check of the new text waited for it), and the client's <code>$/cancelRequest</code>;
-an embedder of the server sets <code>LanguageServer.cancel = f</code> to stop its check the same way (the
-playground: <code>f</code> reads a flag in a <code>SharedArrayBuffer</code> that its Cancel button sets, so its worker,
-busy with the check, needn't be killed).</p>
-<p><strong>Progress, from Python:</strong> <code>kurt.RunConfig(progress=f)</code> calls <code>f</code> with a dict when a file starts,
-at each of its statements and when it is done: <code>file</code>, <code>line</code> (of <code>lines</code>), <code>index</code> of <code>files</code>
-(the files checked so far -- a theory that the session has checked before and that didn't change is not
-checked again) and <code>done</code>. The playground shows it as a progress bar.</p>
-<p><strong>Strict mode (<code>-s</code>/<code>--strict</code>), for grading:</strong> the checked file (and any
-file it loads that isn't trusted) may not contain <code>use</code> or <code>todo</code>, nor the claims <code>flat</code>, <code>sym</code> and <code>builtin</code> (nor <code>save</code>), a <code>chain</code>
-there needs its rules proved before it (<a href="../building-the-grammar/#sec-4-6">§4.6</a>), and every symbol must be declared before its use (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>) — everything has to be proven from the theories that come with Kurt, or
-from the ones found in a <code>-p DIR</code> directory (e.g. an exercise's axioms, as
-given by the teacher). Those are the <em>trusted</em> theory files; <code>use</code> inside a
-<code>sandbox</code> or <code>expect</code> stays allowed, since their content is discarded. It
-is a command-line switch rather than a statement in the file, so that the
-file being graded can't switch it off.</p>
-<p><strong>Certificates of a file (<code>.kurtc</code>):</strong> after a file checks completely (no error, no <code>todo</code>), Kurt
-writes <code>foo.kurtc</code> next to <code>foo.kurt</code> (if the directory is writable) -- the certificates of its
-claims (<a href="../the-theory/#sec-6-5">§6.5</a>), in JSON, with the hash of the file and the files it loads. When <code>foo.kurt</code> is
-checked or loaded again, unchanged, each claim first tries its stored certificate: rebuilt with
-the facts as they are now (a step of the line itself that it cites, <code>17a</code>, from its own stored
-certificate first; one found while <code>calc on</code> computed the line is tried in that pass only), and checked by the kernel; only if that doesn't work, Kurt searches
-as usual. So the output is the same, it is just faster (for the proof files of this repository,
-up to five times). A <code>.kurtc</code> can't make Kurt accept anything the kernel doesn't check -- a wrong
-or outdated one only costs the time of the search -- so it is also used with <code>--strict</code>. Kurt
-writes and uses <code>.kurtc</code> files when run as <code>kurt</code> (the command line or shell); from Python, only
-in a session with <code>kurt.RunConfig(kurtc=True)</code> -- for a text (<code>check_text</code>), only for the files it
-loads, not for the text itself. <code>kurt --strict foo.kurtc</code> checks <code>foo.kurt</code> with the same options
-as <code>kurt --strict foo.kurt</code>.</p>
-<p>The theories that come with Kurt come with their certificates: the package has them next to the
-theories, and the single-file <code>kurt.py</code> embeds them (<a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/build_certificates.py"><code>scripts/build_certificates.py</code></a> makes them).
-In them, a theory of Kurt is named <code>&lt;kurt&gt;/propositional.kurt</code>, not by where it is, so they fit wherever
-Kurt is installed. If a theory's directory isn't writable, its new certificates go to the cache
-directory (<code>$XDG_CACHE_HOME/kurt</code>, or <code>~/.cache/kurt</code>). A <code>.kurtc</code> that is up to date isn't
-written again. (Without them, <code>load divisibility</code> in the single-file <code>kurt.py</code> took 8 s each time,
-1.2 s with them.)</p>
-<p><code>kurt --json foo.kurt</code> checks the file and prints the result as JSON (exit code as above): <code>ok</code>,
-<code>complete</code> (also no <code>todo</code> left), <code>error</code>, <code>error_kind</code>, <code>error_line</code>, <code>failure</code> (why a step
-failed, <a href="../the-theory/#sec-6-1">§6.1</a>), <code>errors</code> (each with its <code>kind</code>, <code>line</code>, <code>column</code>, <code>message</code>, <code>failure</code>, and the
-<code>file</code> for an error in a file it loads; with <code>--all-errors</code> all of them, else the one), <code>exhausted</code>
-and <code>cancelled</code> (a budget was used up, the check was cancelled; see above), <code>todos</code>,
-<code>loaded</code> (the files it loaded, also through other files), <code>foundations</code> and <code>profile</code> (see <code>--foundation</code> and <code>--profile</code>), the text <code>output</code>, and <code>events</code>, each printed line as a record -- the
-source <code>line</code>, its <code>id</code> (<code>5</code>, <code>5a</code>, <code>11-13</code>), its <code>kind</code> (<code>step</code>, <code>claim</code>, <code>open</code>, <code>close</code>,
-<code>assumed</code>, <code>load</code>, <code>declaration</code>, <code>expect</code>, <code>error</code>, <code>undecided</code> (a <code>ResourceError</code>: no verdict), <code>text</code>, <code>other</code>), <code>level</code>, <code>text</code>, its <code>reason</code> as printed, the
-<code>rule</code> and the lines it <code>uses</code>, its <code>label</code>, the user's <code>comment</code>, and where they apply its
-<code>steps</code> and <code>schema</code>, <code>cites</code> (everything a step by an instance of a rule cites) and <code>chain</code> (for a line
-that continues a chain: the line of its left side); an <code>error</code> (or <code>undecided</code>) event has its <code>error_kind</code> and <code>failure</code>:</p>
+<p>This is a kind of error of its own, apart from a <code>ProofError</code>, which is a rejection. It says
+nothing about the line, only that the search didn't finish. A budget never changes which steps are
+accepted. It only stops the search early, and the kernel isn't involved. With <code>--all-errors</code>, the
+check goes on after it as after a <code>ProofError</code>, and the line is admitted (see above). The keyword
+<code>expect</code> can't name <code>ResourceError</code>, as it can't name <code>KernelError</code>. So a proof file can't depend on
+a budget. An <code>expect "ProofError"</code> whose line runs out of budget is an error, not a confirmation.</p>
+<p>The command line allows 60 s per line unless <code>--budget</code> says otherwise. <code>--budget 0</code> means no
+limit. The editors (<code>kurt --lsp</code>) allow 30 s per line, set by the initialization option <code>budget</code>
+(0 for none). The playground and <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/grade_exercise.py"><code>scripts/grade_exercise.py</code></a> allow 30 s too. The grader has the
+option <code>--budget SECONDS</code>. The budget applies to every line checked, also in the files a proof
+loads.</p>
+<p>From Python, <code>kurt.RunConfig(time_limit=10)</code> sets the budget in seconds. The default is the 60 s of
+the command line, and <code>time_limit=None</code> means no budget. <code>kurt.RunConfig(step_limit=5000)</code> sets a
+budget of search steps instead, or as well. A search step matches a goal against one fact, or a
+premise against the facts. The search makes about 1000 to 4000 steps a second, and the count is the
+same on every machine. <code>CheckResult.exhausted</code> says that a line used up its budget. Its entry in
+<code>errors</code> has the kind <code>ResourceError</code>, and the JSON of <code>--json</code> says the same. A line without a
+verdict is a result of its own. In the events of <code>--json</code> it is an <code>undecided</code> event, not an
+<code>error</code>. The editors show it as a warning, not as an error. The grader's outcome is <code>NOT DECIDED</code>
+(exit code 2) when nothing else is wrong.</p>
+<p>The option <code>kurt.RunConfig(cancel=f)</code> calls <code>f()</code> at every step and every line. When <code>f()</code> returns
+true, the check stops with a <code>ResourceError</code> at the current line, and <code>CheckResult.cancelled</code> is
+set. The lines after it are not checked, also with <code>all_errors</code>. For example,
+<code>cancel=event.is_set</code> stops the check when another thread sets a <code>threading.Event</code>. The language
+server uses this to stop the check of a text that was edited in the meantime, and on the client's
+<code>$/cancelRequest</code>. A program that embeds the server sets <code>LanguageServer.cancel = f</code> to stop its
+check in the same way. The playground does this with a function <code>f</code> that reads a flag in a
+<code>SharedArrayBuffer</code>. Its Cancel button sets the flag, so the worker that runs the check need not be
+killed.</p>
+<h3 id="progress">Progress<a class="headerlink" href="#progress" title="Permanent link">&para;</a></h3>
+<p>From Python, <code>kurt.RunConfig(progress=f)</code> calls <code>f</code> with a dict when a file starts, at each of its
+statements and when it is done. The dict has the fields <code>file</code>, <code>line</code> (of <code>lines</code>), <code>index</code> (of
+<code>files</code>) and <code>done</code>. The files are those checked so far. A theory that the session checked before
+and that didn't change is not checked again. The playground shows this as a progress bar.</p>
+<h3 id="strict-mode-s-strict">Strict mode (<code>-s</code>, <code>--strict</code>)<a class="headerlink" href="#strict-mode-s-strict" title="Permanent link">&para;</a></h3>
+<p>In strict mode, the checked file may not contain <code>use</code> or <code>todo</code>, nor the claims <code>flat</code>, <code>sym</code> and
+<code>builtin</code>, nor <code>save</code>. The same holds for every file it loads that isn't trusted. A <code>chain</code> there
+needs its rules proved before it (<a href="../building-the-grammar/#sec-4-6">§4.6</a>), and every symbol must be declared before its use (<a href="../terms-symbols-and-their-roles/#sec-3-2">§3.2</a>).
+So everything has to be proven from the theories that come with Kurt, or from the ones found in a
+directory given with <code>-p DIR</code>, such as the axioms of an exercise. These are the <em>trusted</em> theory
+files. A <code>use</code> inside a <code>sandbox</code> or <code>expect</code> stays allowed, since their content is discarded.
+Strict mode is an option of the command line, not a statement in the file, so that a file being
+graded can't switch it off.</p>
+<h3 id="certificates-of-a-file-kurtc">Certificates of a file (<code>.kurtc</code>)<a class="headerlink" href="#certificates-of-a-file-kurtc" title="Permanent link">&para;</a></h3>
+<p>After a file checks completely, with no error and no <code>todo</code>, Kurt writes <code>foo.kurtc</code> next to
+<code>foo.kurt</code>, if the directory is writable. It holds the certificates of the file's claims (<a href="../the-theory/#sec-6-5">§6.5</a>) in
+JSON, with the hash of the file and of the files it loads. When <code>foo.kurt</code> is checked or loaded
+again unchanged, each claim first tries its stored certificate. Kurt rebuilds the certificate with
+the facts as they are now and lets the kernel check it. A step of the line itself that the line
+cites, such as <code>17a</code>, is first tried from its own stored certificate. A step found while <code>calc on</code>
+computed the line is tried in that pass only. Only if the stored certificate doesn't work does Kurt
+search as usual. So the output is the same, only faster. For the proof files of this repository it
+is up to five times faster. A <code>.kurtc</code> can't make Kurt accept anything that the kernel doesn't
+check. A wrong or outdated one only costs the time of the search, so it is also used with
+<code>--strict</code>.</p>
+<p>Kurt writes and uses <code>.kurtc</code> files when it runs as <code>kurt</code>, on the command line or in the shell.
+From Python it does so only in a session with <code>kurt.RunConfig(kurtc=True)</code>. For a text
+(<code>check_text</code>), it does so only for the files the text loads, not for the text itself. The command
+<code>kurt --strict foo.kurtc</code> checks <code>foo.kurt</code> with the same options as <code>kurt --strict foo.kurt</code>.</p>
+<p>The theories that come with Kurt come with their certificates. The package has them next to the
+theories, and the single-file <code>kurt.py</code> embeds them. The script <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/build_certificates.py"><code>scripts/build_certificates.py</code></a>
+makes them. In them, a theory of Kurt is named <code>&lt;kurt&gt;/propositional.kurt</code>, not by where it is, so
+they fit wherever Kurt is installed. If a theory's directory isn't writable, its new certificates go
+to the cache directory, <code>$XDG_CACHE_HOME/kurt</code> or <code>~/.cache/kurt</code>. A <code>.kurtc</code> that is up to date
+isn't written again. With the certificates, <code>load divisibility</code> in the single-file <code>kurt.py</code> takes
+1.2 s instead of 8 s.</p>
+<h3 id="the-result-as-json-json">The result as JSON (<code>--json</code>)<a class="headerlink" href="#the-result-as-json-json" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --json foo.kurt</code> checks the file and prints the result as JSON, with the exit
+code as above. The result has these fields:</p>
+<ul>
+<li><code>ok</code>, <code>complete</code> (also no <code>todo</code> left), <code>error</code>, <code>error_kind</code>, <code>error_line</code> and <code>failure</code> (why a
+  step failed, <a href="../the-theory/#sec-6-1">§6.1</a>),</li>
+<li><code>errors</code>, each with its <code>kind</code>, <code>line</code>, <code>column</code>, <code>message</code>, <code>failure</code>, and the <code>file</code> for an
+  error in a loaded file (with <code>--all-errors</code> all errors, else the first),</li>
+<li><code>exhausted</code> and <code>cancelled</code> (a budget was used up, the check was cancelled, see above),</li>
+<li><code>todos</code>, <code>loaded</code> (the files it loaded, also through other files), <code>foundations</code> and <code>profile</code>
+  (see <code>--foundation</code> and <code>--profile</code>),</li>
+<li>the text <code>output</code>, and <code>events</code>, a record for each printed line.</li>
+</ul>
+<p>An event has the source <code>line</code>, its <code>id</code> (<code>5</code>, <code>5a</code>, <code>11-13</code>), its <code>kind</code>, its <code>level</code>, its <code>text</code>,
+its <code>reason</code> as printed, the <code>rule</code>, the lines it <code>uses</code>, its <code>label</code> and the user's <code>comment</code>. The
+kind is one of <code>step</code>, <code>claim</code>, <code>open</code>, <code>close</code>, <code>assumed</code>, <code>load</code>, <code>declaration</code>, <code>expect</code>,
+<code>error</code>, <code>undecided</code>, <code>text</code> and <code>other</code>. An <code>undecided</code> event is a <code>ResourceError</code>, with no
+verdict. Where they apply, an event also has its <code>steps</code> and <code>schema</code>, its <code>cites</code> (everything that
+a step by an instance of a rule cites) and its <code>chain</code> (for a line that continues a chain, the line
+of its left side). An <code>error</code> or <code>undecided</code> event has its <code>error_kind</code> and <code>failure</code>:</p>
 <div class="highlight"><pre><span></span><code>{"line": 5, "id": "5", "kind": "step", "level": 0, "text": "B", "reason": "5 by rule(4)",
  "comment": "modus ponens", "rule": "rule", "uses": ["4"]}
 </code></pre></div>
-<p>From Python, the same comes from <code>kurt.check_file(path)</code> or <code>kurt.check_text(text)</code> (a
-<code>CheckResult</code>, with <code>.events</code> and <code>.to_json()</code>). A text is never trusted (under <code>strict</code>, it may
-not <code>use</code>), whatever name it is given -- trust comes from where a file is read. One exception, for
-the editors and the playground: a text that is exactly the text of a theory of the running Kurt
-(saved, unchanged), under its path or any other name, is that theory, trusted like it (it declares
-what <code>load</code> of the theory declares); a changed text is not. Like the command
-line, the module refuses to check under <code>python -O</code> (which removes Kurt's internal checks).</p>
-<p>The options of a check are a <code>kurt.RunConfig</code>, given to a <code>kurt.Session</code>
-(<code>s = kurt.Session(kurt.RunConfig(strict=True))</code>, then <code>s.check_file(path)</code> or
-<code>kurt.check_text(text, session=s)</code>): <code>strict</code>, <code>paths</code> (trusted theory directories, as <code>-p</code>),
-<code>search_cwd</code> (<code>load</code> also looks in the working directory; <code>False</code> for the grader), <code>untrusted_paths</code>
-(directories searched first, without trust), <code>overlays</code> (pairs of an absolute file name and a text
-that <code>load</code> reads instead of the file: an editor's unsaved text), <code>kurtc</code>, <code>comment_indent</code>,
-<code>line_numbers</code>, <code>all_lines</code>, <code>all_errors</code>, <code>time_limit</code>, <code>step_limit</code>, <code>cancel</code>, <code>progress</code> and
-<code>profile</code> (see above). A session keeps what it has checked between its checks; it runs one check at
-a time per process. <code>Session.check_file</code> and <code>check_text</code> also take <code>certificates=True</code> (fills
-<code>CheckResult.certificates</code>, the certificate of each line as <code>cert</code> shows it; not in <code>to_json</code>) and <code>foundation=True</code> (below). <code>kurt.Shell(config)</code> is the shell as an
-object, for the playground and the editors: <code>start_text(text)</code> or <code>start_file(path)</code> checks a proof
-and stops where <code>kurt -i</code> would (its first <code>breakpoint</code>, its failing line, or its end; <code>stopped</code> says
-which), <code>feed(text)</code> checks more lines there and returns what Kurt prints (<code>accepted</code> lists the lines
-it accepted), and <code>next_steps()</code>, <code>completions(line, word)</code> and <code>summary()</code> say what the shell would.</p>
-<p><strong>Does the file prove a given theorem?</strong> <code>ok</code> and <code>complete</code> say that the file checks (an empty
-file is complete), not what it proves. <code>result.proves(statement, label=None)</code> says whether the
-file proves <code>statement</code> at its top level: derived in this file by steps that rest on no
-admission -- not a <code>use</code> or <code>def</code>, not a <code>todo</code> or a claim whose proof contains one (anywhere
-in the proof, needed or not) or uses a fact that was admitted (a <code>todo F</code> before it, a claim
-admitted after an error with <code>--all-errors</code>), not a fact of a loaded file, not a claim that is
-withdrawn (<code>break</code>) or only proved inside a block. With <code>label</code> (or a label written in the
-statement, <code>proves('A ⇒ B "ab"')</code>), the fact must carry that label; without one, any label
-will do. The statement is written as Kurt reads it, with or without <code>show</code>, and is read in the
-file's final context: <code>A ⇒ B</code> and <code>A implies B</code> are the same statement, <code>A ∧ B</code> and <code>B ∧ A</code>
-too (<code>∧</code> is <code>sym</code>), and a statement the file can't read (a notation it doesn't declare) is one it
-doesn't prove. <code>result.proof_of(statement, label=None)</code> says how the file states it:
-<code>'proved'</code>, <code>'admitted'</code> (a <code>todo</code>, or a proof that rests on one or on an error), <code>'assumed'</code>
-(<code>use</code>, <code>def</code>), <code>'loaded'</code> (a fact of a file it loads, not proved here), or <code>None</code> (not stated
-at the top level); when it is stated more than once, the best counts. <code>result.loaded</code> lists the
-files the check loaded, directly or through other files, by their paths -- a grader checks it
-against the files a solution may load (<a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/grade_exercise.py"><code>scripts/grade_exercise.py</code></a>: only what the exercise
-loads; a file that states the answer is no proof, even if the solution derives the answer from it
-in one step). Neither says anything after a check that stopped at an error (<code>proves</code> is false,
-<code>loaded</code> empty); with <code>all_errors</code>, the check runs to the end, and <code>proves</code> tells the claims
-whose proofs are sound from the ones admitted after an error.</p>
+<p>From Python, the same comes from <code>kurt.check_file(path)</code> or <code>kurt.check_text(text)</code>, as a
+<code>CheckResult</code> with <code>.events</code> and <code>.to_json()</code>. A text is never trusted, whatever name it is given.
+Under <code>strict</code> it may not <code>use</code>, because trust comes from where a file is read. The editors and the
+playground need one exception. A text that is the unchanged text of a theory of the running Kurt,
+under its path or any other name, is that theory and is trusted like it. It declares what <code>load</code> of
+the theory declares. A changed text is not trusted. Like the command line, the module refuses to
+check under <code>python -O</code>, which removes Kurt's internal checks.</p>
+<h3 id="sessions-and-the-shell-from-python">Sessions and the shell from Python<a class="headerlink" href="#sessions-and-the-shell-from-python" title="Permanent link">&para;</a></h3>
+<p>The options of a check are a <code>kurt.RunConfig</code>, given to a <code>kurt.Session</code>. For example,
+<code>s = kurt.Session(kurt.RunConfig(strict=True))</code> makes a session, and <code>s.check_file(path)</code> or
+<code>kurt.check_text(text, session=s)</code> checks in it. The options are these:</p>
+<ul>
+<li><code>strict</code>, and <code>paths</code>, the trusted theory directories, as <code>-p</code>,</li>
+<li><code>search_cwd</code>, which lets <code>load</code> also look in the working directory (<code>False</code> for the grader),</li>
+<li><code>untrusted_paths</code>, directories searched first, without trust,</li>
+<li><code>overlays</code>, pairs of an absolute file name and a text that <code>load</code> reads instead of the file,
+  such as an editor's unsaved text,</li>
+<li><code>kurtc</code>, <code>comment_indent</code>, <code>line_numbers</code>, <code>all_lines</code> and <code>all_errors</code>,</li>
+<li><code>time_limit</code>, <code>step_limit</code>, <code>cancel</code>, <code>progress</code> and <code>profile</code> (see above).</li>
+</ul>
+<p>A session keeps what it has checked between its checks. A process runs one check at a time.
+<code>Session.check_file</code> and <code>check_text</code> also take <code>certificates=True</code> and <code>foundation=True</code> (below).
+The first fills <code>CheckResult.certificates</code> with the certificate of each line as <code>cert</code> shows it,
+which is not part of <code>to_json</code>. The class <code>kurt.Shell(config)</code> is the shell as an object, for the
+playground and the editors. Its method <code>start_text(text)</code> or <code>start_file(path)</code> checks a proof and
+stops where <code>kurt -i</code> would: at the first <code>breakpoint</code>, at the failing line or at the end. The field
+<code>stopped</code> says which. The method <code>feed(text)</code> checks more lines there and returns what Kurt prints,
+and <code>accepted</code> lists the lines it accepted. The methods <code>next_steps()</code>, <code>completions(line, word)</code>
+and <code>summary()</code> say what the shell would say.</p>
+<h3 id="does-the-file-prove-a-given-theorem">Does the file prove a given theorem?<a class="headerlink" href="#does-the-file-prove-a-given-theorem" title="Permanent link">&para;</a></h3>
+<p>The fields <code>ok</code> and <code>complete</code> say that the file checks, not what it proves. An empty file is
+complete. The method <code>result.proves(statement, label=None)</code> says whether the file proves
+<code>statement</code> at its top level. The statement must be derived in this file by steps that rest on no
+admission. So it must not be a <code>use</code> or a <code>def</code>. It must not be a <code>todo</code>, or a claim whose proof
+contains one anywhere, needed or not. Its proof must not use a fact that was admitted, such as a
+<code>todo F</code> before it or a claim admitted after an error with <code>--all-errors</code>. It must not be a fact of
+a loaded file, a claim that is withdrawn with <code>break</code>, or a claim proved only inside a block. With
+<code>label</code>, or with a label written in the statement as in <code>proves('A ⇒ B "ab"')</code>, the fact must carry
+that label. Without one, any label will do.</p>
+<p>The statement is written as Kurt reads it, with or without <code>show</code>, and it is read in the file's
+final context. So <code>A ⇒ B</code> and <code>A implies B</code> are the same statement, and so are <code>A ∧ B</code> and <code>B ∧ A</code>,
+because <code>∧</code> is <code>sym</code>. A statement that the file can't read, because it uses a notation that the
+file doesn't declare, is one that the file doesn't prove. The method
+<code>result.proof_of(statement, label=None)</code> says how the file states it. The answer is <code>'proved'</code>,
+<code>'admitted'</code> (a <code>todo</code>, or a proof that rests on one or on an error), <code>'assumed'</code> (<code>use</code> or <code>def</code>),
+<code>'loaded'</code> (a fact of a loaded file, not proved here) or <code>None</code> (not stated at the top level). When
+the file states it more than once, the best answer counts.</p>
+<p>The field <code>result.loaded</code> lists the files that the check loaded, directly or through other files,
+by their paths. A grader checks it against the files that a solution may load. The script
+<a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/grade_exercise.py"><code>scripts/grade_exercise.py</code></a> allows only what the exercise loads. A file that states the answer is no
+proof, even if the solution derives the answer from it in one step. Neither method says anything
+after a check that stopped at an error. Then <code>proves</code> is false and <code>loaded</code> is empty. With
+<code>all_errors</code> the check runs to the end, and <code>proves</code> separates the claims with sound proofs from
+the ones admitted after an error.</p>
 <div class="highlight"><pre><span></span><code>&gt;&gt;&gt; result = kurt.check_text('load propositional\nprop A, B\nshow A ∧ B ⇒ A "a"\nproof\n    assume A ∧ B\n        A\nqed\n')
 &gt;&gt;&gt; result.proves('(A and B) implies A'), result.proves('A ∧ B ⇒ A', 'b'), result.proof_of('A')
 (True, False, None)
 </code></pre></div>
-<p><strong>A proof as a link (<code>--share</code>, <code>--unshare</code>).</strong> The playground's "Copy link to this proof" (menu File) makes, for an edited proof, a link that
-holds the whole proof: <code>https://www.kurt-lang.org/#proof=CODE</code>, where CODE is the text of the file as
-UTF-8 bytes in base64 with <code>-</code> and <code>_</code> instead of <code>+</code> and <code>/</code>, without the <code>=</code> padding (no
-compression, nothing secret: anyone can read it; an optional <code>&amp;folder=tutorial/</code> after it says
-where the proof's <code>load</code>s find their files). <code>kurt --share foo.kurt</code> prints that link for a file
-(it doesn't check it), and <code>kurt --unshare LINK</code> prints the proof of a link, or of the bare
-CODE, so that <code>kurt --unshare LINK &gt; foo.kurt</code> gives a file to check. A very long proof makes a
-link that browsers and chat programs may cut (a few thousand characters): for a file that the
-playground has, <code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code> is short.
-The same without Kurt, in Python:</p>
+<h3 id="a-proof-as-a-link-share-unshare">A proof as a link (<code>--share</code>, <code>--unshare</code>)<a class="headerlink" href="#a-proof-as-a-link-share-unshare" title="Permanent link">&para;</a></h3>
+<p>For an edited proof, the playground's command "Copy link to this proof" (menu File) makes a link
+that holds the whole proof. The link is <code>https://www.kurt-lang.org/#proof=CODE</code>. Here CODE is the
+text of the file as UTF-8 bytes in base64, with <code>-</code> and <code>_</code> instead of <code>+</code> and <code>/</code> and without the
+<code>=</code> padding. There is no compression and nothing secret, so anyone can read it. An optional
+<code>&amp;folder=tutorial/</code> after it says where the proof's <code>load</code>s find their files. The command
+<code>kurt --share foo.kurt</code> prints this link for a file without checking it. The command
+<code>kurt --unshare LINK</code> prints the proof of a link, or of the bare CODE. So
+<code>kurt --unshare LINK &gt; foo.kurt</code> gives a file to check. A very long proof makes a link of a few
+thousand characters, which browsers and chat programs may cut. For a file that the playground has,
+a link such as <code>#file=exercises/01-knights-and-knaves/2-two-islanders.kurt</code> is short. The same
+works without Kurt, in Python:</p>
 <div class="highlight"><pre><span></span><code>import base64
 <span class="k">def</span> share<span class="p">(</span>text<span class="p">)</span><span class="o">:</span>                  <span class="o">#</span> the link of a <span class="k">proof</span>
     return <span class="o">'</span>https<span class="o">://</span>www<span class="o">.</span>kurt<span class="o">-</span>lang<span class="o">.</span>org<span class="o">/#</span><span class="k">proof</span><span class="o">='</span> <span class="o">+</span> base64<span class="o">.</span>urlsafe_b64encode<span class="p">(</span>text<span class="o">.</span>encode<span class="p">(</span><span class="o">'</span>utf<span class="o">-</span><span class="m">8</span><span class="o">'</span><span class="p">))</span><span class="o">.</span>decode<span class="p">()</span><span class="o">.</span>rstrip<span class="p">(</span><span class="o">'='</span><span class="p">)</span>
@@ -897,31 +1450,37 @@ The same without Kurt, in Python:</p>
     code <span class="o">=</span> link<span class="o">.</span>split<span class="p">(</span><span class="o">'#</span><span class="k">proof</span><span class="o">='</span><span class="p">)[</span><span class="o">-</span><span class="m">1</span><span class="p">]</span><span class="o">.</span>split<span class="p">(</span><span class="o">'&amp;'</span><span class="p">)[</span><span class="m">0</span><span class="p">]</span>
     return base64<span class="o">.</span>urlsafe_b64decode<span class="p">(</span>code <span class="o">+</span> <span class="o">'='</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span>len<span class="p">(</span>code<span class="p">)</span> % <span class="m">4</span><span class="p">))</span><span class="o">.</span>decode<span class="p">(</span><span class="o">'</span>utf<span class="o">-</span><span class="m">8</span><span class="o">'</span><span class="p">)</span>
 </code></pre></div>
-<p>or in a shell, <code>python3 -c "import sys,base64; print('https://www.kurt-lang.org/#proof=' +
-base64.urlsafe_b64encode(open(sys.argv[1],'rb').read()).decode().rstrip('='))" foo.kurt</code>.
-(In the library: <code>kurt.kurt.share_link(text)</code> and <code>unshare_text(link)</code>, which also gives the folder.)</p>
-<p><strong>What a fact rests on (<code>--foundation</code>).</strong> <code>kurt --foundation foo.kurt</code> checks the file and then
-shows, for each fact at its top level, its class -- <code>axiom</code> (<code>use</code>),
-<code>definition</code> (<code>def</code>), <code>todo</code>, or <code>theorem</code> (a proved line, or a <code>show</code> with its proof) -- and, for a
-theorem, what it rests on: the <code>use</code> axioms and <code>def</code>s that the steps of its proof cite, directly
-or through the facts they cite, by file; the <code>todo</code>s that admit a step; the steps computed by the
-calculator (<code>calc on</code>), with the symbols' bindings and the file whose <code>builtin</code> made them
-(<code>`+` add, `=` eq of number.kurt</code>). A fact without a label is named by its line (<code>line 12</code>), with
-its statement in its own heading: an unlabelled <code>use</code> is an axiom of the file like a labelled one
-(only it isn't exported). Found by walking the certificates of
-the steps (<a href="../the-theory/#sec-6-5">§6.5</a>): through the blocks (a block's result rests on what its last line rests on; the
-block's own assumption is discharged when it closes, so it is no postulate), and into the theories
-it loads (a loaded theorem brings what it rests on in its file). A theorem with no <code>todo</code> behind it
-is <em>established, relative to</em> these axioms and definitions; one with a <code>todo</code> (or, with
-<code>--all-errors</code>, a line admitted after an error) is <em>accepted relative to</em> it. The class of a fact
-stays what it is (<a href="../the-theory/#sec-6-3-1">§6.3.1</a>): <code>use</code> is an axiom, also where it could be proved. After the facts, the
-reverse: each postulate with the facts that rest on it -- for a change of an axiom, this is who is
-affected. For whoever chooses a trusted set of theories (a reviewer, a teacher): which <code>use</code>s a theorem really needs.
-<code>kurt --foundation LABEL foo.kurt</code> (or <code>kurt foo.kurt --foundation LABEL</code>) shows one fact, found by its
-label or its line: a theorem with what it rests on, an axiom, definition or <code>todo</code> with the facts of the
-file resting on it. In an editor (<code>kurt --lsp</code>), the hover of a theorem at the top level says it in
-one line: "<strong>rests on:</strong> 2 axioms of gauss.kurt, 3 axioms of natural.kurt, 1 def, the calculator, no todo";
-each file name is a link to the first of its axioms used.</p>
+<p>In a shell, the link of a file is
+<code>python3 -c "import sys,base64; print('https://www.kurt-lang.org/#proof=' + base64.urlsafe_b64encode(open(sys.argv[1],'rb').read()).decode().rstrip('='))" foo.kurt</code>.
+In the library, the functions are <code>kurt.kurt.share_link(text)</code> and <code>unshare_text(link)</code>. The second
+also gives the folder.</p>
+<h3 id="what-a-fact-rests-on-foundation">What a fact rests on (<code>--foundation</code>)<a class="headerlink" href="#what-a-fact-rests-on-foundation" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --foundation foo.kurt</code> checks the file. Then it shows for each fact at the top
+level its class. The class is <code>axiom</code> (<code>use</code>), <code>definition</code> (<code>def</code>), <code>todo</code> or <code>theorem</code>. A theorem
+is a proved line, or a <code>show</code> with its proof. For a theorem, the command also shows what it rests
+on. These are the <code>use</code> axioms and <code>def</code>s that the steps of its proof cite, directly or through the
+facts they cite, sorted by file. They are also the <code>todo</code>s that admit a step, and the steps computed
+by the calculator (<code>calc on</code>). A computed step is shown with the bindings of its symbols and the
+file whose <code>builtin</code> made them, as in <code>`+` add, `=` eq of number.kurt</code>. A fact without a label is
+named by its line (<code>line 12</code>), with its statement in its own heading. An unlabelled <code>use</code> is an
+axiom of the file like a labelled one, except that it isn't exported.</p>
+<p>Kurt finds this by walking the certificates of the steps (<a href="../the-theory/#sec-6-5">§6.5</a>). It walks through the blocks. A
+block's result rests on what its last line rests on. The block's own assumption is discharged when
+the block closes, so it is no postulate. Kurt also walks into the theories the file loads, where a
+loaded theorem brings what it rests on in its own file. A theorem with no <code>todo</code> behind it is
+<em>established, relative to</em> these axioms and definitions. A theorem with a <code>todo</code> behind it is
+<em>accepted relative to</em> them. With <code>--all-errors</code>, a line admitted after an error counts like a
+<code>todo</code>. The class of a fact stays what it is (<a href="../the-theory/#sec-6-3-1">§6.3.1</a>). A <code>use</code> is an axiom, also where it could be
+proved.</p>
+<p>After the facts, the command shows the reverse direction: each postulate with the facts that rest on
+it. When an axiom changes, this list says which facts are affected. For whoever chooses a trusted
+set of theories, such as a reviewer or a teacher, it says which <code>use</code>s a theorem really needs. The
+command <code>kurt --foundation LABEL foo.kurt</code>, or <code>kurt foo.kurt --foundation LABEL</code>, shows one fact,
+found by its label or its line. For a theorem it shows what the theorem rests on. For an axiom,
+definition or <code>todo</code> it shows the facts of the file that rest on it. In an editor (<code>kurt --lsp</code>),
+the hover of a theorem at the top level says this in one line:
+"rests on: 2 axioms of gauss.kurt, 3 axioms of natural.kurt, 1 def, the calculator, no todo". Each
+file name is a link to the first of its axioms used.</p>
 <div class="highlight"><pre><span></span><code>gauss.kurt: what each fact at its top level rests on
 
 "gauss" (line 12, theorem): established, relative to 4 axioms, 1 definition and the calculator
@@ -932,107 +1491,129 @@ each file name is a link to the first of its axioms used.</p>
 each postulate, and the facts above that rest on it:
     ...
 </code></pre></div>
-<p>The rules a <code>chain</code> declaration stands for appear as <code>the rules of `chain = &lt; &lt;=`</code>. From Python,
-<code>kurt.Session().check_file(path, foundation=True)</code> (and its <code>check_text</code>) fills <code>CheckResult.foundations</code>, one record
-per fact -- <code>label</code>, <code>line</code>, <code>file</code>, <code>text</code>, <code>class</code>, <code>status</code> (<code>established</code>/<code>accepted</code>, or the class
-of an axiom, definition or <code>todo</code>) and <code>rests_on</code>, each postulate with its <code>kind</code> (<code>use</code>, <code>def</code>, <code>todo</code>,
-<code>calc</code>, <code>admitted</code>), <code>file</code>, <code>line</code>, <code>label</code> and <code>text</code> (and for <code>calc</code>, <code>bound_in</code>: the files of its
-bindings) -- and <code>result.foundation("gauss")</code> finds one by
-its label (or line); <code>kurt --json</code> includes them as <code>foundations</code>. Nothing is stored for this: it is
-computed from the certificates after the check, so it costs nothing where it isn't asked for.</p>
-<p><code>kurt --lsp</code> is a language server (the Language Server Protocol, over
-stdin/stdout) for editors -- VS Code (the extension of kurt-syntax), Emacs
-(Eglot), and Neovim. A file is checked when it is opened and saved. A client
-can request debounced checks while typing. Errors and <code>todo</code>s appear as
-diagnostics at their lines, the reason of each checked line appears at its end
-(an inlay hint) and on hover; what a line prints besides a reason (<code>builtin</code>, <code>infix</code>,
-<code>theory</code> without arguments, <code>cert 14</code>, ...) appears on hover too (its first 60 lines); a line
-without a certificate says on hover what it does, with its own symbols (<code>var a, b</code>: "<code>a</code>, <code>b</code>
-stand for anything ..."; <code>notation _^_ 75 74</code>: right-associative; <code>calc on</code>, <code>tex</code>, ...); a theorem
-at the top level says what it rests on ("rests on: 3 axioms of propositional.kurt, 1 def, no
-todo", see <code>--foundation</code>). A line
-inside a proof that nothing cites is greyed out (a hint with the LSP tag "unnecessary", as an
-unused import), and <code>kurt --unused</code> names these lines: backwards from what must stay -- the
-top-level lines, the labelled ones, <code>qed</code>, and a proof's last line that is its goal -- along what
-each step cites; a block's result cites the block's last line and its first, so a block whose
-result nothing needs is greyed out entirely. A line that restates a block's result (<code>∀ x Q(x)</code>
-after a <code>let</code> block), an assumption, or the line before it isn't greyed out: it helps the reader,
-and the hover says that Kurt doesn't need it. Only lines of <code>proof</code>, <code>assume</code>, <code>let</code>, <code>pick</code> and
-<code>case</code> blocks are reported, and only of a file without errors; "nothing cites it" isn't "it could be
-deleted" (a step may be found without citing a line that helped). And
-completion knows the state at the cursor (the
-next step, the value after <code>=</code> with <code>calc on</code>, LaTeX shortcuts, theories, and
-names). Positions use the LSP's UTF-16 convention, so mathematical symbols
-before a completion or hint do not shift it.</p>
-<p>The initialization options are <code>theoryPaths</code> (additional trusted theory
-directories), <code>strict</code>, <code>allErrors</code> (all errors of a file, the default; <code>false</code>:
-only the first, as <code>kurt</code> without <code>-a</code>), <code>budget</code> (seconds of search per line, 30 by
-default; 0 for none; a line that takes longer gets a <code>ResourceError</code> diagnostic, a warning (no verdict), see
-"Budgets" above), <code>checkOnChange</code> (also accepted as
-<code>checkOnType</code>; off by default), <code>checkOnChangeDelay</code> in seconds (0.3 by default), and <code>heat</code> (the
-notifications <code>kurt/progress</code> and <code>kurt/profile</code>, above). A check of a text that is edited while it
-runs stops at its next step. The request <code>kurt/check</code> (with <code>textDocument</code>) checks a document at
-once and answers <code>{"ok": ...}</code>. The directory of the edited file is searched
-first but remains untrusted; only an explicit theory path grants trust. When an
-open document loads another open document, Kurt checks the current unsaved
+<p>The rules that a <code>chain</code> declaration stands for appear as <code>the rules of `chain = &lt; &lt;=`</code>. From
+Python, <code>kurt.Session().check_file(path, foundation=True)</code> and its <code>check_text</code> fill
+<code>CheckResult.foundations</code> with one record per fact. A record has the fields <code>label</code>, <code>line</code>,
+<code>file</code>, <code>text</code>, <code>class</code>, <code>status</code> and <code>rests_on</code>. The status is <code>established</code> or <code>accepted</code>, or the
+class of an axiom, definition or <code>todo</code>. Each postulate in <code>rests_on</code> has its <code>kind</code> (<code>use</code>, <code>def</code>,
+<code>todo</code>, <code>calc</code> or <code>admitted</code>), <code>file</code>, <code>line</code>, <code>label</code> and <code>text</code>. For <code>calc</code> it also has
+<code>bound_in</code>, the files of its bindings. The method <code>result.foundation("gauss")</code> finds a record by its
+label or line, and <code>kurt --json</code> includes the records as <code>foundations</code>. Nothing is stored for this.
+It is computed from the certificates after the check, so it costs nothing when it isn't asked for.</p>
+<h3 id="the-language-server-lsp">The language server (<code>--lsp</code>)<a class="headerlink" href="#the-language-server-lsp" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --lsp</code> is a language server for editors. It speaks the Language Server Protocol
+over standard input and output, with VS Code (the extension of kurt-syntax), Emacs (Eglot) and
+Neovim. A file is checked when it is opened and when it is saved. A client can also ask for checks
+while typing, after a short pause. Errors and <code>todo</code>s appear as diagnostics at their lines. The
+reason of each checked line appears at its end, as an inlay hint, and on hover. What a line prints
+besides a reason appears on hover too, up to its first 60 lines. Examples are <code>builtin</code>, <code>infix</code>,
+<code>theory</code> without arguments and <code>cert 14</code>. A line without a certificate says on hover what it does,
+with its own symbols. For <code>var a, b</code> it says that "<code>a</code>, <code>b</code> stand for anything ...", and for
+<code>notation _^_ 75 74</code> it says that <code>^</code> is right-associative. The same holds for <code>calc on</code>, <code>tex</code> and
+other declarations. A theorem at the top level says what it rests on, as in
+"rests on: 3 axioms of propositional.kurt, 1 def, no todo" (see <code>--foundation</code>).</p>
+<p>A line inside a proof that nothing cites is shown in grey. It is a hint with the tag
+"unnecessary", like an unused import in a program. The command <code>kurt --unused</code> names these lines.
+Kurt finds them by going backwards from what must stay, along what each step cites. What must stay
+are the lines at the top level, the labelled lines, <code>qed</code>, and the last line of a proof when it is
+the goal. A block's result cites the block's last line and its first line. So a block whose result
+nothing needs is grey as a whole. Some lines are not shown in grey although nothing cites them. A
+line that states a block's result again, such as <code>∀ x Q(x)</code> after a <code>let</code> block, an assumption, or
+the line before it helps the reader, and the hover says that Kurt doesn't need it. Only lines of
+<code>proof</code>, <code>assume</code>, <code>let</code>, <code>pick</code> and <code>case</code> blocks are reported, and only in a file without errors.
+That nothing cites a line doesn't mean that it could be deleted, since a step may be found without
+citing a line that helped. Completion knows the state at the cursor. It offers the next step, the
+value after <code>=</code> with <code>calc on</code>, LaTeX shortcuts, theories and names. Positions follow the UTF-16
+convention of the protocol, so mathematical symbols before a completion or a hint don't shift it.</p>
+<p>The initialization options are these:</p>
+<ul>
+<li><code>theoryPaths</code>, more trusted theory directories,</li>
+<li><code>strict</code>,</li>
+<li><code>allErrors</code>, all errors of a file, the default (<code>false</code> gives only the first, as <code>kurt</code> without
+  <code>-a</code>),</li>
+<li><code>budget</code>, the seconds of search per line, 30 by default and 0 for none (a line that takes longer
+  gets a <code>ResourceError</code> diagnostic, a warning with no verdict, see "Time budgets" above),</li>
+<li><code>checkOnChange</code>, also accepted as <code>checkOnType</code>, off by default,</li>
+<li><code>checkOnChangeDelay</code> in seconds, 0.3 by default,</li>
+<li><code>heat</code>, the notifications <code>kurt/progress</code> and <code>kurt/profile</code> (above).</li>
+</ul>
+<p>A check of a text that is edited while the check runs stops at its next step. The request
+<code>kurt/check</code> (with <code>textDocument</code>) checks a document at once and answers <code>{"ok": ...}</code>. The
+directory of the edited file is searched first, but it is not trusted. Only an explicit theory path
+gives trust. When an open document loads another open document, Kurt checks the current unsaved
 text of the loaded document. Closing a document clears its diagnostics.</p>
-<p><code>kurt --deps foo.kurt</code> shows the tree of the files that <code>foo.kurt</code> loads (read from their <code>load</code>
-lines, before anything is checked), each with the state of its certificates and the dates of the
-file and its <code>.kurtc</code>:</p>
+<h3 id="the-files-a-proof-loads-deps">The files a proof loads (<code>--deps</code>)<a class="headerlink" href="#the-files-a-proof-loads-deps" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --deps foo.kurt</code> shows the tree of the files that <code>foo.kurt</code> loads. It reads them
+from their <code>load</code> lines, before anything is checked. Each file comes with the state of its
+certificates and the dates of the file and its <code>.kurtc</code>:</p>
 <div class="highlight"><pre><span></span><code>gauss.kurt  -- certified  (file 2026-09-29 06:11, certificates 2026-09-29 06:13)
 └─ analysis.kurt  -- certified  (file 2026-09-28 16:11, certificates 2026-09-29 06:13)
    └─ natural.kurt  -- out of date: the file changed since  (file 2026-09-29 07:02)
       ├─ set.kurt  -- certified, but logic.kurt changed since  (...)
       ...
 </code></pre></div>
-<p>"certified, but ... changed since" means: the certificates fit the file, but a file it loads has
-changed -- they are still tried (and checked by the kernel) the next time, and rewritten after it.</p>
-<p>After the tree, <code>--deps</code> checks <code>foo.kurt</code> (quietly) and lists the symbols it uses from theories
-that it doesn't load itself, by theory -- e.g. <code>logic.kurt: `forall`</code> for a file that loads
-only <code>natural</code> and writes <code>∀</code> (see <code>load</code>, <a href="../building-the-theory/#sec-8-2">§8.2</a>).</p>
-<p><strong>The <code>.kurt</code> file is the only source of truth.</strong> Everything else is derived from it, can be
-deleted, and is never trusted: a <code>.kurtc</code> only holds hints, which the kernel checks each time;
-the reasons Kurt prints and <code>cert</code> only show a check that already happened; and <code>save</code> writes
-Kurt source again, not a snapshot of facts.</p>
-<p><code>kurt foo.kurtc</code> shows the certificates of <code>foo.kurt</code>, line by line, as <code>cert</code> does: the goal, the
-rule (with its file and line), the values of its variables, and the facts it uses, and the
-blocks it closes. Kurt checks <code>foo.kurt</code> for that (quietly, with the <code>.kurtc</code>), so what is shown
-was checked by the kernel; the first line says whether the <code>.kurtc</code> still belongs to the file.</p>
-<p><strong>Documents and Lean (<code>--latex</code>, <code>--markdown</code>, <code>--lean</code>, <code>-o</code>).</strong> A checked proof as a document: <code>kurt --latex proof.kurt</code> writes <code>proof.tex</code>, <code>kurt --markdown
-proof.kurt</code> writes <code>proof.md</code> -- each line in mathematical notation, indented by its block, with its
-reason, and then the certificates. A line that continues a chain is written as in mathematics, its
-relation and its right side (<code>= x</code>), without the left side Kurt repeats. How a symbol is written comes from its theory:</p>
+<p>The state "certified, but ... changed since" means that the certificates fit the file, but a file
+it loads has changed. They are still tried the next time, and the kernel checks them. They are
+written again after that. After the tree, <code>--deps</code> checks <code>foo.kurt</code> without printing it. Then it
+lists the symbols that the file uses from theories it doesn't load itself, sorted by theory. An
+example is <code>logic.kurt: `forall`</code> for a file that loads only <code>natural</code> and writes <code>∀</code> (see
+<code>load</code>, <a href="../building-the-theory/#sec-8-2">§8.2</a>).</p>
+<h3 id="the-kurt-file-is-the-only-source-of-truth">The <code>.kurt</code> file is the only source of truth<a class="headerlink" href="#the-kurt-file-is-the-only-source-of-truth" title="Permanent link">&para;</a></h3>
+<p>Everything else is derived from the <code>.kurt</code> file, can be deleted and is never trusted. A <code>.kurtc</code>
+only holds hints, which the kernel checks each time. The reasons Kurt prints and the output of
+<code>cert</code> only show a check that already happened. The command <code>save</code> writes Kurt source again, not a
+snapshot of facts. The command <code>kurt foo.kurtc</code> shows the certificates of <code>foo.kurt</code> line by line,
+as <code>cert</code> does. It shows the goal, the rule with its file and line, the values of its variables,
+the facts it uses and the blocks it closes. Kurt checks <code>foo.kurt</code> for this without printing it,
+using the <code>.kurtc</code>, so what is shown was checked by the kernel. The first line says whether the
+<code>.kurtc</code> still belongs to the file.</p>
+<h3 id="documents-latex-markdown">Documents (<code>--latex</code>, <code>--markdown</code>)<a class="headerlink" href="#documents-latex-markdown" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --latex proof.kurt</code> writes a checked proof as the document <code>proof.tex</code>, and
+<code>kurt --markdown proof.kurt</code> writes <code>proof.md</code>. Each line appears in mathematical notation,
+indented by its block, with its reason. The certificates follow at the end. A line that continues a
+chain is written as in mathematics, with its relation and its right side (<code>= x</code>), without the left
+side that Kurt repeats. How a symbol is written comes from its theory:</p>
 <div class="highlight"><pre><span></span><code><span class="k">tex</span> alpha <span class="o">\</span>alpha                    <span class="c1">; a symbol</span>
 <span class="k">tex</span> sum <span class="o">\</span>sum_<span class="p">{</span>$<span class="m">1</span><span class="o">=</span>$<span class="m">2</span><span class="p">}</span><span class="o">^</span><span class="p">{</span>$<span class="m">3</span><span class="p">}</span> $<span class="m">4</span>        <span class="c1">; $1, $2, ... the places of the arguments, in the order of</span>
                                     <span class="c1">; the shape (`notation sum_(_,_)_`: the variable, a, b, T)</span>
 </code></pre></div>
-<p>(only output: nothing Kurt checks changes; exported with <code>load</code>). The <code>tex</code> lines, and the <code>lean</code>
-lines (below), belong in the theory files, with the symbols they write -- not in a file of their
-own; Kurt's theories in <a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a> keep theirs there. Without a declaration, Greek
-letters and symbols are written by their LaTeX names, longer names upright (<code>\mathrm{abs}</code>), and a
-variable <code>$x</code> as <code>x</code> -- as <code>\mathsf{x}</code> only where a constant <code>x</code> is in the same formula.</p>
-<p>A Lean 4 file of a checked proof (a prototype): <code>kurt --lean proof.kurt</code> writes <code>proof.lean</code>
-(it doesn't run Lean; the last line Kurt prints is the command for that), and <code>lean proof.lean</code> checks it again
-with Lean's kernel. It writes each step from its certificate -- the rule with the certificate's
-values, and its premise from the cited facts -- and the theories' rules as Lean <code>axiom</code>s (but
-those with a proof in Lean, see below), so Lean checks the proof, not the theories. Kurt's objects are one type <code>Obj</code>, its statements <code>Prop</code>; a
-<code>flat</code> or <code>sym</code> operator comes with its associativity or commutativity as an axiom (that is what
-the declaration asserts), <code>∀ x ∈ A P</code> is <code>∀ x, x ∈ A → P</code> and <code>∃ x ∈ A P</code> is <code>∃ x, x ∈ A ∧ P</code>
-(<a href="../building-the-grammar/#sec-4-4">§4.4</a>'s "forall-cond-def"/"exists-cond-def"), any other binder is a constant applied to <code>fun x =&gt;
-...</code> (<code>sum i (a, b) T</code> is <code>sum a b (fun i =&gt; T)</code>; logic.kurt's <code>∃! x P(x)</code> is what its definition
-says, <code>∃ x, P x ∧ ∀ y, P y → y = x</code>, by its <code>lean</code>), a <code>def</code> is a Lean <code>def</code> with its defining
-equation proved by <code>rfl</code> (a <code>def</code> inside a block an <code>obtain ⟨t, h⟩ : ∃ t, t = R := ⟨R, rfl⟩</code> in the
-proof, local as in Kurt; a <code>def</code> over a tuple, <code>def coprime($a, $b) ⇔ ...</code>, a function of the
-components, <code>coprime a b</code>; the <code>def</code>s of the symbols in what a step cites of a loaded file are Lean
-<code>def</code>s too), a <code>case</code> step <code>rcases</code>, and a symbol that is applied and also an object (<code>f a</code>, <code>f : A →
-B</code>) is an <code>Obj</code> applied with <code>k_apply</code>. Without a number theory, a number is a constant of its
-own (<code>k_num_17 : Obj</code>, unless a theory maps the numeral, as field.kurt does: below), and a <code>calc</code> step is not translated: a <code>sorry</code>,
-listed at the end of the file. The rules of propositional.kurt, logic.kurt and equality.kurt are theorems
-of Lean's logic (each <code>lean "label" grind</code>, see below; <code>invimplies</code> by its <code>lean</code>), so Lean checks the
-logical rules a proof uses, with or without Mathlib.</p>
-<p><em>With Mathlib (numbers).</em> A theory says how its symbols read in Lean (with Mathlib, but for
-propositional.kurt's <code>lean invimplies ($2 → $1)</code> and logic.kurt's <code>∃!</code>), as <code>tex</code> does for LaTeX (raw to the end of the line, <code>$1</code>, <code>$2</code>, ... the places of the arguments; one template
-per number of arguments, so <code>-</code> has two; only output, exported with <code>load</code>):</p>
+<p>A <code>tex</code> line is only output. Nothing that Kurt checks changes, and <code>load</code> exports it. The <code>tex</code>
+lines and the <code>lean</code> lines (below) belong in the theory files, next to the symbols they write, not
+in a file of their own. Kurt's theories in <a href="https://github.com/harmeling/kurt-lang/tree/main/src/kurt/theories"><code>src/kurt/theories/</code></a> keep theirs there. Without a
+declaration, Greek letters and symbols are written by their LaTeX names, and longer names upright
+(<code>\mathrm{abs}</code>). A variable <code>$x</code> is written as <code>x</code>, and as <code>\mathsf{x}</code> only where a constant <code>x</code>
+is in the same formula.</p>
+<h3 id="lean-lean">Lean (<code>--lean</code>)<a class="headerlink" href="#lean-lean" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --lean proof.kurt</code> writes the Lean 4 file <code>proof.lean</code> of a checked proof. The
+export is a prototype. Kurt doesn't run Lean itself, and the last line it prints is the command
+for that. The command <code>lean proof.lean</code> then checks the proof again with Lean's kernel. Kurt writes
+each step from its certificate, as the rule with the values of the certificate, with its premise
+from the cited facts. It writes the theories' rules as Lean <code>axiom</code>s, except those with a proof in
+Lean (see below). So Lean checks the proof, not the theories.</p>
+<p>Kurt's objects are one type <code>Obj</code>, and its statements are <code>Prop</code>. A <code>flat</code> or <code>sym</code> operator comes
+with its associativity or commutativity as an axiom, since this is what the declaration asserts.
+The statement <code>∀ x ∈ A P</code> becomes <code>∀ x, x ∈ A → P</code>, and <code>∃ x ∈ A P</code> becomes <code>∃ x, x ∈ A ∧ P</code>, as
+"forall-cond-def" and "exists-cond-def" of <a href="../building-the-grammar/#sec-4-4">§4.4</a> say. Any other binder is a constant applied to
+<code>fun x =&gt; ...</code>, so <code>sum i (a, b) T</code> becomes <code>sum a b (fun i =&gt; T)</code>. The statement <code>∃! x P(x)</code> of
+logic.kurt becomes what its definition says, <code>∃ x, P x ∧ ∀ y, P y → y = x</code>, through its <code>lean</code>
+line.</p>
+<p>A <code>def</code> becomes a Lean <code>def</code>, with its defining equation proved by <code>rfl</code>. A <code>def</code> inside a block
+becomes an <code>obtain ⟨t, h⟩ : ∃ t, t = R := ⟨R, rfl⟩</code> in the proof, so it is local as in Kurt. A <code>def</code>
+over a tuple, such as <code>def coprime($a, $b) ⇔ ...</code>, becomes a function of the components,
+<code>coprime a b</code>. The <code>def</code>s of the symbols in what a step cites from a loaded file become Lean <code>def</code>s
+too. A <code>case</code> step becomes <code>rcases</code>. A symbol that is applied and is also an object, as in <code>f a</code> and
+<code>f : A → B</code>, is an <code>Obj</code> applied with <code>k_apply</code>. Without a theory of numbers, a number is a
+constant of its own (<code>k_num_17 : Obj</code>), unless a theory maps the numeral, as field.kurt does
+(below). A <code>calc</code> step is then not translated. It becomes a <code>sorry</code>, listed at the end of the file.
+The rules of propositional.kurt, logic.kurt and equality.kurt are theorems of Lean's logic. Each
+has a line <code>lean "label" grind</code> (see below), and <code>invimplies</code> has its own <code>lean</code> line. So Lean
+checks the logical rules that a proof uses, with or without Mathlib.</p>
+<h3 id="lean-with-mathlib">Lean with Mathlib<a class="headerlink" href="#lean-with-mathlib" title="Permanent link">&para;</a></h3>
+<p>A theory says how its symbols read in Lean, as <code>tex</code> does for LaTeX. Except for
+<code>lean invimplies ($2 → $1)</code> of propositional.kurt and the <code>∃!</code> of logic.kurt, these lines need
+Mathlib. The template runs to the end of the line, and <code>$1</code>, <code>$2</code>, ... are the places of the
+arguments. There is one template per number of arguments, so <code>-</code> has two. A <code>lean</code> line is only
+output, and <code>load</code> exports it:</p>
 <div class="highlight"><pre><span></span><code>lean Obj ZFSet                      ; the Lean type of Kurt's objects (set.kurt)
 lean real ℝ                          ; the Lean type of the sort `real` (number.kurt), embedded into it
 lean complex _^_ k_cpow $1 $2        ; the `complex` profile of the overloaded `^` (complex.kurt)
@@ -1045,133 +1626,156 @@ lean Nat member $1 ∈ Set.range (fun n : ℕ =&gt; (n : ℝ))     ; what `x ∈
 lean {_,...,_} k_numset (fun x_ =&gt; ∃ k_ : ℕ, x_ = $1 + k_ ∧ x_ ≤ $2)   ; a set with `...`, by its shape
 lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ =&gt; (x_ : EReal)) (nhdsWithin (($1 : EReal)) {(($1 : EReal))}ᶜ)) $2)   ; a binder: `lim v a T`
 </code></pre></div>
-<p>A <code>lean</code> declaration replaces the one of a file it loads (for the same number of arguments). An
-overloaded operator (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>) is written by the least sort of each occurrence: <code>lean SORT OP TEMPLATE</code> for
-the profile of that sort, else the operator's own <code>lean</code> (<code>+</code> of <code>ℝ</code> or of <code>ℂ</code>: Lean's <code>+</code> either way),
-its arguments cast to the profile's type. A binder's places are its condition (if it has one) and its body, both as functions (<code>fun x =&gt; ...</code>),
-and the arguments between them, a range <code>(a, b)</code> as two (<code>sum i (a, b) T</code>: <code>$1</code> a, <code>$2</code> b, <code>$3</code> the
-body). <code>member</code> declares a set of numbers: a definition, the set of the embedded numbers with the
-property (<code>k_numset</code>), and what membership in it means a theorem (<code>k_mem_Nat : ∀ x : ℝ, k_emb x ∈
-Nat ↔ x ∈ Set.range ...</code>) -- from it the rules about the set are theorems. A set written with <code>...</code>
-has the <code>lean</code> of its shape, <code>{_,...,_}</code> for <code>{a, ..., c}</code>, <code>{_,_,...}</code> for <code>{a, b, ...}</code> (the places
-are its elements).</p>
-<p><em>A model of a theory's own operations.</em> <code>lean SYMBOL def TEMPLATE</code> makes the template a Lean
-definition (<code>@[irreducible] noncomputable def</code>, named by the symbol and the number of arguments),
-and the terms use its name -- they stay small, and the laws of a <code>flat</code>/<code>sym</code> operator are proved by
-unfolding it. A numeral can be mapped like a symbol (<code>lean 0 ...</code>) where no theory of numbers gives
-it a type. field.kurt is the example: <code>K</code> is the set of the embedded reals, and the operations decode
-their arguments (<code>k_dec</code>, the inverse of <code>k_emb</code>), compute in ℝ and embed the result:</p>
+<p>A <code>lean</code> declaration replaces the one of a file it loads, for the same number of arguments. An
+overloaded operator (<a href="../statements-terms-and-sorts/#sec-5-2">§5.2</a>) is written by the least sort of each occurrence. The line
+<code>lean SORT OP TEMPLATE</code> gives the template for the profile of that sort. Otherwise the operator's
+own <code>lean</code> line counts. For <code>+</code> of <code>ℝ</code> and of <code>ℂ</code>, both give Lean's <code>+</code>. The arguments are cast to
+the type of the profile. The places of a binder are its condition, if it has one, and its body,
+both as functions (<code>fun x =&gt; ...</code>), and the arguments between them. A range <code>(a, b)</code> counts as two
+places, so in <code>sum i (a, b) T</code> the place <code>$1</code> is a, <code>$2</code> is b and <code>$3</code> is the body.</p>
+<p>The word <code>member</code> declares a set of numbers. It gives a definition, the set of the embedded numbers
+with the property (<code>k_numset</code>), and a theorem that says what membership in it means
+(<code>k_mem_Nat : ∀ x : ℝ, k_emb x ∈ Nat ↔ x ∈ Set.range ...</code>). From this theorem, the rules about the
+set are theorems. A set written with <code>...</code> has the <code>lean</code> line of its shape. The shape is
+<code>{_,...,_}</code> for <code>{a, ..., c}</code> and <code>{_,_,...}</code> for <code>{a, b, ...}</code>, and the places are its elements.</p>
+<p>The form <code>lean SYMBOL def TEMPLATE</code> gives a model of a theory's own operations. It makes the
+template a Lean definition (<code>@[irreducible] noncomputable def</code>), named by the symbol and the number
+of arguments, and the terms use its name. So the terms stay small, and the laws of a <code>flat</code> or
+<code>sym</code> operator are proved by unfolding the definition. A numeral can be mapped like a symbol
+(<code>lean 0 ...</code>) where no theory of numbers gives it a type. The theory field.kurt is the example.
+Its <code>K</code> is the set of the embedded reals. Its operations decode their arguments with <code>k_dec</code>, the
+inverse of <code>k_emb</code>, compute in ℝ and embed the result:</p>
 <div class="highlight"><pre><span></span><code>lean K def ZFSet.range (fun x : ℝ =&gt; k_emb x)
 lean 0 k_emb (0 : ℝ)
 lean _+_ def k_emb ((k_dec $1 : ℝ) + (k_dec $2 : ℝ))
 </code></pre></div>
-<p><em>An inductive relation.</em> <code>lean has inductive</code> makes the relation <code>has</code> an inductive predicate of
-Lean (plain Lean, no Mathlib): its constructors are the <code>use</code>s that conclude it, one each, named
-after the label (<code>has.variable_zero</code> for "variable-zero"; a premise <code>A ∧ B</code> curried), so it is the
-least relation closed under them and each rule is a theorem, <code>lean "variable-zero" intros; apply
-has.variable_zero &lt;;&gt; assumption</code>. Several such relations are one <code>mutual</code> block; a <code>use</code> with the
-relation in a premise other than as an atom (<code>¬</code>, <code>∨</code>) is no constructor. lambda.kurt is the
-example (typing, <code>↦</code>, <code>⇝</code>, <code>value</code>).</p>
-<p>modal.kurt has a model of its own as the objects (<code>lean Obj ((Nat → Nat → Prop) → Nat → Prop)</code>,
-Kripke semantics): <code>kurt --lean field.kurt</code> and <code>kurt --lean modal.kurt</code> prove every axiom of the
-theory true in its model (<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §11).</p>
-<p><em>Sets and numbers.</em> Kurt's objects are the sets of Mathlib's model of ZFC (<code>ZFSet</code>, set.kurt's
-<code>lean Obj ZFSet</code>), and a sort with a type of its own -- number.kurt's <code>lean real ℝ</code> -- is embedded
-into them, as <code>real ⊂ set</code> says: <code>k_emb : ℝ → Obj</code> is a definition (an ordinal for each real, by a
-well-ordering, and its von Neumann level), injective by Mathlib's theorems, so nothing is assumed.
-A variable, constant or binder of the sort <code>real</code> is a real (<code>∀ x ∈ Nat</code> over <code>ℝ</code>, <code>x</code> a number by its places or <code>default real</code>),
-every other object a set; a number at the place of a set is <code>k_emb x</code> (<code>1 ∈ A</code> is <code>k_emb 1 ∈ A</code>,
-<code>{1, 2}</code> Lean's own <code>{k_emb 1, k_emb 2}</code>, <code>(1, c)</code> the Kuratowski pair <code>ZFSet.pair</code>), and <code>=</code>
-between a number and a set compares them as sets. In set.kurt <code>∈</code> is <code>ZFSet</code>'s membership, <code>∅</code>,
-<code>∪</code>, <code>Pow</code>, <code>×</code>, <code>map A B</code> (<code>ZFSet.funs</code>) Mathlib's, <code>{z ∈ A | P}</code> separation (<code>ZFSet.sep</code>; a part
-chosen among the numbers, <code>{n ∈ Nat | n &gt; 2}</code>, with the property read on the embedded numbers,
-<code>k_lift</code>), a mapping applied, <code>f a</code>, the <code>b</code> with <code>(a, b) ∈ f</code> (<code>k_apply</code>, a choice), and every rule
-of set.kurt, its theorems and the rules of a set by its elements (<code>$x ∈ {a, b, c} ≡ ...</code>) are
-theorems of Mathlib. So a proof that mixes sets and numbers is checked against one model of both --
-no axiom of set.kurt is read over the reals. The rules of propositional.kurt, logic.kurt and equality.kurt
-are proved once for every type (<code>∀ {α : Type u}</code>: their variables without a sort), so "forall-elim"
-applies to <code>∀ x ∈ Nat</code> over the reals and to <code>∀ x</code> over the sets alike. Without set.kurt (matrix.kurt,
-lambda.kurt, a file of propositional logic) and without a model of its own (modal.kurt), the objects stay an opaque <code>Obj</code>.</p>
-<p>The theories of numbers all read Kurt's numbers as Mathlib's reals <code>ℝ</code> (number.kurt's <code>lean real
-ℝ</code>; <code>Real</code>, <code>Int</code>, <code>Rat</code> of number.kurt and natural.kurt's <code>Nat</code> extend it, as in Kurt): <code>Nat</code>, <code>Int</code>, <code>Rat</code> are the
-sets of the embedded casts of <code>ℕ</code>, <code>ℤ</code>, <code>ℚ</code>, so <code>-</code> and <code>/</code> are the real ones everywhere, <code>^</code>
-is the real power <code>Real.rpow</code>, and <code>n!</code> is <code>Γ(n + 1)</code> (<code>Real.Gamma</code>: <code>0! = 1</code> and <code>n! = n (n -
-1)!</code> for every <code>n &gt; 0</code>, the two rules number.kurt has, and the factorial for a natural number). In
-analysis.kurt <code>abs</code> is <code>|x|</code>, <code>sum i (a, b) T</code> the sum of <code>T(b), T(b-1), ..., T(b - k)</code> for the <code>k + 1 =
-⌊b - a⌋ + 1</code> terms that are at least <code>a</code>, and <code>0</code> for <code>a &gt; b</code> (the empty sum: "sum-empty"; "sum-last" is
-for <code>a &lt;= b + 1</code>), <code>max</code>/<code>sup</code> the supremum <code>sSup</code> of the values (<code>min</code>/<code>inf</code>: <code>sInf</code>), <code>argmax</code> a
-choice (Hilbert's ε), <code>lim</code> and <code>tends</code> Mathlib's limit along the punctured neighbourhoods (<code>lim</code>'s point in <code>EReal</code>, so that <code>lim n ∈ Nat ∞ T</code> is the limit along the natural numbers); in
-continuity.kurt and derivative.kurt <code>cont</code>, <code>diff</code>, <code>deriv</code> are <code>ContinuousAt</code>,
-<code>DifferentiableAt</code>, <code>deriv</code>; in sequences.kurt <code>converges</code> the limit along <code>atTop</code> of
-the values at <code>0, 1, 2, ...</code> (<code>converges</code> in Mathlib's <code>EReal</code>: a real limit <code>L</code> is its cast <code>((L : ℝ) : EReal)</code>, ∞ and -∞ are <code>⊤</code>
-and <code>⊥</code>, <code>ereal</code> is <code>EReal</code>, embedded into the sets by <code>k_embE</code> as a real by <code>k_emb</code>, ∞ and -∞ above all reals and complex numbers); in integral.kurt <code>integral</code> is Mathlib's interval integral and
-<code>integrable</code> is read as "continuous on [a, b]" (the rules make a function integrable only that way).</p>
-<p>complex.kurt reads <code>complex</code> as Mathlib's <code>ℂ</code> (<code>lean complex ℂ</code>): a real where a complex number is
-required is its cast <code>((x : ℝ) : ℂ)</code>, <code>z + x</code> is the <code>+</code> of <code>ℂ</code> and <code>x + 1</code> of reals the one of <code>ℝ</code>,
-<code>i</code> is <code>Complex.I</code>, <code>re</code>, <code>im</code>, <code>conj</code>, <code>cabs</code> are <code>Complex.re</code>, <code>Complex.im</code>, <code>starRingEnd ℂ</code>, <code>‖z‖</code>.
-Among the sets a real is the complex number it is: <code>k_embC</code> embeds a complex number with imaginary
-part 0 as its real part (<code>k_emb</code>), every other one at a von Neumann level above those of the reals
-(a definition, injective, nothing assumed), and <code>Complex</code> is the set of them. The complex <code>^</code> is
-<code>k_cpow</code>, the real power on two reals (<code>^</code> is one function: a real power is a complex one) and
-Mathlib's <code>cpow</code> otherwise. A rule about complex numbers used for reals (<code>complex-div-self</code> for <code>x / x
-= 1</code>) is a statement about their casts, which Mathlib's casts bring back (<code>norm_cast</code>, <code>push_cast</code>).</p>
-<p><em>The theories' rules are theorems.</em> A rule's proof in Lean is kept with the rule, in its theory:</p>
+<p>The form <code>lean has inductive</code> makes the relation <code>has</code> an inductive predicate of Lean, in plain Lean
+without Mathlib. Its constructors are the <code>use</code>s that conclude it, one each, named after the label
+(<code>has.variable_zero</code> for "variable-zero"). A premise <code>A ∧ B</code> becomes two curried premises. So <code>has</code>
+is the least relation closed under these rules, and each rule is a theorem, such as
+<code>lean "variable-zero" intros; apply has.variable_zero &lt;;&gt; assumption</code>. Several such relations form
+one <code>mutual</code> block. A <code>use</code> with the relation in a premise other than as an atom, for example under
+<code>¬</code> or <code>∨</code>, is no constructor. The theory lambda.kurt is the example, with typing, <code>↦</code>, <code>⇝</code> and
+<code>value</code>. The theory modal.kurt has a model of its own as its objects, Kripke semantics with
+<code>lean Obj ((Nat → Nat → Prop) → Nat → Prop)</code>. The commands <code>kurt --lean field.kurt</code> and
+<code>kurt --lean modal.kurt</code> prove every axiom of the theory true in its model
+(<a href="https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md">doc/kurt-soundness.md</a> §11).</p>
+<h3 id="sets-and-numbers-in-lean">Sets and numbers in Lean<a class="headerlink" href="#sets-and-numbers-in-lean" title="Permanent link">&para;</a></h3>
+<p>Kurt's objects are the sets of Mathlib's model of ZFC, <code>ZFSet</code>, through <code>lean Obj ZFSet</code> of
+set.kurt. A sort with a type of its own, such as <code>real</code> with <code>lean real ℝ</code> of number.kurt, is
+embedded into them, as <code>real ⊂ set</code> says. The embedding <code>k_emb : ℝ → Obj</code> is a definition. It maps
+each real to an ordinal, by a well-ordering, and takes its von Neumann level. It is injective by
+Mathlib's theorems, so nothing is assumed. A variable, constant or binder of the sort <code>real</code> is a
+real. So <code>∀ x ∈ Nat</code> ranges over <code>ℝ</code>, and <code>x</code> is a number by its places or by <code>default real</code>. Every
+other object is a set. A number at the place of a set is <code>k_emb x</code>. So <code>1 ∈ A</code> becomes
+<code>k_emb 1 ∈ A</code>, <code>{1, 2}</code> becomes Lean's own <code>{k_emb 1, k_emb 2}</code>, and <code>(1, c)</code> becomes the
+Kuratowski pair <code>ZFSet.pair</code>. An <code>=</code> between a number and a set compares them as sets.</p>
+<p>In set.kurt, <code>∈</code> is the membership of <code>ZFSet</code>, and <code>∅</code>, <code>∪</code>, <code>Pow</code>, <code>×</code> and <code>map A B</code>
+(<code>ZFSet.funs</code>) are Mathlib's. The set <code>{z ∈ A | P}</code> is separation (<code>ZFSet.sep</code>). A part chosen
+among the numbers, such as <code>{n ∈ Nat | n &gt; 2}</code>, reads the property on the embedded numbers
+(<code>k_lift</code>). A mapping applied, <code>f a</code>, is the <code>b</code> with <code>(a, b) ∈ f</code> (<code>k_apply</code>, a choice). Every rule
+of set.kurt, its theorems and the rules of a set given by its elements (<code>$x ∈ {a, b, c} ≡ ...</code>) are
+theorems of Mathlib. So a proof that mixes sets and numbers is checked against one model of both.
+No axiom of set.kurt is read over the reals. The rules of propositional.kurt, logic.kurt and
+equality.kurt are proved once for every type (<code>∀ {α : Type u}</code>), since their variables have no
+sort. So "forall-elim" applies to <code>∀ x ∈ Nat</code> over the reals and to <code>∀ x</code> over the sets alike.
+Without set.kurt and without a model of their own, the objects stay an opaque <code>Obj</code>. This is so for
+matrix.kurt, lambda.kurt and a file of propositional logic.</p>
+<p>The theories of numbers all read Kurt's numbers as Mathlib's reals <code>ℝ</code>, through <code>lean real ℝ</code> of
+number.kurt. The sets <code>Real</code>, <code>Int</code> and <code>Rat</code> of number.kurt and <code>Nat</code> of natural.kurt extend this,
+as in Kurt. The sets <code>Nat</code>, <code>Int</code> and <code>Rat</code> are the embedded casts of <code>ℕ</code>, <code>ℤ</code> and <code>ℚ</code>. So <code>-</code> and
+<code>/</code> are the real ones everywhere, and <code>^</code> is the real power <code>Real.rpow</code>. The factorial <code>n!</code> is
+<code>Γ(n + 1)</code> (<code>Real.Gamma</code>). It satisfies the two rules that number.kurt has, <code>0! = 1</code> and
+<code>n! = n (n - 1)!</code> for every <code>n &gt; 0</code>, and it is the factorial for a natural number.</p>
+<p>In analysis.kurt, <code>abs</code> is <code>|x|</code>. The sum <code>sum i (a, b) T</code> is the sum of <code>T(b), T(b-1), ..., T(b - k)</code>
+for the <code>k + 1 = ⌊b - a⌋ + 1</code> terms that are at least <code>a</code>, and it is <code>0</code> for <code>a &gt; b</code>, the empty sum
+("sum-empty"). The rule "sum-last" holds for <code>a &lt;= b + 1</code>. The symbols <code>max</code> and <code>sup</code> are the
+supremum <code>sSup</code> of the values, and <code>min</code> and <code>inf</code> are <code>sInf</code>. The symbol <code>argmax</code> is a choice, as
+with Hilbert's ε. The symbols <code>lim</code> and <code>tends</code> are Mathlib's limit along the punctured
+neighbourhoods. The point of <code>lim</code> lies in <code>EReal</code>, so that <code>lim n ∈ Nat ∞ T</code> is the limit along
+the natural numbers. In continuity.kurt and derivative.kurt, <code>cont</code>, <code>diff</code> and <code>deriv</code> are
+<code>ContinuousAt</code>, <code>DifferentiableAt</code> and <code>deriv</code>. In sequences.kurt, <code>converges</code> is the limit along
+<code>atTop</code> of the values at <code>0, 1, 2, ...</code>, in Mathlib's <code>EReal</code>. A real limit <code>L</code> is its cast
+<code>((L : ℝ) : EReal)</code>, and ∞ and -∞ are <code>⊤</code> and <code>⊥</code>. The sort <code>ereal</code> is <code>EReal</code>, embedded into the
+sets by <code>k_embE</code> as a real is by <code>k_emb</code>, with ∞ and -∞ above all reals and complex numbers. In
+integral.kurt, <code>integral</code> is Mathlib's interval integral. The statement <code>integrable</code> is read as
+"continuous on [a, b]", because the rules make a function integrable only in this way.</p>
+<p>The theory complex.kurt reads <code>complex</code> as Mathlib's <code>ℂ</code> (<code>lean complex ℂ</code>). A real where a complex
+number is required is its cast <code>((x : ℝ) : ℂ)</code>. So <code>z + x</code> is the <code>+</code> of <code>ℂ</code>, and <code>x + 1</code> of reals
+is the one of <code>ℝ</code>. The number <code>i</code> is <code>Complex.I</code>, and <code>re</code>, <code>im</code>, <code>conj</code> and <code>cabs</code> are
+<code>Complex.re</code>, <code>Complex.im</code>, <code>starRingEnd ℂ</code> and <code>‖z‖</code>. Among the sets, a real is the complex number
+it is. The embedding <code>k_embC</code> maps a complex number with imaginary part 0 to its real part
+(<code>k_emb</code>). It maps every other one to a von Neumann level above those of the reals. It is a
+definition and injective, so nothing is assumed, and <code>Complex</code> is the set of these numbers. The
+complex <code>^</code> is <code>k_cpow</code>. On two reals it is the real power, since <code>^</code> is one function and a real
+power is a complex one. Otherwise it is Mathlib's <code>cpow</code>. A rule about complex numbers used for
+reals, such as <code>complex-div-self</code> for <code>x / x = 1</code>, is a statement about their casts. Mathlib's
+tactics for casts (<code>norm_cast</code>, <code>push_cast</code>) bring them back.</p>
+<h3 id="the-theories-rules-as-theorems-of-lean">The theories' rules as theorems of Lean<a class="headerlink" href="#the-theories-rules-as-theorems-of-lean" title="Permanent link">&para;</a></h3>
+<p>The proof of a rule in Lean is kept with the rule, in its theory:</p>
 <div class="highlight"><pre><span></span><code><span class="k">use</span> <span class="nv">$a</span> <span class="o">=</span> <span class="nv">$b</span>  <span class="o">⇒</span>  <span class="nv">$a</span> <span class="o">+</span> <span class="nv">$c</span> <span class="o">=</span> <span class="nv">$b</span> <span class="o">+</span> <span class="nv">$c</span>   <span class="s">"add-eq"</span>
 <span class="k">lean</span> <span class="s">"add-eq"</span> intros<span class="c1">; subst_vars; rfl</span>
 </code></pre></div>
-<p><code>lean "label" TACTIC</code> is a line of a proof (a tactic, raw to the end of the line, <code>;</code> too, so no
-comment after it; more lines for the same label are the next lines of the proof, an indentation
-after one space is kept) of the fact "label" of the file, at its top level and after the fact --
-only output, as <code>tex</code>: Kurt doesn't read the tactic. <code>kurt --lean</code> writes such a rule as a
-<code>theorem</code> with this proof instead of an <code>axiom</code> (with a comment <code>-- number.kurt:77 "add-eq":
-proved in Lean</code>), so Lean checks the theory's rules, not only the steps of the proof; a tactic that
-doesn't prove the rule is an error in Lean. The rules a <code>chain</code> of Mathlib's relations generates
-(<code>chain = &lt;= &lt;</code>: "chain-trans-&lt;=/&lt;") are theorems by <code>linarith</code>, as <code>flat</code>/<code>sym</code> of <code>+</code> are by <code>ring</code>,
-and what the calculator knows of <code>Nat</code> (<code>6 ∈ Nat</code>, <code>k_calc_Nat</code>) is one of <code>k_mem_Nat</code>; a <code>def</code> of a
-loaded file that a step uses is a Lean <code>def</code>, as the file's own. Every rule of the theories of
-numbers (number, natural, divisibility, analysis, continuity, sequences, derivative,
-integral), of complex.kurt, interval.kurt and set.kurt is proved this way -- the rules of <code>{a, ..., c}</code> and <code>{a, b,
-...}</code> by the sets of their shapes' <code>lean</code>; field.kurt's and modal.kurt's in their models, lambda.kurt's as constructors -- but "integral-riemann" (true for a continuous
-function, but its proof isn't in Mathlib); and the theorems Kurt proves in number.kurt, natural.kurt
-and divisibility.kurt have a <code>lean "label"</code> too, for a proof that cites them (those about
-<code>⊂</code>, <code>even</code>, <code>odd</code>, <code>divides</code>, <code>coprime</code> unfold the <code>def</code>s of these symbols). The tactics don't name the variables (<code>intros</code>, <code>‹_›</code>):
-Kurt orders the arguments of <code>+</code>, <code>*</code> and <code>∧</code> its own way, and names its variables by numbers.
-<code>kurt --lean number.kurt</code> writes a theory itself, all its rules with their proofs.</p>
-<p>Where the proof's theories give a <code>lean Obj</code>, <code>kurt --lean</code> writes <code>import Mathlib</code>, <code>abbrev Obj :
-Type 1 := ZFSet.{0}</code> with the embedding instead of the opaque <code>axiom Obj : Type</code>, a number <code>2</code> as <code>(2 : ℝ)</code>, a mapped symbol by
-its template (the others stay <code>axiom</code>s), the laws of a mapped <code>flat</code>/<code>sym</code> operator as theorems
-(<code>ring</code>), and a <code>calc</code> step by <code>norm_num</code> (then <code>simp</code>, <code>ring_nf</code>, <code>linarith</code>, <code>decide</code>; for a fact
-that computes to the goal, the same on the fact and the goal) -- what none of them closes stays a
-<code>sorry</code>, which Lean reports. The last line Kurt prints is then <code>lake env lean FILE</code>, to run in a
-lake project with Mathlib. Kurt's repository has one, <a href="https://github.com/harmeling/kurt-lang/tree/main/scripts/lean"><code>scripts/lean</code></a> (Lean and Mathlib of the same
-version as <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/lean-toolchain"><code>scripts/lean-toolchain</code></a>; neither Kurt nor <code>pip install kurt-lang</code> needs it):</p>
+<p>A line <code>lean "label" TACTIC</code> is a line of a proof of the fact "label" of the same file. It stands at
+the top level, after the fact. The tactic runs to the end of the line, <code>;</code> included, so no comment
+can follow it. More lines for the same label are the next lines of the proof, and an indentation
+after one space is kept. The line is only output, as <code>tex</code> is, and Kurt doesn't read the tactic.
+The command <code>kurt --lean</code> writes such a rule as a <code>theorem</code> with this proof instead of an <code>axiom</code>,
+with a comment <code>-- number.kurt:77 "add-eq": proved in Lean</code>. So Lean checks the theory's rules, not
+only the steps of the proof. A tactic that doesn't prove the rule is an error in Lean.</p>
+<p>The rules that a <code>chain</code> of Mathlib's relations generates, such as "chain-trans-&lt;=/&lt;" of
+<code>chain = &lt;= &lt;</code>, are theorems by <code>linarith</code>. The laws of <code>flat</code> and <code>sym</code> of <code>+</code> are theorems by
+<code>ring</code>. What the calculator knows of <code>Nat</code>, such as <code>6 ∈ Nat</code> (<code>k_calc_Nat</code>), follows from
+<code>k_mem_Nat</code>. A <code>def</code> of a loaded file that a step uses is a Lean <code>def</code>, as are the file's own. Every
+rule of the theories of numbers is proved in this way. These are number, natural, divisibility,
+analysis, continuity, sequences, derivative and integral, and also complex.kurt, interval.kurt and
+set.kurt. The rules of <code>{a, ..., c}</code> and <code>{a, b, ...}</code> are proved through the sets of their shapes'
+<code>lean</code> lines. The rules of field.kurt and modal.kurt are proved in their models, and those of
+lambda.kurt as constructors. The one exception is "integral-riemann", which is true for a continuous
+function but whose proof isn't in Mathlib. The theorems that Kurt proves in number.kurt,
+natural.kurt and divisibility.kurt have a <code>lean "label"</code> line too, for a proof that cites them. Those
+about <code>⊂</code>, <code>even</code>, <code>odd</code>, <code>divides</code> and <code>coprime</code> unfold the <code>def</code>s of these symbols. The tactics
+don't name the variables (<code>intros</code>, <code>‹_›</code>), because Kurt orders the arguments of <code>+</code>, <code>*</code> and <code>∧</code>
+in its own way and names its variables by numbers. The command <code>kurt --lean number.kurt</code> writes a
+theory itself, with all its rules and their proofs.</p>
+<p>Where the proof's theories give a <code>lean Obj</code>, <code>kurt --lean</code> writes <code>import Mathlib</code> and
+<code>abbrev Obj : Type 1 := ZFSet.{0}</code> with the embedding, instead of the opaque <code>axiom Obj : Type</code>. It
+writes a number <code>2</code> as <code>(2 : ℝ)</code> and a mapped symbol by its template, while the other symbols stay
+<code>axiom</code>s. It writes the laws of a mapped <code>flat</code> or <code>sym</code> operator as theorems by <code>ring</code>. It writes a
+<code>calc</code> step by <code>norm_num</code>, then <code>simp</code>, <code>ring_nf</code>, <code>linarith</code> and <code>decide</code>. For a fact that computes
+to the goal, it does the same on the fact and on the goal. What none of these tactics closes stays a
+<code>sorry</code>, which Lean reports. The last line that Kurt prints is then <code>lake env lean FILE</code>, to run in
+a lake project with Mathlib. Kurt's repository has one, <a href="https://github.com/harmeling/kurt-lang/tree/main/scripts/lean"><code>scripts/lean</code></a>, with Lean and Mathlib of the
+version in <a href="https://github.com/harmeling/kurt-lang/blob/main/scripts/lean-toolchain"><code>scripts/lean-toolchain</code></a>. Neither Kurt nor <code>pip install kurt-lang</code> needs it:</p>
 <div class="highlight"><pre><span></span><code>cd scripts/lean &amp;&amp; lake exe cache get      # once: Mathlib's prebuilt files, ~5 GB in scripts/lean/.lake
 python3 scripts/lean_check.py proof.lean   # Lean with Mathlib if the file imports it, else plain `lean`
 </code></pre></div>
-<p><code>-o FILE</code> writes the document (or the Lean file) to <code>FILE</code> instead of next to the proof, <code>-o -</code> to
-the standard output, for a pipe: <code>kurt --lean proof.kurt -o - | lean --stdin</code>, <code>kurt --markdown
-proof.kurt -o - | pandoc -o proof.pdf</code>. Then what Kurt says goes to the standard error, and a proof
-that doesn't check writes nothing (an error, exit status 1). With <code>-o</code>, one format per run
-(without it, <code>--latex --lean</code> writes both files).</p>
-<p><strong>An annotated file (<code>--annotate</code>).</strong> <code>kurt --annotate proof.kurt</code> writes <code>proof.annotated.kurt</code>
-(<code>-o FILE</code> elsewhere, <code>-o -</code> to the standard output, as above): the file as written, each checked
-line with its reason as a comment at the column of the reasons (<code>-r</code>); for the three lines
-<code>use A implies B</code>, <code>use A</code>, <code>B</code>:</p>
+<p>The option <code>-o FILE</code> writes the document or the Lean file to <code>FILE</code> instead of next to the proof.
+The option <code>-o -</code> writes it to the standard output, for a pipe, as in
+<code>kurt --lean proof.kurt -o - | lean --stdin</code> and <code>kurt --markdown proof.kurt -o - | pandoc -o proof.pdf</code>.
+Then what Kurt says goes to the standard error. A proof that doesn't check writes nothing and gives
+an error with exit status 1. With <code>-o</code>, one run writes one format. Without it, <code>--latex --lean</code>
+writes both files.</p>
+<h3 id="an-annotated-file-annotate">An annotated file (<code>--annotate</code>)<a class="headerlink" href="#an-annotated-file-annotate" title="Permanent link">&para;</a></h3>
+<p>The command <code>kurt --annotate proof.kurt</code> writes <code>proof.annotated.kurt</code>. As above, <code>-o FILE</code> writes
+it elsewhere and <code>-o -</code> to the standard output. The new file is the file as written, with the
+reason of each checked line as a comment at the column of the reasons (<code>-r</code>). For the three lines
+<code>use A implies B</code>, <code>use A</code> and <code>B</code> it is this:</p>
 <div class="highlight"><pre><span></span><code><span class="k">use</span> A implies B                           <span class="c1">; without proof</span>
 <span class="k">use</span> A                                     <span class="c1">; without proof</span>
 B                                         <span class="c1">; by 1(2)</span>
 </code></pre></div>
-<p>Only comments are added: the lines keep their numbers, so the reasons name the lines of the file.
-The declarations Kurt inferred (<code>const A</code>, <code>prop A 0</code>, <code>real x</code>, <a href="../statements-terms-and-sorts/">§5</a>) are not written; Kurt infers
-them again when it checks the annotated file. It is a Kurt file that checks again, with the same
-result. (An annotated copy of one of Kurt's own theories is not that theory any more: its <code>builtin</code> lines
-are refused, as in any file of one's own.) A line with a comment of its
-own keeps it, and the reason follows it (<code>B   ; modus ponens ; by 5(6)</code>). Only the lines of the
-file get a reason, not the lines Kurt derives in between (<code>12a</code>) or the results of the blocks
-(<code>15-23 by impl-intro</code>); a <code>lean "label" TACTIC</code> line gets none (the tactic runs to the end of
-the line). Annotating an annotated file gives the same file: a line that already ends with its
-reason keeps it (a reason that changed since, after an edit, stays, and the new one follows).
-A proof that doesn't check writes nothing.</p>
+<p>Only comments are added, so the lines keep their numbers and the reasons name the lines of the
+file. The declarations that Kurt inferred (<code>const A</code>, <code>prop A 0</code>, <code>real x</code>, <a href="../statements-terms-and-sorts/">§5</a>) are not written.
+Kurt infers them again when it checks the annotated file. So the annotated file is a Kurt file that
+checks again, with the same result. An annotated copy of one of Kurt's own theories is not that
+theory any more, so its <code>builtin</code> lines are refused, as in any file of one's own. A line with a
+comment of its own keeps it, and the reason follows it (<code>B   ; modus ponens ; by 5(6)</code>). Only the
+lines of the file get a reason. The lines that Kurt derives in between (<code>12a</code>) and the results of
+the blocks (<code>15-23 by impl-intro</code>) don't. A <code>lean "label" TACTIC</code> line gets none, because its tactic
+runs to the end of the line. Annotating an annotated file gives the same file. A line that already
+ends with its reason keeps it. If the reason changed after an edit, the old reason stays and the
+new one follows. A proof that doesn't check writes nothing.</p>
 
 
 
