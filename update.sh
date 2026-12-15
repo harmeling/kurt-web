@@ -61,11 +61,10 @@ if [ -d "$lang_dir/exercises" ]; then
 fi
 fi    # REFERENCE_ONLY
 # llms.txt, the overview for AI agents, at the site's root, from where the reference comes (kurt-lang main in
-# the daily sync): its links to the repository's files made absolute (to github.io: www.kurt-lang.org forwards
-# every path to the start page)
+# the daily sync): its links to the repository's files made absolute
 if [ -f "$reference_dir/llms.txt" ]; then
     repo=https://github.com/harmeling/kurt-lang
-    sed -e "s#](doc/kurt-ref.md)#](https://harmeling.github.io/kurt-web/reference/)#" \
+    sed -e "s#](doc/kurt-ref.md)#](https://www.kurt-lang.org/reference/)#" \
         -e "s#](\([^):]*\)/)#]($repo/tree/main/\1)#" \
         -e "s#](\([^):]*\))#]($repo/blob/main/\1)#" \
         "$reference_dir/llms.txt" > "$web_dir/llms.txt"

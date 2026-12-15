@@ -58,7 +58,7 @@ The playground follows the releases of Kurt by itself: every day, and on the "Ru
 
 ## The reference
 
-`reference/` is Kurt's language reference as a website (<https://harmeling.github.io/kurt-web/reference/>):
+`reference/` is Kurt's language reference as a website (<https://www.kurt-lang.org/reference/>):
 `doc/kurt-ref.md` of the Kurt that `update.sh` syncs from (with `REFERENCE_FROM=main`, as sync.yml does: of the public
 repository's `main`, which may be ahead of the release; `REFERENCE_ONLY=1`: only the reference), built by that Kurt's
 `scripts/build_reference_site.py` with MkDocs and the Material theme (a page per section, a search,
