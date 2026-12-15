@@ -30,6 +30,7 @@ let version = 0, checking = false, pending = false, checkTimer, cancelTimer, pau
 let cancelFlag = null, killTimer = null;
 const CANCEL_WAIT = 3000;           // ms for a cancelled check to stop before its worker is killed
 const CANCELLED = 'Cancelled -- edit or press Check to check again';
+let kurtRuntime = { version: '', fingerprint: '' };   // the playground's kurt.py (the worker's `ready`)
 let results = null;                 // the last check: { version, diagnostics, hints, hovers, ok, todos }
 let diagnosticsByLine = new Map(), hintByLine = new Map();
 
@@ -44,7 +45,9 @@ function spawnWorker() {
   worker.onmessage = async ({ data }) => {
     if (data.type === 'ready') {
       ready = true; $('#checkBtn').disabled = false;
-      $('#version').textContent = `Kurt ${data.version}`;
+      kurtRuntime = { version: data.version, fingerprint: data.fingerprint || '' };
+      $('#version').textContent = `Kurt ${data.version}${data.fingerprint ? `, ${data.fingerprint}` : ''}`;
+      if (data.fingerprint) $('#version').title = 'the first 12 digits of the SHA-256 of kurt.py, as Kurt shows them when it starts (This is Kurt, ...)';
       checkNow();
     } else if (data.type === 'progress') {
       showProgress(data);
@@ -719,7 +722,9 @@ function reportUrl() {
     proof.length <= 4000 ? `The proof, in the playground: ${proof}` : 'The proof (too long for a link, please paste it here):',
   ];
   if (error) lines.push('', `The first error, line ${error.range.start.line + 1}: ${error.message.split('\n')[0]}`);
-  lines.push('', `${$('#version').textContent} in the playground, ${navigator.userAgent}`);
+  const { version, fingerprint } = kurtRuntime;
+  lines.push('', `Kurt ${version || '(not loaded)'}${fingerprint ? `, ${fingerprint} (SHA-256 of kurt.py)` : ''}, in the playground`,
+             `Browser: ${navigator.userAgent}`);
   const issue = new URL('https://github.com/harmeling/kurt-lang/issues/new');
   issue.searchParams.set('title', error ? `Playground: ${error.message.split('\n')[0].slice(0, 80)}` : 'Playground: ');
   issue.searchParams.set('body', lines.join('\n'));

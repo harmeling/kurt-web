@@ -13,7 +13,10 @@ async function initialize() {
   pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
   const response = await fetch('kurt.py', { cache: 'no-store' });
   if (!response.ok) throw new Error(`Could not load Kurt (${response.status})`);
-  const source = await response.text();
+  const bytes = await response.arrayBuffer(), source = new TextDecoder().decode(bytes);
+  // the fingerprint of kurt.py, as Kurt prints it when it starts (the first 12 hex digits of its SHA-256)
+  let fingerprint = '';
+  try { fingerprint = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12); } catch {}
   pyodide.FS.writeFile('/kurt.py', source, { encoding: 'utf8' });
   try { pyodide.FS.mkdir('/play'); } catch {}
   pyodide.FS.chdir('/play');
@@ -82,7 +85,7 @@ def lsp_check(text, version):
                        'ok': bool(result and result.ok), 'todos': len(result.todos) if result else 0}, ensure_ascii=False)
 `);
   const version = source.match(/version\s*=\s*['"]([^'"]+)/)?.[1] || 'unknown';
-  postMessage({ type: 'ready', version });
+  postMessage({ type: 'ready', version, fingerprint });
 }
 
 // a file the proof loads, next to it in /play -- also in a folder below it (an exercise loads
