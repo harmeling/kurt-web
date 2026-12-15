@@ -28,7 +28,7 @@ Writing Kurt proofs, the essentials:
 
 ## Docs
 
-- [Language reference](https://www.kurt-lang.org/reference/): every keyword, the syntax, blocks, theories
+- [Language reference](https://harmeling.github.io/kurt-web/reference/): every keyword, the syntax, blocks, theories
 - [Tutorial](https://github.com/harmeling/kurt-lang/tree/main/tutorial): numbered lessons, task by task, each a runnable `.kurt` file
 - [Keywords](https://github.com/harmeling/kurt-lang/blob/main/keywords/plan.md): numbered lessons, one keyword or idea each
 - [Soundness](https://github.com/harmeling/kurt-lang/blob/main/doc/kurt-soundness.md): what the checker's correctness rests on
