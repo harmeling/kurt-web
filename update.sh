@@ -59,15 +59,16 @@ if [ -d "$lang_dir/exercises" ]; then
         cp "$topic"theory/*.kurt "$web_dir/exercises/$name/theory/"
     done
 fi
-# llms.txt, the overview for AI agents, at the site's root: its links to the repository's files made absolute
-if [ -f "$lang_dir/llms.txt" ]; then
+fi    # REFERENCE_ONLY
+# llms.txt, the overview for AI agents, at the site's root, from where the reference comes (kurt-lang main in
+# the daily sync): its links to the repository's files made absolute
+if [ -f "$reference_dir/llms.txt" ]; then
     repo=https://github.com/harmeling/kurt-lang
     sed -e "s#](doc/kurt-ref.md)#](https://www.kurt-lang.org/reference/)#" \
         -e "s#](\([^):]*\)/)#]($repo/tree/main/\1)#" \
         -e "s#](\([^):]*\))#]($repo/blob/main/\1)#" \
-        "$lang_dir/llms.txt" > "$web_dir/llms.txt"
+        "$reference_dir/llms.txt" > "$web_dir/llms.txt"
 fi
-fi    # REFERENCE_ONLY
 # the reference (doc/kurt-ref.md as a website, MkDocs with the Material theme) in reference/, by that
 # Kurt's own script; a Kurt without it (0.10 and older) keeps reference/ as it is. PYTHON: a Python with
 # mkdocs-material (e.g. a venv's); SKIP_REFERENCE=1: not built.
