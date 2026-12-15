@@ -82,6 +82,7 @@ test('keeps the indentation on Enter, and the reasons can be switched off', asyn
 
 test('links the repository of Kurt, and the old addresses of the playground still work', async ({ page }) => {
   await expect(page.locator('.header-link[href="https://github.com/harmeling/kurt-lang"]')).toBeVisible();
+  await expect(page.locator('.header-link[href="https://arxiv.org/abs/2612.20362"]')).toBeVisible();
   await page.goto('/next.html#proof=dHJ1ZQo');
   await expect(page).toHaveURL(/\/#proof=dHJ1ZQo$/);
   await page.goto('/classic.html#proof=dHJ1ZQo');                   // the classic playground, retired (2026-10-12)
