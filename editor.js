@@ -692,16 +692,38 @@ async function openFromLink() {
   }
   return false;
 }
-async function shareProof() {
+// the link of the proof in the editor: the file while it is unchanged, else its text
+function shareUrl() {
   const url = new URL(location.href);
   const unchanged = currentOriginal !== null && editor.value === currentOriginal;
   url.hash = unchanged ? `file=${currentFolder}${currentFilename}`
     : `proof=${encodeShare(editor.value)}` + (currentFolder ? `&folder=${currentFolder}` : '');
+  return { url, unchanged };
+}
+async function shareProof() {
+  const { url, unchanged } = shareUrl();
   history.replaceState(null, '', url);          // (the link in the address bar too)
   const what = unchanged ? 'file' : 'proof';
   const note = unchanged ? '' : currentOriginal !== null ? ' (it carries your text: the file is changed)' : ' (it carries the text)';
   try { await navigator.clipboard.writeText(url.href); setStatus(`Link to this ${what} copied${note}`); }
   catch { prompt(`Copy this ${what} link:`, url.href); }
+}
+// Report a problem: a new issue of kurt-lang, filled in (the version, the first error, the proof as a link);
+// the user reads it on GitHub and submits it, nothing is sent from here. A link of a long proof would make the
+// address too long for GitHub, then the issue asks for the proof instead.
+function reportUrl() {
+  const error = results?.diagnostics.find(d => d.severity === 1);
+  const proof = shareUrl().url.href;
+  const lines = [
+    'What happened, and what did you expect?', '', '',
+    proof.length <= 4000 ? `The proof, in the playground: ${proof}` : 'The proof (too long for a link, please paste it here):',
+  ];
+  if (error) lines.push('', `The first error, line ${error.range.start.line + 1}: ${error.message.split('\n')[0]}`);
+  lines.push('', `${$('#version').textContent} in the playground, ${navigator.userAgent}`);
+  const issue = new URL('https://github.com/harmeling/kurt-lang/issues/new');
+  issue.searchParams.set('title', error ? `Playground: ${error.message.split('\n')[0].slice(0, 80)}` : 'Playground: ');
+  issue.searchParams.set('body', lines.join('\n'));
+  return issue.href;
 }
 const FIRST_LESSON = ['tutorial/', '01-apply-an-implication-modus-ponens.kurt'];
 async function loadInitialDraft() {
@@ -859,6 +881,7 @@ function setupUI() {
   });
   $('#cancelBtn').onclick = cancelCheck;
   $('#shareBtn').onclick = shareProof;
+  $('#reportLink').onclick = () => { $('#reportLink').href = reportUrl(); };   // (then the link opens as usual)
   $('#saveBtn').onclick = () => download(currentFilename.endsWith('.kurt') ? currentFilename : `${currentFilename}.kurt`, editor.value);
   $('#loadBtn').onclick = () => {
     const input = document.createElement('input'); input.type = 'file'; input.accept = '.kurt,text/plain';
